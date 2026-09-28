@@ -4,5 +4,11 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 0
+    path: Assets/Photon/FusionDemos/Fusion-Intro-Shared/Scenes/FusionIntroShared.unity
+    guid: 0c93e24ebcb1fed489eeaf2f36cfb925
+  - enabled: 1
+    path: Assets/Scenes/Multiplayer.unity
+    guid: 05cefecc0503043cea4def74f8a860a3
   m_configObjects: {}
