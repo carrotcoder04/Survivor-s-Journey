@@ -1,0 +1,331 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1709254077376921
+GameObject:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Component:
+  - component: {fileID: 4730242686860875}
+  - component: {fileID: 114724804207875695}
+  m_Layer: 0
+  m_Name: W9_Border
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4730242686860875
+Transform:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &114724804207875695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 578645bb2ad96a78309354c94cea059f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  isPrefab: 0
+  isNine: 1
+  isPath: 0
+  sceneItemValue: 0
+  replaceItem: {fileID: 114724804207875695, guid: 0028514343790cd4fae98a65f526bf42, type: 2}
+  replaceEdgeUp: {fileID: 114724804207875695, guid: 784232e61451f724aaed932e73410995, type: 2}
+  replaceEdgeLeft: {fileID: 114724804207875695, guid: f6c4a31b1224c2543b0a251e8333371c, type: 2}
+  replaceEdgeRight: {fileID: 114724804207875695, guid: 356d317068504ce4db36e84b12de65a4, type: 2}
+  replaceEdgeSingleUp: {fileID: 114724804207875695, guid: 813ff93ac6b8c3f48b33798ea34eb101, type: 2}
+  replaceEdgeLeftUp: {fileID: 114724804207875695, guid: 2892c17b0744b3b4d86fb3f230233116, type: 2}
+  replaceEdgeRightUp: {fileID: 114724804207875695, guid: ea5e26f354936ca4980950a059a87448, type: 2}
+  replaceEdgeVer: {fileID: 114724804207875695, guid: e2a3bea270146ed4ea975b08650815bf, type: 2}
+  sortLayer: 3
+  layer: 0
+  itemType: 1000
+  worldResource: 9
+  currList: []
+  normalList:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 0}
+  out_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: c5580dba560f6b2499f85e9dd15bfab2, type: 2}
+  out_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 73a546bf15c389a478a04a8dfd9bd1c3, type: 2}
+  out_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 355150a24f7a5f14f99203f70e48a8c4, type: 2}
+  out_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 5ea9c08458968b64a972b35611f519ce, type: 2}
+  in_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: f2f6a92f226b04b4f9cdb94c29262d28, type: 2}
+  in_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 3f3df19129527c14490203c9863e6eef, type: 2}
+  in_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 6e611681cbba5234aa4f2a6b37d5c746, type: 2}
+  in_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 2d1fd6f13db022648a40ac2dd0752119, type: 2}
+  corner1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 562a25a74ebe412468b8b2539e249c48, type: 2}
+  corner1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: ccd1fca3f25fe334387d5c8f379aa055, type: 2}
+  corner1_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 0b1506a932438964b9c42aa81a244c81, type: 2}
+  corner1_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 36ba85d0314dd5d428abdba1823d2318, type: 2}
+  angle1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 49877e5fadf6c5249b68db4a791d1ca3, type: 2}
+  angle1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 42b6ba6e6244b6a4d8d6cdf516d63a38, type: 2}
+  up:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 2ccd5c00ee7c1844f8df5118e471c714, type: 2}
+  left:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: a2ed931dab431b04d9d68fe897298fad, type: 2}
+  right:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: a0ae50d933204014ebc3d7a842431573, type: 2}
+  down:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 0458724390bfb844d99b3407c2802891, type: 2}
+  center:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: dcf633218540eca49bec8548d8e2a3fe, type: 2}
+  single:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: eac1fc34d1a64b146a6236a3594eb09f, type: 2}
+  singleUp:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: c54e247cfc237cf4189e2cb0971dff0d, type: 2}
+  singleDown:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: af267a3b416bef1419c7173f6c859f91, type: 2}
+  singleLeft:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 84fd5576635881e41928668ed1b062ae, type: 2}
+  singleRight:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: f77053864294e48469abf9227c2ee362, type: 2}
+  pass1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 4c822c30a57ca3f41a782a2d43271c5b, type: 2}
+  pass1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 5f16816f6c1d6dd42a5e8efec00892ac, type: 2}
+  pass2_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 5cbda510df92d784481a1c830f96a90c, type: 2}
+  pass2_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 18a49808af1536e439bb000684c3acda, type: 2}
+  pass2_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 876f4dd0fec50b94a9bcbc11fcf26a8b, type: 2}
+  pass2_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 39b5e027f992a5144989b634d8775ed6, type: 2}
+  pass3_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: e58428ea0fbd1604b970fe8527f27fb8, type: 2}
+  pass3_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 3a80154902fb4294c97ff228849fe638, type: 2}
+  pass3_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 78318ea13cdc3414fac39327e1922b09, type: 2}
+  pass3_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 31ed5726c48e4ba469e7f1fdf09004bc, type: 2}
+  pass4_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 7c92985af8000b945a0b646e53a2ca52, type: 2}
+  pass4_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: b3b038f3093a18548b9c3962c37edeb7, type: 2}
+  pass4_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 42e65bd02bef1634f83f119ec684da51, type: 2}
+  pass4_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: c90e819db2787274ca6795c871e756a9, type: 2}
+  pass4_5:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: f0d6d3649eedee94bbd6c6b71d5a0c29, type: 2}
+  pass4_6:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 940706d99149c844ab69c77eeaf187b2, type: 2}
+  pass4_7:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 8c915201bf86714448c19d68b709a9e1, type: 2}
+  pass4_8:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 5fd29e931dc929441a3db860940cb974, type: 2}
+  pass5_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 0393f87a836297f4b902796e22ec5e95, type: 2}
+  pass5_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: b275cf3668f22b548ba3c419f55dc4a7, type: 2}
+  pass5_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 8a7c15b208e15874cb9899499dea6180, type: 2}
+  pass5_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: ec8c7d9ddc7935045a4d3536d38ae02e, type: 2}
+  passAll:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 616ea59b6cd2e9944b3bd5d4697be8a4, type: 2}

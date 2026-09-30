@@ -1,0 +1,299 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1709254077376921
+GameObject:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Component:
+  - component: {fileID: 4730242686860875}
+  - component: {fileID: 114724804207875695}
+  m_Layer: 0
+  m_Name: W6_Deco1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4730242686860875
+Transform:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &114724804207875695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 578645bb2ad96a78309354c94cea059f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  isPrefab: 0
+  isNine: 1
+  isPath: 1
+  sceneItemValue: 0
+  replaceItem: {fileID: 0}
+  replaceEdgeUp: {fileID: 0}
+  replaceEdgeLeft: {fileID: 0}
+  replaceEdgeRight: {fileID: 0}
+  replaceEdgeSingleUp: {fileID: 0}
+  replaceEdgeLeftUp: {fileID: 0}
+  replaceEdgeRightUp: {fileID: 0}
+  replaceEdgeVer: {fileID: 0}
+  sortLayer: 1
+  layer: 0
+  itemType: 1009
+  worldResource: 6
+  currList: []
+  normalList: []
+  out_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 7ddcb2c511f363f429af7d62c52d6276, type: 2}
+  out_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 023500ad8b04c004bb843262de4e3a2d, type: 2}
+  out_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 8c7de1ae38f9f764aa701b85f86aca3b, type: 2}
+  out_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 1e093577c0ceadc4ba0d2f889b806ca9, type: 2}
+  in_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: f1d9c2ba229ebd4419dc9ba7c658420f, type: 2}
+  in_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 1e1486150d2a90e45b46d71edb0f899c, type: 2}
+  in_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 10c97e91daa1c554082187234678d96f, type: 2}
+  in_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 5e3167b2dae58874c87c5eb2cc8b0b58, type: 2}
+  corner1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  corner1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  corner1_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  corner1_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  angle1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  angle1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  up:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: b0f4a883fab6398449e8a621a5346761, type: 2}
+  left:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 4670d3bd3f9cac44bb1c320d4d7a591e, type: 2}
+  right:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 53938bed0fcfb2e4a886aeefa96557a9, type: 2}
+  down:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 469bdce0a1c416540879a8f4b7f3a707, type: 2}
+  center:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  single:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  singleUp:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  singleDown:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  singleLeft:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  singleRight:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass1_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass1_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass2_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass2_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass2_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass2_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass3_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass3_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass3_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass3_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_5:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_6:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_7:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass4_8:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass5_1:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass5_2:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass5_3:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  pass5_4:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
+  passAll:
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 30aa301c877b8214e8956fab0c9e61fd, type: 2}
