@@ -228,6 +228,7 @@ MonoBehaviour:
   spriteRenderer: {fileID: 3084830170475972970}
   movementThreshold: 0.05
   flipXWhenMovingLeft: 1
+  skillAttackDuration: 5
   stateBindings:
   - state: 0
     animatorStateName: Idle
@@ -240,11 +241,11 @@ MonoBehaviour:
   - state: 2
     animatorStateName: HeroSkillAttackStand
     crossFadeDuration: 0.08
-    loops: 0
+    loops: 1
   - state: 3
     animatorStateName: HeroSkillAttackMove
     crossFadeDuration: 0.08
-    loops: 0
+    loops: 1
   - state: 4
     animatorStateName: Death
     crossFadeDuration: 0.08

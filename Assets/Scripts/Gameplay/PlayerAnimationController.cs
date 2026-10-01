@@ -29,6 +29,9 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float movementThreshold = 0.05f;
         [SerializeField] private bool flipXWhenMovingLeft = true;
 
+        [Header("Skill")]
+        [SerializeField, Min(0.01f)] private float skillAttackDuration = 5f;
+
         [Header("State Bindings")]
         [SerializeField] private AnimationBinding[] stateBindings;
 
@@ -36,6 +39,10 @@ namespace Gameplay
         private PlayerAnimationStateMachine _stateMachine;
         private Vector3 _lastPosition;
         private bool _isStateAuthority = true;
+        private float _skillAttackElapsed;
+        private Vector2 _movementInput;
+        private bool _isSkillFacingLocked;
+        private bool _skillFacingFlipX;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
@@ -44,6 +51,14 @@ namespace Gameplay
         public bool IsDead => _stateMachine != null && _stateMachine.IsDead;
 
         public bool IsMoving { get; private set; }
+
+        public bool IsSkillAttackHeld { get; private set; }
+
+        public bool IsSkillAttackActive =>
+            _stateMachine != null && IsSkillAttackState(_stateMachine.CurrentStateId);
+
+        public bool IsSkillAttackDurationElapsed =>
+            _skillAttackElapsed >= Mathf.Max(0.01f, skillAttackDuration);
 
         public bool IsStateAuthority => _isStateAuthority;
 
@@ -58,6 +73,21 @@ namespace Gameplay
                 if (binding.loops)
                     return false;
 
+                var info = animator.GetCurrentAnimatorStateInfo(0);
+                int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
+
+                return info.fullPathHash == expectedHash && info.normalizedTime >= 1f;
+            }
+        }
+
+        public bool IsCurrentAnimationCycleFinished
+        {
+            get
+            {
+                if (animator == null || _stateMachine == null)
+                    return false;
+
+                var binding = GetBinding(CurrentState);
                 var info = animator.GetCurrentAnimatorStateInfo(0);
                 int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
 
@@ -81,6 +111,7 @@ namespace Gameplay
                 stateBindings = CreateDefaultBindings();
 
             movementThreshold = Mathf.Max(0f, movementThreshold);
+            skillAttackDuration = Mathf.Max(0.01f, skillAttackDuration);
         }
 
         private void Awake()
@@ -109,13 +140,24 @@ namespace Gameplay
                 return;
 
             Vector2 visualVelocity = GetVisualVelocity();
+            if (_movementInput.sqrMagnitude > movementThreshold * movementThreshold)
+                visualVelocity = _movementInput;
+
             IsMoving = visualVelocity.sqrMagnitude > movementThreshold * movementThreshold;
             UpdateFacing(visualVelocity);
 
             // The state authority is the single source of truth for state transitions.
             // Proxies only render the state received through Fusion.
             if (_isStateAuthority)
+            {
+                if (IsSkillAttackState(CurrentState))
+                    _skillAttackElapsed += Time.deltaTime;
+
                 _stateMachine.Tick();
+            }
+
+            if (_isSkillFacingLocked && !IsSkillAttackState(CurrentState))
+                _isSkillFacingLocked = false;
 
             _lastPosition = transform.position;
         }
@@ -131,8 +173,41 @@ namespace Gameplay
             var nextState = whileMoving
                 ? PlayerAnimationStateId.HeroSkillAttackMove
                 : PlayerAnimationStateId.HeroSkillAttackStand;
+            bool wasSkillAttack = IsSkillAttackState(CurrentState);
 
-            return _stateMachine != null && _stateMachine.TryChangeState(nextState);
+            if (_stateMachine == null || !_stateMachine.TryChangeState(nextState))
+                return false;
+
+            if (!wasSkillAttack)
+                LockFacingForSkill();
+
+            _skillAttackElapsed = 0f;
+            IsSkillAttackHeld = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Updates whether the skill input is still being held. Releasing the
+        /// key immediately returns to the current locomotion animation.
+        /// </summary>
+        public void SetSkillAttackHeld(bool isHeld)
+        {
+            if (!_isStateAuthority)
+                return;
+
+            IsSkillAttackHeld = isHeld;
+        }
+
+        /// <summary>
+        /// Supplies the current local movement input so facing changes do not
+        /// wait for Rigidbody2D or NetworkTransform interpolation.
+        /// </summary>
+        public void SetMovementInput(Vector2 movementInput)
+        {
+            if (!_isStateAuthority)
+                return;
+
+            _movementInput = movementInput;
         }
 
         /// <summary>
@@ -171,7 +246,16 @@ namespace Gameplay
             if (_isStateAuthority || _stateMachine == null)
                 return;
 
+            bool wasSkillAttack = IsSkillAttackState(CurrentState);
+            bool isSkillAttack = IsSkillAttackState(stateId);
+
+            if (!wasSkillAttack && isSkillAttack)
+                LockFacingForSkill();
+
             _stateMachine.TryChangeState(stateId, true);
+
+            if (!wasSkillAttack && isSkillAttack)
+                _skillAttackElapsed = 0f;
         }
 
         public void PlayAnimation(PlayerAnimationStateId stateId)
@@ -195,11 +279,26 @@ namespace Gameplay
 
         private void UpdateFacing(Vector2 velocity)
         {
-            if (spriteRenderer == null || Mathf.Abs(velocity.x) <= movementThreshold)
+            if (spriteRenderer == null)
+                return;
+
+            if (_isSkillFacingLocked)
+            {
+                spriteRenderer.flipX = _skillFacingFlipX;
+                return;
+            }
+
+            if (Mathf.Abs(velocity.x) <= movementThreshold)
                 return;
 
             bool movingLeft = velocity.x < 0f;
             spriteRenderer.flipX = movingLeft ? flipXWhenMovingLeft : !flipXWhenMovingLeft;
+        }
+
+        private void LockFacingForSkill()
+        {
+            _skillFacingFlipX = spriteRenderer != null && spriteRenderer.flipX;
+            _isSkillFacingLocked = true;
         }
 
         private Vector2 GetVisualVelocity()
@@ -231,6 +330,12 @@ namespace Gameplay
             }
         }
 
+        private static bool IsSkillAttackState(PlayerAnimationStateId stateId)
+        {
+            return stateId == PlayerAnimationStateId.HeroSkillAttackStand
+                || stateId == PlayerAnimationStateId.HeroSkillAttackMove;
+        }
+
         private AnimationBinding GetBinding(PlayerAnimationStateId stateId)
         {
             if (_bindingLookup.TryGetValue(stateId, out var binding))
@@ -251,8 +356,8 @@ namespace Gameplay
             {
                 new AnimationBinding { state = PlayerAnimationStateId.Idle, animatorStateName = "Idle", loops = true },
                 new AnimationBinding { state = PlayerAnimationStateId.Run, animatorStateName = "Run", loops = true },
-                new AnimationBinding { state = PlayerAnimationStateId.HeroSkillAttackStand, animatorStateName = "HeroSkillAttackStand" },
-                new AnimationBinding { state = PlayerAnimationStateId.HeroSkillAttackMove, animatorStateName = "HeroSkillAttackMove" },
+                new AnimationBinding { state = PlayerAnimationStateId.HeroSkillAttackStand, animatorStateName = "HeroSkillAttackStand", loops = true },
+                new AnimationBinding { state = PlayerAnimationStateId.HeroSkillAttackMove, animatorStateName = "HeroSkillAttackMove", loops = true },
                 new AnimationBinding { state = PlayerAnimationStateId.Death, animatorStateName = "Death" }
             };
         }

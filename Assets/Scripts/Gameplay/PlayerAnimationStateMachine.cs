@@ -15,7 +15,10 @@ namespace Gameplay
     public interface IPlayerAnimationContext
     {
         bool IsMoving { get; }
+        bool IsSkillAttackHeld { get; }
+        bool IsSkillAttackDurationElapsed { get; }
         bool IsCurrentAnimationFinished { get; }
+        bool IsCurrentAnimationCycleFinished { get; }
         void PlayAnimation(PlayerAnimationStateId stateId);
     }
 
@@ -135,7 +138,7 @@ namespace Gameplay
     {
         public override bool CanExit(IPlayerAnimationContext context)
         {
-            return context.IsCurrentAnimationFinished;
+            return context.IsCurrentAnimationCycleFinished;
         }
 
         public override void OnEnter(IPlayerAnimationContext context)
@@ -145,12 +148,28 @@ namespace Gameplay
 
         public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
         {
-            if (!context.IsCurrentAnimationFinished)
+            // The Animator loops the skill clip while Space is held. The
+            // controller owns the five-second timer; the state only exits.
+            if (!context.IsSkillAttackHeld || context.IsSkillAttackDurationElapsed)
+            {
+                stateMachine.TryChangeState(context.IsMoving
+                    ? PlayerAnimationStateId.Run
+                    : PlayerAnimationStateId.Idle, true);
                 return;
+            }
 
-            stateMachine.TryChangeState(context.IsMoving
-                ? PlayerAnimationStateId.Run
-                : PlayerAnimationStateId.Idle);
+            var nextSkillState = context.IsMoving
+                ? PlayerAnimationStateId.HeroSkillAttackMove
+                : PlayerAnimationStateId.HeroSkillAttackStand;
+
+            if (nextSkillState != Id)
+            {
+                stateMachine.TryChangeState(nextSkillState, true);
+                return;
+            }
+
+            // The Animator keeps looping the skill clip until the key is
+            // released or the five-second hold limit is reached.
         }
     }
 

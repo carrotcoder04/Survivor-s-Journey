@@ -8,6 +8,7 @@ namespace Network.Photon
     public class PlayerMovement : NetworkBehaviour
     {
         [SerializeField] private float moveSpeed = 5f;
+        [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
 
         [SerializeField] private Rigidbody2D rb;
         [SerializeField] private PlayerAnimationController animationController;
@@ -16,6 +17,7 @@ namespace Network.Photon
         [Networked] private int _networkAnimationState { get; set; }
 
         private PlayerAnimationStateId _publishedAnimationState;
+        private bool _spaceHeldLastFrame;
 
         public override void Spawned()
         {
@@ -47,11 +49,22 @@ namespace Network.Photon
             if (!HasStateAuthority || animationController == null)
                 return;
 
-            if (Input.GetKeyDown(KeyCode.Space))
+            Vector2 movementInput = new Vector2(
+                Input.GetAxisRaw("Horizontal"),
+                Input.GetAxisRaw("Vertical"));
+            animationController.SetMovementInput(movementInput);
+
+            bool isSpaceHeld = Input.GetKey(KeyCode.Space);
+            animationController.SetSkillAttackHeld(isSpaceHeld);
+
+            if (isSpaceHeld && !_spaceHeldLastFrame)
             {
-                bool whileMoving = rb != null && rb.velocity.sqrMagnitude > 0.01f;
+                bool whileMoving = movementInput.sqrMagnitude > 0.01f
+                    || (rb != null && rb.velocity.sqrMagnitude > 0.01f);
                 animationController.TryPlaySkillAttack(whileMoving);
             }
+
+            _spaceHeldLastFrame = isSpaceHeld;
         }
 
         private void FollowWithCamera()
@@ -69,7 +82,15 @@ namespace Network.Photon
         {
             if (!HasStateAuthority) return;
             Vector2 input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            rb.velocity = input.normalized * moveSpeed;
+            float currentMoveSpeed = moveSpeed;
+            if (animationController != null
+                && animationController.IsSkillAttackActive
+                && animationController.IsSkillAttackHeld)
+            {
+                currentMoveSpeed *= skillMoveSpeedMultiplier;
+            }
+
+            rb.velocity = input.normalized * currentMoveSpeed;
             PublishAnimationState();
         }
 
