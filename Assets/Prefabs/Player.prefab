@@ -24,13 +24,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 21679266015014482}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.099, z: 0}
+  m_LocalRotation: {x: 0, y: 0, z: 0.7071068, w: 0.7071068}
+  m_LocalPosition: {x: 0.173, y: 0.07, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3007664842511901545}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 90}
 --- !u!1 &396367440014685644
 GameObject:
   m_ObjectHideFlags: 0
@@ -46,6 +46,7 @@ GameObject:
   - component: {fileID: 3664470599366144519}
   - component: {fileID: 5294093330037567225}
   - component: {fileID: 777000000000000001}
+  - component: {fileID: 777000000000000002}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -209,6 +210,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 1.5
+  skillMoveSpeedMultiplier: 0.5
   rb: {fileID: 5104907169252926623}
   animationController: {fileID: 777000000000000001}
 --- !u!114 &777000000000000001
@@ -250,6 +252,21 @@ MonoBehaviour:
     animatorStateName: Death
     crossFadeDuration: 0.08
     loops: 0
+--- !u!114 &777000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 396367440014685644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f81d0a4c9e6b4d8aaf1f2c7b3e5d9012, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skillDefinition: {fileID: 11400000, guid: e03dc4478bb75ca449697012bef93392, type: 2}
+  skillPosition: {fileID: 1646130971580375541}
+  effectContainer: {fileID: 1646130971580375541}
 --- !u!1 &5294474672936823669
 GameObject:
   m_ObjectHideFlags: 0

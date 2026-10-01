@@ -37,6 +37,7 @@ namespace Gameplay
 
         private readonly Dictionary<PlayerAnimationStateId, AnimationBinding> _bindingLookup = new();
         private PlayerAnimationStateMachine _stateMachine;
+        private SkillVisualController _skillVisualController;
         private Vector3 _lastPosition;
         private bool _isStateAuthority = true;
         private float _skillAttackElapsed;
@@ -127,6 +128,8 @@ namespace Gameplay
                     : GetComponentInChildren<SpriteRenderer>();
             }
 
+            _skillVisualController = GetComponent<SkillVisualController>();
+
             BuildBindingLookup();
             _stateMachine = new PlayerAnimationStateMachine(this);
             RegisterStates();
@@ -145,6 +148,7 @@ namespace Gameplay
 
             IsMoving = visualVelocity.sqrMagnitude > movementThreshold * movementThreshold;
             UpdateFacing(visualVelocity);
+            _skillVisualController?.SetFacing(IsFacingLeft);
 
             // The state authority is the single source of truth for state transitions.
             // Proxies only render the state received through Fusion.
@@ -157,7 +161,11 @@ namespace Gameplay
             }
 
             if (_isSkillFacingLocked && !IsSkillAttackState(CurrentState))
+            {
                 _isSkillFacingLocked = false;
+
+                _skillVisualController?.StopSkillVisual();
+            }
 
             _lastPosition = transform.position;
         }
@@ -183,6 +191,7 @@ namespace Gameplay
 
             _skillAttackElapsed = 0f;
             IsSkillAttackHeld = true;
+            _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
             return true;
         }
 
@@ -255,7 +264,15 @@ namespace Gameplay
             _stateMachine.TryChangeState(stateId, true);
 
             if (!wasSkillAttack && isSkillAttack)
+            {
                 _skillAttackElapsed = 0f;
+
+                _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
+            }
+            else if (wasSkillAttack && !isSkillAttack)
+            {
+                _skillVisualController?.StopSkillVisual();
+            }
         }
 
         public void PlayAnimation(PlayerAnimationStateId stateId)
@@ -300,6 +317,11 @@ namespace Gameplay
             _skillFacingFlipX = spriteRenderer != null && spriteRenderer.flipX;
             _isSkillFacingLocked = true;
         }
+
+        private bool IsFacingLeft =>
+            (_isSkillFacingLocked
+                ? _skillFacingFlipX
+                : spriteRenderer != null && spriteRenderer.flipX) == flipXWhenMovingLeft;
 
         private Vector2 GetVisualVelocity()
         {
