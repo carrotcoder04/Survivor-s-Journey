@@ -18,3 +18,6 @@ MonoBehaviour:
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 1
+  manaCost: 20
+  cooldown: 2
+  baseDamage: 30

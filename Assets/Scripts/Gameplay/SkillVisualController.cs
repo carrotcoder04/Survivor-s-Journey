@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Network.Photon;
 using UnityEngine;
 
 namespace Gameplay
@@ -24,6 +25,10 @@ namespace Gameplay
 
         private void Awake()
         {
+            var playerController = GetComponentInParent<PlayerController>();
+
+            if (skillPosition == null && playerController != null)
+                skillPosition = playerController.SkillPosition;
             if (skillPosition == null)
                 skillPosition = transform.Find("SkillPos");
 

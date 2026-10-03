@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Network.Photon;
 using UnityEngine;
 
 namespace Gameplay
@@ -24,6 +25,7 @@ namespace Gameplay
         [SerializeField] private Animator animator;
         [SerializeField] private Rigidbody2D body;
         [SerializeField] private SpriteRenderer spriteRenderer;
+        [SerializeField] private SkillVisualController skillVisualController;
 
         [Header("Movement")]
         [SerializeField, Min(0f)] private float movementThreshold = 0.05f;
@@ -99,7 +101,7 @@ namespace Gameplay
         private void Reset()
         {
             animator = GetComponentInChildren<Animator>();
-            body = GetComponent<Rigidbody2D>();
+            body = GetComponentInParent<Rigidbody2D>();
             spriteRenderer = animator != null
                 ? animator.GetComponent<SpriteRenderer>()
                 : GetComponentInChildren<SpriteRenderer>();
@@ -117,10 +119,14 @@ namespace Gameplay
 
         private void Awake()
         {
+            var playerController = GetComponentInParent<PlayerController>();
+
             if (animator == null)
                 animator = GetComponentInChildren<Animator>();
             if (body == null)
-                body = GetComponent<Rigidbody2D>();
+                body = playerController != null
+                    ? playerController.Body
+                    : GetComponentInParent<Rigidbody2D>();
             if (spriteRenderer == null)
             {
                 spriteRenderer = animator != null
@@ -128,7 +134,10 @@ namespace Gameplay
                     : GetComponentInChildren<SpriteRenderer>();
             }
 
-            _skillVisualController = GetComponent<SkillVisualController>();
+            if (skillVisualController == null && playerController != null)
+                skillVisualController = playerController.SkillVisuals;
+
+            _skillVisualController = skillVisualController;
 
             BuildBindingLookup();
             _stateMachine = new PlayerAnimationStateMachine(this);

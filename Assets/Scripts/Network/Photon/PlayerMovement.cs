@@ -1,17 +1,22 @@
 using Fusion;
 using Gameplay;
+using Gameplay.Stats;
 using UnityEngine;
 
 namespace Network.Photon
 {
-    [RequireComponent(typeof(NetworkTransform), typeof(Rigidbody2D))]
-    public class PlayerMovement : NetworkBehaviour
+    [DisallowMultipleComponent]
+    public sealed class PlayerMovement : NetworkBehaviour
     {
         [SerializeField] private float moveSpeed = 5f;
         [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
 
         [SerializeField] private Rigidbody2D rb;
         [SerializeField] private PlayerAnimationController animationController;
+        [SerializeField] private CharacterStats characterStats;
+        [SerializeField] private CharacterSkillCaster skillCaster;
+        [SerializeField] private SpriteRenderer playerSprite;
+        [SerializeField] private PlayerController playerController;
 
         [OnChangedRender(nameof(OnNetworkAnimationStateChanged))]
         [Networked] private int _networkAnimationState { get; set; }
@@ -21,9 +26,10 @@ namespace Network.Photon
 
         public override void Spawned()
         {
-            rb = GetComponent<Rigidbody2D>();
-            if (animationController == null)
-                animationController = GetComponent<PlayerAnimationController>();
+            CacheReferences();
+
+            if (animationController == null || rb == null)
+                return;
 
             animationController.SetStateAuthority(HasStateAuthority);
 
@@ -37,9 +43,8 @@ namespace Network.Photon
                 _networkAnimationState = (int)animationController.CurrentState;
                 _publishedAnimationState = animationController.CurrentState;
             }
-            var sprite = GetComponent<SpriteRenderer>();
-            if (sprite != null)
-                sprite.color = HasStateAuthority ? Color.green : Color.red;
+            if (playerSprite != null)
+                playerSprite.color = HasStateAuthority ? Color.green : Color.red;
             if (HasStateAuthority)
                 FollowWithCamera();
         }
@@ -48,6 +53,8 @@ namespace Network.Photon
         {
             if (!HasStateAuthority || animationController == null)
                 return;
+
+            skillCaster?.TickCooldown(Time.deltaTime);
 
             Vector2 movementInput = new Vector2(
                 Input.GetAxisRaw("Horizontal"),
@@ -61,7 +68,10 @@ namespace Network.Photon
             {
                 bool whileMoving = movementInput.sqrMagnitude > 0.01f
                     || (rb != null && rb.velocity.sqrMagnitude > 0.01f);
-                animationController.TryPlaySkillAttack(whileMoving);
+                if (skillCaster != null)
+                    skillCaster.TryCast(whileMoving);
+                else
+                    animationController.TryPlaySkillAttack(whileMoving);
             }
 
             _spaceHeldLastFrame = isSpaceHeld;
@@ -76,13 +86,15 @@ namespace Network.Photon
             if (follow == null)
                 follow = cam.gameObject.AddComponent<CameraFollow>();
 
-            follow.SetTarget(transform);
+            follow.SetTarget(playerController != null ? playerController.transform : transform.root);
         }
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority) return;
+            if (!HasStateAuthority || rb == null) return;
             Vector2 input = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
-            float currentMoveSpeed = moveSpeed;
+            float currentMoveSpeed = characterStats != null
+                ? CharacterStatRules.GetMoveSpeed(characterStats)
+                : moveSpeed;
             if (animationController != null
                 && animationController.IsSkillAttackActive
                 && animationController.IsSkillAttackHeld)
@@ -121,6 +133,38 @@ namespace Network.Photon
                 return;
 
             animationController.ApplyNetworkState((PlayerAnimationStateId)_networkAnimationState);
+        }
+
+        private void Awake()
+        {
+            CacheReferences();
+        }
+
+        private void CacheReferences()
+        {
+            if (playerController == null)
+                playerController = GetComponentInParent<PlayerController>();
+
+            if (rb == null)
+                rb = playerController != null
+                    ? playerController.Body
+                    : GetComponentInParent<Rigidbody2D>();
+            if (animationController == null)
+                animationController = playerController != null
+                    ? playerController.Animation
+                    : GetComponentInChildren<PlayerAnimationController>(true);
+            if (characterStats == null)
+                characterStats = playerController != null
+                    ? playerController.Stats
+                    : GetComponentInChildren<CharacterStats>(true);
+            if (skillCaster == null)
+                skillCaster = playerController != null
+                    ? playerController.SkillCaster
+                    : GetComponentInChildren<CharacterSkillCaster>(true);
+            if (playerSprite == null)
+                playerSprite = playerController != null
+                    ? playerController.SpriteRenderer
+                    : GetComponentInChildren<SpriteRenderer>(true);
         }
     }
 }
