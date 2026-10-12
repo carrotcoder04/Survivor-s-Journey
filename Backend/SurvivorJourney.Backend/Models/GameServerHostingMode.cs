@@ -1,10 +1,2 @@
-namespace SurvivorJourney.Backend.Models;
-
-/// <summary>
-/// Selects the implementation that supplies a dedicated game-server process.
-/// </summary>
-public enum GameServerHostingMode
-{
-    Local,
-    PlayFab
-}
+// Removed hosting-mode placeholder. This file is retained only because its
+// filesystem access policy currently prevents deletion.

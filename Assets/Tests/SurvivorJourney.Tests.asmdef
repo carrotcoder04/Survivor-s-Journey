@@ -1,0 +1,25 @@
+{
+  "name": "SurvivorJourney.Tests",
+  "rootNamespace": "SurvivorJourney.Tests",
+  "references": [
+    "GUID:c78f0a2e4b6d4f1097a8c5e3d2f1b0a9",
+    "GUID:d61e4c9a7b3f5e2081c4a6d9f0b2e7c5",
+    "GUID:e9a2c7d4f1b6038e5c0a9d7b4e2f6c1a"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

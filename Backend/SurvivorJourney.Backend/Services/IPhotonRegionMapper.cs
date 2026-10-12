@@ -5,5 +5,5 @@ namespace SurvivorJourney.Backend.Services;
 /// </summary>
 public interface IPhotonRegionMapper
 {
-    bool TryMap(string playFabRegion, out string photonRegion);
+    bool TryMap(string hostingRegion, out string photonRegion);
 }

@@ -106,3 +106,8 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 .DS_Store
 .idea
+
+# ASP.NET Core backend outputs and local deployment secrets
+/Backend/**/bin/
+/Backend/**/obj/
+/Backend/**/appsettings.Development.json

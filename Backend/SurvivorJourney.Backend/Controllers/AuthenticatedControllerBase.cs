@@ -9,7 +9,7 @@ namespace SurvivorJourney.Backend.Controllers;
 /// </summary>
 public abstract class AuthenticatedControllerBase : ControllerBase
 {
-    private const string SessionTicketHeader = "X-PlayFab-SessionTicket";
+    private const string PlayerIdHeader = "X-Player-Id";
 
     private readonly IPlayerAuthenticator _playerAuthenticator;
 
@@ -21,7 +21,7 @@ public abstract class AuthenticatedControllerBase : ControllerBase
 
     protected Task<PlayerAuthenticationResult> AuthenticatePlayerAsync(CancellationToken cancellationToken)
     {
-        string credential = Request.Headers[SessionTicketHeader].ToString();
+        string credential = Request.Headers[PlayerIdHeader].ToString();
         return _playerAuthenticator.AuthenticateAsync(credential, cancellationToken);
     }
 

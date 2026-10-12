@@ -4,7 +4,7 @@ using SurvivorJourney.Backend.Configuration;
 namespace SurvivorJourney.Backend.Services;
 
 /// <summary>
-/// Resolves deployment-defined PlayFab-to-Photon region mappings without hard-coding them in room logic.
+/// Resolves deployment-defined server-to-Photon region mappings without hard-coding them in room logic.
 /// </summary>
 public sealed class PhotonRegionMapper : IPhotonRegionMapper
 {
@@ -14,16 +14,16 @@ public sealed class PhotonRegionMapper : IPhotonRegionMapper
     {
         ArgumentNullException.ThrowIfNull(options);
         _mappings = new Dictionary<string, string>(
-            options.Value.PhotonRegionByPlayFabRegion,
+            options.Value.PhotonRegionByHostingRegion,
             StringComparer.OrdinalIgnoreCase);
     }
 
-    public bool TryMap(string playFabRegion, out string photonRegion)
+    public bool TryMap(string hostingRegion, out string photonRegion)
     {
         photonRegion = string.Empty;
-        if (string.IsNullOrWhiteSpace(playFabRegion))
+        if (string.IsNullOrWhiteSpace(hostingRegion))
             return false;
 
-        return _mappings.TryGetValue(playFabRegion.Trim(), out photonRegion!);
+        return _mappings.TryGetValue(hostingRegion.Trim(), out photonRegion!);
     }
 }

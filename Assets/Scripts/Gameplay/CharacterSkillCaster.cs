@@ -1,12 +1,14 @@
+using Gameplay.Combat;
 using Gameplay.Stats;
+using Fusion;
 using Network.Photon;
 using UnityEngine;
 
 namespace Gameplay
 {
     /// <summary>
-    /// Validates a skill cast, spends MP, applies CDR, and starts the animation.
-    /// Damage resolution remains in CombatDamageCalculator so targeting stays separate.
+    /// Executes the authoritative skill pipeline after its caller validates timing.
+    /// It owns skill resource/config validation, target resolution, damage, and hit application.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CharacterSkillCaster : MonoBehaviour
@@ -14,94 +16,103 @@ namespace Gameplay
         [SerializeField] private SkillDefinition skillDefinition;
         [SerializeField] private CharacterStats stats;
         [SerializeField] private CharacterVitals vitals;
-        [SerializeField] private PlayerAnimationController animationController;
         [SerializeField] private SkillVisualController visualController;
+        [SerializeField] private Transform hitOrigin;
+        [SerializeField, Min(1)] private int targetBufferCapacity = 16;
 
-        private CooldownTimer _cooldownTimer;
+        private Collider2D[] _targetBuffer;
+        private PlayerController _playerController;
+        private NetworkObject _networkObject;
 
         public SkillDefinition SkillDefinition => skillDefinition;
-        public float CooldownRemaining => GetCooldownTimer().Remaining;
-        public bool IsReady => GetCooldownTimer().IsReady;
         public float SkillDamage => stats != null && skillDefinition != null
             ? CharacterStatRules.GetSkillDamage(stats, skillDefinition.BaseDamage)
             : 0f;
 
         private void Awake()
         {
-            EnsureCooldownTimer();
             CacheReferences();
+            EnsureTargetBuffer();
         }
 
-        public void TickCooldown(float deltaTime)
-        {
-            GetCooldownTimer().Tick(deltaTime);
-        }
-
-        public bool TryCast(bool whileMoving)
+        public bool TryCastAuthoritative(float criticalRoll, out SkillCastResult result)
         {
             CacheReferences();
-            if (!IsReady || skillDefinition == null || vitals == null || animationController == null)
+            result = default;
+
+            if (_networkObject != null && !_networkObject.HasStateAuthority)
                 return false;
 
-            float manaCost = Mathf.Max(0f, skillDefinition.ManaCost);
-            if (!vitals.TrySpendMana(manaCost))
+            if (skillDefinition == null || stats == null || vitals == null)
                 return false;
 
-            if (!animationController.TryPlaySkillAttack(whileMoving))
-            {
-                vitals.RestoreMana(manaCost);
+            if (vitals.IsDead || !vitals.TrySpendMana(skillDefinition.ManaCost))
                 return false;
-            }
 
-            float cooldownDuration = stats != null
-                ? CharacterStatRules.GetCooldownDuration(stats, skillDefinition.Cooldown)
-                : skillDefinition.Cooldown;
-            GetCooldownTimer().Start(cooldownDuration);
+            CharacterVitals target = ResolveTarget();
+            DamageResult damage = target == null
+                ? new DamageResult(0f, false)
+                : CombatDamageCalculator.CalculateSkill(
+                    stats,
+                    target.Stats,
+                    skillDefinition.BaseDamage,
+                    criticalRoll);
+
+            if (target != null)
+                target.ApplyDamage(damage.Amount);
+
+            result = new SkillCastResult(true, target, damage);
             return true;
         }
 
         public void SetSkillDefinition(SkillDefinition definition)
         {
             skillDefinition = definition;
-            GetCooldownTimer().Reset();
         }
 
-        private CooldownTimer GetCooldownTimer()
+        private CharacterVitals ResolveTarget()
         {
-            EnsureCooldownTimer();
-            return _cooldownTimer;
-        }
+            Transform origin = hitOrigin != null
+                ? hitOrigin
+                : _playerController != null && _playerController.SkillPosition != null
+                    ? _playerController.SkillPosition
+                    : transform;
 
-        private void EnsureCooldownTimer()
-        {
-            if (_cooldownTimer == null)
-                _cooldownTimer = new CooldownTimer();
+            return SkillTargetResolver.ResolveClosest(
+                origin.position + (Vector3)skillDefinition.HitOffset,
+                skillDefinition.HitRadius,
+                skillDefinition.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer);
         }
 
         private void CacheReferences()
         {
-            var playerController = GetComponentInParent<PlayerController>();
+            if (_networkObject == null)
+                _networkObject = GetComponentInParent<NetworkObject>();
+
+            if (_playerController == null)
+                _playerController = GetComponentInParent<PlayerController>();
 
             if (stats == null)
-                stats = playerController != null
-                    ? playerController.Stats
+                stats = _playerController != null
+                    ? _playerController.Stats
                     : GetComponentInChildren<CharacterStats>(true);
             if (vitals == null)
-                vitals = playerController != null
-                    ? playerController.Vitals
+                vitals = _playerController != null
+                    ? _playerController.Vitals
                     : GetComponentInChildren<CharacterVitals>(true);
-            if (animationController == null)
-                animationController = playerController != null
-                    ? playerController.Animation
-                    : GetComponentInChildren<PlayerAnimationController>(true);
-            if (visualController == null && playerController != null)
-                visualController = playerController.SkillVisuals;
+            if (visualController == null && _playerController != null)
+                visualController = _playerController.SkillVisuals;
+            if (skillDefinition == null && visualController != null)
+                skillDefinition = visualController.ConfiguredSkill;
+        }
 
-            if (skillDefinition == null)
-            {
-                if (visualController != null)
-                    skillDefinition = visualController.ConfiguredSkill;
-            }
+        private void EnsureTargetBuffer()
+        {
+            if (_targetBuffer == null)
+                _targetBuffer = new Collider2D[Mathf.Max(1, targetBufferCapacity)];
         }
     }
 }

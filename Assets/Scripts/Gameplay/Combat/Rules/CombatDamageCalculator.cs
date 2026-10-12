@@ -11,18 +11,8 @@ namespace Gameplay.Combat
     {
         public static DamageResult CalculateBasicAttack(
             ICharacterStatReader attacker,
-            ICharacterStatReader defender)
-        {
-            if (attacker == null)
-                return new DamageResult(0f, false);
-
-            return Calculate(attacker, defender, CharacterStatRules.GetAttack(attacker));
-        }
-
-        public static DamageResult CalculateSkill(
-            ICharacterStatReader attacker,
             ICharacterStatReader defender,
-            float baseSkillDamage)
+            float criticalRoll)
         {
             if (attacker == null)
                 return new DamageResult(0f, false);
@@ -30,15 +20,33 @@ namespace Gameplay.Combat
             return Calculate(
                 attacker,
                 defender,
-                CharacterStatRules.GetSkillDamage(attacker, baseSkillDamage));
+                CharacterStatRules.GetAttack(attacker),
+                Mathf.Clamp01(criticalRoll));
+        }
+
+        public static DamageResult CalculateSkill(
+            ICharacterStatReader attacker,
+            ICharacterStatReader defender,
+            float baseSkillDamage,
+            float criticalRoll)
+        {
+            if (attacker == null)
+                return new DamageResult(0f, false);
+
+            return Calculate(
+                attacker,
+                defender,
+                CharacterStatRules.GetSkillDamage(attacker, baseSkillDamage),
+                Mathf.Clamp01(criticalRoll));
         }
 
         private static DamageResult Calculate(
             ICharacterStatReader attacker,
             ICharacterStatReader defender,
-            float baseDamage)
+            float baseDamage,
+            float criticalRoll)
         {
-            bool isCritical = Random.value <= CharacterStatRules.GetCritRate(attacker);
+            bool isCritical = criticalRoll < CharacterStatRules.GetCritRate(attacker);
             float criticalMultiplier = isCritical
                 ? CharacterStatRules.GetCritDamage(attacker)
                 : 1f;

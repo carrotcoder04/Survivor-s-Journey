@@ -19,7 +19,7 @@ public sealed class RoomService : IRoomService
     private readonly IRoomLifecycle _roomLifecycle;
     private readonly IGameServerAllocator _allocator;
     private readonly IRoomCodeGenerator _roomCodeGenerator;
-    private readonly IServerCallbackTokenFactory _tokenFactory;
+    private readonly IServerTicketService _serverTicketService;
     private readonly IRoomJoinTicketService _joinTicketService;
     private readonly IPhotonRegionMapper _regionMapper;
     private readonly GameServerOptions _options;
@@ -31,7 +31,7 @@ public sealed class RoomService : IRoomService
         IRoomLifecycle roomLifecycle,
         IGameServerAllocator allocator,
         IRoomCodeGenerator roomCodeGenerator,
-        IServerCallbackTokenFactory tokenFactory,
+        IServerTicketService serverTicketService,
         IRoomJoinTicketService joinTicketService,
         IPhotonRegionMapper regionMapper,
         IOptions<GameServerOptions> options,
@@ -41,7 +41,7 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(roomLifecycle);
         ArgumentNullException.ThrowIfNull(allocator);
         ArgumentNullException.ThrowIfNull(roomCodeGenerator);
-        ArgumentNullException.ThrowIfNull(tokenFactory);
+        ArgumentNullException.ThrowIfNull(serverTicketService);
         ArgumentNullException.ThrowIfNull(joinTicketService);
         ArgumentNullException.ThrowIfNull(regionMapper);
         ArgumentNullException.ThrowIfNull(options);
@@ -50,7 +50,7 @@ public sealed class RoomService : IRoomService
         _roomLifecycle = roomLifecycle;
         _allocator = allocator;
         _roomCodeGenerator = roomCodeGenerator;
-        _tokenFactory = tokenFactory;
+        _serverTicketService = serverTicketService;
         _joinTicketService = joinTicketService;
         _regionMapper = regionMapper;
         _options = options.Value;
@@ -65,31 +65,40 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(creator);
         string creatorUserId = NormalizeRequired(creator.UserId, "userId");
-        string playFabRegion = NormalizePreferredRegion(request.PreferredRegion);
-        if (!_regionMapper.TryMap(playFabRegion, out string photonRegion))
+        string hostingRegion = NormalizePreferredRegion(request.PreferredRegion);
+        if (!_regionMapper.TryMap(hostingRegion, out string photonRegion))
         {
             throw new ArgumentException(
-                $"No Photon region mapping is configured for PlayFab region '{playFabRegion}'.",
+                $"No Photon region mapping is configured for server region '{hostingRegion}'.",
                 nameof(request));
         }
 
-        string callbackToken = _tokenFactory.Create();
         Room room = await CreatePendingRoomAsync(
             creatorUserId,
-            playFabRegion,
             photonRegion,
-            _tokenFactory.Hash(callbackToken),
             cancellationToken);
+        _logger.LogInformation("[ROOM] Created {RoomCode} for player {PlayerId}.", room.RoomCode, creatorUserId);
 
         try
         {
+            long issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            string serverTicket = _serverTicketService.Create(new ServerTicketClaims
+            {
+                ServerId = room.ServerId,
+                RoomCode = room.RoomCode,
+                ServerSessionId = room.ServerSessionId,
+                IssuedAtUnixSeconds = issuedAt,
+                ExpiresAtUnixSeconds = issuedAt + Math.Max(30, _options.ServerTicketLifetimeSeconds)
+            });
             GameServerSessionMetadata metadata = new()
             {
                 RoomCode = room.RoomCode,
                 PhotonRegion = room.PhotonRegion,
-                PlayFabSessionId = room.PlayFabSessionId,
+                ServerId = room.ServerId,
+                ServerSessionId = room.ServerSessionId,
                 BackendBaseUrl = NormalizeBackendBaseUrl(),
-                CallbackToken = callbackToken,
+                ServerTicket = serverTicket,
+                ServerTicketSecret = _serverTicketService.ValidationSecret,
                 JoinTicketSigningKeys = _joinTicketService.GetServerValidationKeys(),
                 MaxPlayers = room.MaxPlayers,
                 EmptyRoomTimeoutSeconds = _options.EmptyRoomTimeoutSeconds,
@@ -97,22 +106,22 @@ public sealed class RoomService : IRoomService
             };
             GameServerAllocationRequest allocationRequest = new()
             {
-                PlayFabSessionId = room.PlayFabSessionId,
-                PreferredPlayFabRegion = room.PlayFabRegion,
+                ServerSessionId = room.ServerSessionId,
+                PreferredPhotonRegion = room.PhotonRegion,
                 SessionCookie = JsonSerializer.Serialize(metadata, _sessionCookieJsonOptions),
                 Metadata = metadata,
                 InitialPlayers = [room.CreatorUserId]
             };
 
+            _logger.LogInformation("[ALLOCATOR] Starting ServerId={ServerId} for room {RoomCode}.", room.ServerId, room.RoomCode);
             GameServerAllocationResult allocation = await _allocator.AllocateAsync(allocationRequest, cancellationToken);
-            if (!string.Equals(allocation.SessionId, room.PlayFabSessionId, StringComparison.Ordinal))
+            if (!string.Equals(allocation.SessionId, room.ServerSessionId, StringComparison.Ordinal))
                 throw new InvalidOperationException("The hosting provider returned an allocation for a different session.");
 
-            if (!_regionMapper.TryMap(allocation.Region, out string actualPhotonRegion)
-                || !string.Equals(actualPhotonRegion, room.PhotonRegion, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(allocation.Region, room.PhotonRegion, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    "The hosting provider selected a region that does not match the requested Photon region mapping.");
+                    "The server selected a region that does not match the requested Photon region.");
             }
 
             Room? updatedRoom = await _repository.UpdateAsync(
@@ -124,9 +133,7 @@ public sealed class RoomService : IRoomService
                     if (_roomLifecycle.CanTransition(storedRoom.Status, RoomStatus.ServerStarting))
                         storedRoom.Status = RoomStatus.ServerStarting;
 
-                    storedRoom.PlayFabRegion = allocation.Region;
-                    storedRoom.PlayFabServerId = allocation.ServerId;
-                    storedRoom.PlayFabVmId = allocation.VmId;
+                    storedRoom.WorkerId = allocation.VmId;
                     storedRoom.ServerPublicIp = allocation.PublicIpAddress;
                     storedRoom.ServerPort = allocation.Port;
                     storedRoom.FailureReason = null;
@@ -137,9 +144,9 @@ public sealed class RoomService : IRoomService
                 throw new InvalidOperationException("The room disappeared before its allocation could be stored.");
 
             _logger.LogInformation(
-                "Room {RoomCode} allocation accepted in {PlayFabRegion}.",
+                "Room {RoomCode} allocation accepted in {PhotonRegion}.",
                 updatedRoom.RoomCode,
-                updatedRoom.PlayFabRegion);
+                updatedRoom.PhotonRegion);
             return updatedRoom;
         }
         catch (OperationCanceledException)
@@ -170,7 +177,7 @@ public sealed class RoomService : IRoomService
         {
             KeyId = string.Empty,
             RoomCode = room.RoomCode,
-            PlayFabSessionId = room.PlayFabSessionId,
+            ServerSessionId = room.ServerSessionId,
             UserId = NormalizeRequired(player.UserId, "userId"),
             DisplayName = NormalizeDisplayName(requestedDisplayName),
             Nonce = string.Empty
@@ -186,7 +193,8 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         return TransitionFromServerAsync(
             request.RoomCode,
-            request.PlayFabSessionId,
+            request.ServerId,
+            request.ServerSessionId,
             serverToken,
             RoomStatus.FusionStarting,
             null,
@@ -201,7 +209,8 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         return TransitionFromServerAsync(
             request.RoomCode,
-            request.PlayFabSessionId,
+            request.ServerId,
+            request.ServerSessionId,
             serverToken,
             RoomStatus.Ready,
             string.IsNullOrWhiteSpace(request.PhotonRegion) ? null : request.PhotonRegion.Trim(),
@@ -216,7 +225,8 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         return TransitionFromServerAsync(
             request.RoomCode,
-            request.PlayFabSessionId,
+            request.ServerId,
+            request.ServerSessionId,
             serverToken,
             RoomStatus.InGame,
             null,
@@ -231,7 +241,8 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         return TransitionFromServerAsync(
             request.RoomCode,
-            request.PlayFabSessionId,
+            request.ServerId,
+            request.ServerSessionId,
             serverToken,
             RoomStatus.Ended,
             null,
@@ -247,7 +258,8 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(request);
         return TransitionFromServerAsync(
             request.RoomCode,
-            request.PlayFabSessionId,
+            request.ServerId,
+            request.ServerSessionId,
             serverToken,
             RoomStatus.Failed,
             null,
@@ -288,9 +300,7 @@ public sealed class RoomService : IRoomService
 
     private async Task<Room> CreatePendingRoomAsync(
         string creatorUserId,
-        string playFabRegion,
         string photonRegion,
-        string callbackTokenHash,
         CancellationToken cancellationToken)
     {
         for (int attempt = 0; attempt < MaximumRoomCodeAttempts; attempt++)
@@ -300,13 +310,11 @@ public sealed class RoomService : IRoomService
             {
                 Id = Guid.NewGuid(),
                 RoomCode = _roomCodeGenerator.Generate(),
-                PlayFabSessionId = Guid.NewGuid().ToString("D"),
+                ServerSessionId = Guid.NewGuid().ToString("D"),
                 CreatorUserId = creatorUserId,
-                HostingMode = _options.HostingMode.ToString(),
                 ServerAllocationId = Guid.NewGuid(),
-                PlayFabRegion = playFabRegion,
+                ServerId = Guid.NewGuid().ToString("N"),
                 PhotonRegion = photonRegion,
-                ServerCallbackTokenHash = callbackTokenHash,
                 Status = RoomStatus.Allocating,
                 MaxPlayers = _options.MaxPlayers,
                 CreatedAt = now,
@@ -322,8 +330,9 @@ public sealed class RoomService : IRoomService
 
     private async Task<ServerCallbackResult> TransitionFromServerAsync(
         string roomCode,
-        string playFabSessionId,
-        string serverToken,
+        string serverId,
+        string serverSessionId,
+        string serverTicket,
         RoomStatus nextStatus,
         string? reportedPhotonRegion,
         CancellationToken cancellationToken,
@@ -334,8 +343,8 @@ public sealed class RoomService : IRoomService
         if (room == null)
             return ServerCallbackResult.NotFound;
 
-        if (!string.Equals(room.PlayFabSessionId, playFabSessionId, StringComparison.Ordinal)
-            || !_tokenFactory.Matches(room.ServerCallbackTokenHash, serverToken))
+        if (!string.Equals(room.ServerId, serverId, StringComparison.Ordinal)
+            || !_serverTicketService.IsValid(serverTicket, serverId, roomCode, serverSessionId))
         {
             return ServerCallbackResult.Unauthorized;
         }
@@ -370,12 +379,18 @@ public sealed class RoomService : IRoomService
         if (updatedRoom == null)
             return ServerCallbackResult.NotFound;
 
+        if (result == ServerCallbackResult.Accepted
+            && nextStatus is RoomStatus.Ended or RoomStatus.Failed)
+        {
+            await ReleaseAllocationAsync(room.ServerSessionId, CancellationToken.None);
+        }
+
         return result;
     }
 
     private async Task MarkRoomFailedAsync(string roomCode, string reason, CancellationToken cancellationToken)
     {
-        await _repository.UpdateAsync(
+        Room? updatedRoom = await _repository.UpdateAsync(
             roomCode,
             room =>
             {
@@ -386,6 +401,24 @@ public sealed class RoomService : IRoomService
                 room.FailureReason = reason;
             },
             cancellationToken);
+
+        if (updatedRoom?.Status == RoomStatus.Failed)
+            await ReleaseAllocationAsync(updatedRoom.ServerSessionId, CancellationToken.None);
+    }
+
+    private async Task ReleaseAllocationAsync(string serverSessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _allocator.ReleaseAsync(serverSessionId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to release dedicated-server allocation for session {ServerSessionId}.",
+                serverSessionId);
+        }
     }
 
     private static void SetLifecycleTimestamp(Room room, RoomStatus status, DateTimeOffset timestamp)
@@ -410,7 +443,7 @@ public sealed class RoomService : IRoomService
     private string NormalizePreferredRegion(string preferredRegion)
     {
         return string.IsNullOrWhiteSpace(preferredRegion)
-            ? _options.DefaultPlayFabRegion.Trim()
+            ? _options.DefaultPhotonRegion.Trim()
             : preferredRegion.Trim();
     }
 

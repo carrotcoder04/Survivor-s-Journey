@@ -14,17 +14,15 @@ public static class RoomRecordMapper
         {
             Id = room.Id,
             RoomCode = room.RoomCode,
-            PlayFabSessionId = room.PlayFabSessionId,
+            ServerSessionId = room.ServerSessionId,
             CreatorUserId = room.CreatorUserId,
-            HostingMode = room.HostingMode,
             ServerAllocationId = room.ServerAllocationId,
-            PlayFabRegion = room.PlayFabRegion,
             PhotonRegion = room.PhotonRegion,
             ServerCallbackTokenHash = room.ServerCallbackTokenHash,
             Status = room.Status,
             MaxPlayers = room.MaxPlayers,
-            PlayFabServerId = room.PlayFabServerId,
-            PlayFabVmId = room.PlayFabVmId,
+            ServerId = room.ServerId,
+            WorkerId = room.WorkerId,
             ServerPublicIp = room.ServerPublicIp,
             ServerPort = room.ServerPort,
             FailureReason = room.FailureReason,
@@ -44,17 +42,15 @@ public static class RoomRecordMapper
         {
             Id = record.Id,
             RoomCode = record.RoomCode,
-            PlayFabSessionId = record.PlayFabSessionId,
+            ServerSessionId = record.ServerSessionId,
             CreatorUserId = record.CreatorUserId,
-            HostingMode = record.HostingMode,
             ServerAllocationId = record.ServerAllocationId,
-            PlayFabRegion = record.PlayFabRegion,
             PhotonRegion = record.PhotonRegion,
             ServerCallbackTokenHash = record.ServerCallbackTokenHash,
             Status = record.Status,
             MaxPlayers = record.MaxPlayers,
-            PlayFabServerId = record.PlayFabServerId,
-            PlayFabVmId = record.PlayFabVmId,
+            ServerId = record.ServerId,
+            WorkerId = record.WorkerId,
             ServerPublicIp = record.ServerPublicIp,
             ServerPort = record.ServerPort,
             FailureReason = record.FailureReason,
@@ -71,11 +67,10 @@ public static class RoomRecordMapper
     {
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(record);
-        record.PlayFabRegion = room.PlayFabRegion;
         record.PhotonRegion = room.PhotonRegion;
         record.Status = room.Status;
-        record.PlayFabServerId = room.PlayFabServerId;
-        record.PlayFabVmId = room.PlayFabVmId;
+        record.ServerId = room.ServerId;
+        record.WorkerId = room.WorkerId;
         record.ServerPublicIp = room.ServerPublicIp;
         record.ServerPort = room.ServerPort;
         record.FailureReason = room.FailureReason;

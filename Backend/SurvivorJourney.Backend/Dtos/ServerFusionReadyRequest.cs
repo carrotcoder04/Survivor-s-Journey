@@ -6,6 +6,7 @@ namespace SurvivorJourney.Backend.Dtos;
 public sealed class ServerFusionReadyRequest
 {
     public string RoomCode { get; init; } = string.Empty;
-    public string PlayFabSessionId { get; init; } = string.Empty;
+    public string ServerId { get; init; } = string.Empty;
+    public string ServerSessionId { get; init; } = string.Empty;
     public string PhotonRegion { get; init; } = string.Empty;
 }

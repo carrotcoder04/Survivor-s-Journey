@@ -11,7 +11,7 @@ namespace SurvivorJourney.Backend.Controllers;
 [Route("api/server-callbacks")]
 public sealed class ServerCallbacksController : ControllerBase
 {
-    private const string ServerTokenHeader = "X-Server-Token";
+    private const string ServerTicketHeader = "X-Server-Ticket";
 
     private readonly IRoomService _roomService;
 
@@ -69,11 +69,11 @@ public sealed class ServerCallbacksController : ControllerBase
     private async Task<IActionResult> ExecuteCallbackAsync(
         Func<string, Task<ServerCallbackResult>> callback)
     {
-        string token = Request.Headers[ServerTokenHeader].ToString();
-        if (string.IsNullOrWhiteSpace(token))
+        string ticket = Request.Headers[ServerTicketHeader].ToString();
+        if (string.IsNullOrWhiteSpace(ticket))
             return Unauthorized();
 
-        ServerCallbackResult result = await callback(token);
+        ServerCallbackResult result = await callback(ticket);
         return result switch
         {
             ServerCallbackResult.Accepted => NoContent(),

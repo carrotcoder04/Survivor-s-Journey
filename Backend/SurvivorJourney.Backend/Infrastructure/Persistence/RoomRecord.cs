@@ -9,17 +9,15 @@ public sealed class RoomRecord
 {
     public Guid Id { get; set; }
     public string RoomCode { get; set; } = string.Empty;
-    public string PlayFabSessionId { get; set; } = string.Empty;
+    public string ServerSessionId { get; set; } = string.Empty;
     public string CreatorUserId { get; set; } = string.Empty;
-    public string HostingMode { get; set; } = string.Empty;
     public Guid ServerAllocationId { get; set; }
-    public string PlayFabRegion { get; set; } = string.Empty;
     public string PhotonRegion { get; set; } = string.Empty;
     public string ServerCallbackTokenHash { get; set; } = string.Empty;
     public RoomStatus Status { get; set; }
     public int MaxPlayers { get; set; }
-    public string? PlayFabServerId { get; set; }
-    public string? PlayFabVmId { get; set; }
+    public string? ServerId { get; set; }
+    public string? WorkerId { get; set; }
     public string? ServerPublicIp { get; set; }
     public int? ServerPort { get; set; }
     public string? FailureReason { get; set; }

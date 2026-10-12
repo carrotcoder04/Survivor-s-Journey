@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Extensions.Options;
 using SurvivorJourney.Backend.Configuration;
 using SurvivorJourney.Backend.Models;
@@ -12,11 +11,14 @@ namespace SurvivorJourney.Backend.Services;
 /// </summary>
 public sealed class RoomJoinTicketService : IRoomJoinTicketService
 {
-    private const int TicketVersion = 1;
+    private const byte TicketVersion = 2;
+    private const int NonceBytes = 8;
+    private const int MacBytes = 16;
+    private const int MaxIdentityBytes = 64;
+    private const int MaxUserBytes = 48;
 
     private readonly IReadOnlyList<JoinTicketSigningKey> _validationKeys;
     private readonly JoinTicketSigningKey _activeKey;
-    private readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web);
 
     public RoomJoinTicketService(
         IConfiguration configuration,
@@ -32,8 +34,7 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
             activeKeyId = "current";
 
         string activeSecret = configuration["ROOM_JOIN_TICKET_SECRET"] ?? string.Empty;
-        bool localHosting = gameServerOptions.Value.HostingMode == GameServerHostingMode.Local;
-        if (string.IsNullOrWhiteSpace(activeSecret) && (environment.IsDevelopment() || localHosting))
+        if (string.IsNullOrWhiteSpace(activeSecret) && environment.IsDevelopment())
             activeSecret = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
         _activeKey = new JoinTicketSigningKey
@@ -68,6 +69,12 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
         return _validationKeys;
     }
 
+    /// <summary>
+    /// Builds a compact binary ticket that fits Fusion's 128-byte connection token.
+    /// Layout: version(1) keyIndex(1) expires(4, BE) nonce(8) userLen(1) user nameLen(1) name mac(16).
+    /// Room code and server session are bound into the MAC but not transmitted; the server
+    /// supplies its own values when verifying.
+    /// </summary>
     public string Create(RoomJoinTicketClaims claims, TimeSpan lifetime)
     {
         ArgumentNullException.ThrowIfNull(claims);
@@ -75,25 +82,45 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
             throw new ArgumentOutOfRangeException(nameof(lifetime));
 
         GetServerValidationKeys();
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        RoomJoinTicketClaims signedClaims = new()
-        {
-            Version = TicketVersion,
-            KeyId = _activeKey.KeyId,
-            RoomCode = claims.RoomCode,
-            PlayFabSessionId = claims.PlayFabSessionId,
-            UserId = claims.UserId,
-            DisplayName = claims.DisplayName,
-            Nonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)),
-            IssuedAtUnixSeconds = now.ToUnixTimeSeconds(),
-            ExpiresAtUnixSeconds = now.Add(lifetime).ToUnixTimeSeconds()
-        };
+        byte[] user = Encoding.UTF8.GetBytes(claims.UserId);
+        if (user.Length is 0 or > MaxUserBytes)
+            throw new InvalidOperationException($"userId must be 1-{MaxUserBytes} UTF-8 bytes to fit a join ticket.");
 
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(signedClaims, _jsonOptions);
-        byte[] signature = HMACSHA256.HashData(
-            Encoding.UTF8.GetBytes(_activeKey.Secret),
-            payload);
-        return string.Concat(ToBase64Url(payload), ".", ToBase64Url(signature));
+        byte[] name = TrimUtf8(claims.DisplayName, MaxIdentityBytes - user.Length);
+        uint expires = (uint)DateTimeOffset.UtcNow.Add(lifetime).ToUnixTimeSeconds();
+
+        using MemoryStream body = new();
+        body.WriteByte(TicketVersion);
+        body.WriteByte(0); // Index 0 is always the active key in GetServerValidationKeys().
+        body.Write([(byte)(expires >> 24), (byte)(expires >> 16), (byte)(expires >> 8), (byte)expires]);
+        body.Write(RandomNumberGenerator.GetBytes(NonceBytes));
+        body.WriteByte((byte)user.Length);
+        body.Write(user);
+        body.WriteByte((byte)name.Length);
+        body.Write(name);
+
+        byte[] bodyBytes = body.ToArray();
+        byte[] mac = ComputeMac(_activeKey.Secret, bodyBytes, claims.RoomCode, claims.ServerSessionId);
+        return ToBase64Url([.. bodyBytes, .. mac]);
+    }
+
+    private static byte[] ComputeMac(string secret, byte[] body, string roomCode, string serverSessionId)
+    {
+        byte[] message = [.. body, 0, .. Encoding.UTF8.GetBytes(roomCode), 0, .. Encoding.UTF8.GetBytes(serverSessionId)];
+        byte[] full = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), message);
+        return full[..MacBytes];
+    }
+
+    private static byte[] TrimUtf8(string value, int maxBytes)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        if (bytes.Length <= maxBytes)
+            return bytes;
+
+        int length = maxBytes;
+        while (length > 0 && (bytes[length] & 0xC0) == 0x80)
+            length--;
+        return bytes[..length];
     }
 
     private static string ToBase64Url(byte[] bytes)

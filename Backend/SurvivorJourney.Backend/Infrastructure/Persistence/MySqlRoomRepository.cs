@@ -30,8 +30,8 @@ public sealed class MySqlRoomRepository : IRoomRepository
         {
             Id = room.ServerAllocationId,
             RoomId = room.Id,
-            Provider = room.HostingMode,
-            ProviderSessionId = room.PlayFabSessionId,
+            Provider = "Local",
+            ProviderSessionId = room.ServerSessionId,
             State = room.Status.ToString(),
             CreatedAt = room.CreatedAt,
             UpdatedAt = room.UpdatedAt
@@ -152,7 +152,7 @@ public sealed class MySqlRoomRepository : IRoomRepository
                     Id = Guid.NewGuid(),
                     RoomId = room.Id,
                     StartedAt = room.MatchStartedAt.Value,
-                    ServerId = room.PlayFabServerId
+                    ServerId = room.ServerId
                 };
                 context.Matches.Add(match);
             }

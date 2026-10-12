@@ -14,6 +14,7 @@ namespace Gameplay
         [SerializeField] private SkillDefinition skillDefinition;
         [SerializeField] private Transform skillPosition;
         [SerializeField] private Transform effectContainer;
+        [SerializeField, Min(1)] private int initialPoolSize = 1;
 
         private readonly Dictionary<SkillDefinition, List<PooledVisual>> _pool = new();
         private PooledVisual _activeVisual;
@@ -25,6 +26,12 @@ namespace Gameplay
 
         private void Awake()
         {
+            if (DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+            {
+                enabled = false;
+                return;
+            }
+
             var playerController = GetComponentInParent<PlayerController>();
 
             if (skillPosition == null && playerController != null)
@@ -48,6 +55,18 @@ namespace Gameplay
                 effectContainer = containerObject.transform;
                 effectContainer.SetParent(transform, false);
             }
+
+            WarmPool();
+        }
+
+        private void OnDisable()
+        {
+            StopAllSkillVisuals();
+        }
+
+        private void OnDestroy()
+        {
+            StopAllSkillVisuals();
         }
 
         public bool PlayConfiguredSkill(bool facingLeft)
@@ -64,7 +83,7 @@ namespace Gameplay
             SetFacing(facingLeft);
 
             var anchor = ResolveAnchor(definition.Anchor);
-            var visual = GetOrCreateVisual(definition);
+            var visual = GetAvailableVisual(definition);
             var visualTransform = visual.GameObject.transform;
 
             if (definition.Space == SkillVisualSpace.FollowAnchor)
@@ -128,8 +147,24 @@ namespace Gameplay
                 return;
 
             _activeVisual.Stop();
-            _activeVisual.GameObject.transform.SetParent(effectContainer, false);
+            if (effectContainer != null && _activeVisual.GameObject != null)
+                _activeVisual.GameObject.transform.SetParent(effectContainer, false);
             _activeVisual = null;
+        }
+
+        private void StopAllSkillVisuals()
+        {
+            if (_activeVisual != null)
+                StopSkillVisual();
+
+            foreach (var visuals in _pool.Values)
+            {
+                foreach (var visual in visuals)
+                {
+                    if (visual.GameObject != null && visual.GameObject.activeSelf)
+                        visual.Stop();
+                }
+            }
         }
 
         private Transform ResolveAnchor(SkillVisualAnchor anchor)
@@ -140,7 +175,7 @@ namespace Gameplay
             return transform;
         }
 
-        private PooledVisual GetOrCreateVisual(SkillDefinition definition)
+        private PooledVisual GetAvailableVisual(SkillDefinition definition)
         {
             if (!_pool.TryGetValue(definition, out var visuals))
             {
@@ -154,14 +189,37 @@ namespace Gameplay
                     return visual;
             }
 
+            PooledVisual pooledVisual = CreateVisual(definition);
+            visuals.Add(pooledVisual);
+            return pooledVisual;
+        }
+
+        private void WarmPool()
+        {
+            if (skillDefinition == null || skillDefinition.VisualPrefab == null)
+                return;
+
+            if (!_pool.TryGetValue(skillDefinition, out List<PooledVisual> visuals))
+            {
+                visuals = new List<PooledVisual>();
+                _pool.Add(skillDefinition, visuals);
+            }
+
+            while (visuals.Count < Mathf.Max(1, initialPoolSize))
+            {
+                PooledVisual visual = CreateVisual(skillDefinition);
+                visual.Stop();
+                visuals.Add(visual);
+            }
+        }
+
+        private PooledVisual CreateVisual(SkillDefinition definition)
+        {
             var instance = Instantiate(definition.VisualPrefab);
             instance.name = $"{definition.VisualPrefab.name}_Pooled";
             instance.SetActive(false);
             instance.transform.SetParent(effectContainer, false);
-
-            var pooledVisual = new PooledVisual(instance);
-            visuals.Add(pooledVisual);
-            return pooledVisual;
+            return new PooledVisual(instance);
         }
 
         private sealed class PooledVisual

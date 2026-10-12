@@ -16,7 +16,6 @@ namespace Gameplay
     {
         bool IsMoving { get; }
         bool IsSkillAttackHeld { get; }
-        bool IsSkillAttackDurationElapsed { get; }
         bool IsCurrentAnimationFinished { get; }
         bool IsCurrentAnimationCycleFinished { get; }
         void PlayAnimation(PlayerAnimationStateId stateId);
@@ -148,9 +147,9 @@ namespace Gameplay
 
         public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
         {
-            // The Animator loops the skill clip while Space is held. The
-            // controller owns the five-second timer; the state only exits.
-            if (!context.IsSkillAttackHeld || context.IsSkillAttackDurationElapsed)
+            // The simulation owns skill duration. This state machine is only
+            // used to render the state received from that simulation.
+            if (!context.IsSkillAttackHeld)
             {
                 stateMachine.TryChangeState(context.IsMoving
                     ? PlayerAnimationStateId.Run
@@ -168,8 +167,6 @@ namespace Gameplay
                 return;
             }
 
-            // The Animator keeps looping the skill clip until the key is
-            // released or the five-second hold limit is reached.
         }
     }
 

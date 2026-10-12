@@ -13,6 +13,7 @@ namespace Gameplay.Stats
         private readonly ICharacterStatBaseValueProvider _baseValueProvider;
         private readonly Func<CharacterStatId, float> _fallbackProvider;
         private readonly List<CharacterStatModifier> _modifiers = new();
+        private readonly Dictionary<CharacterStatId, float> _effectiveValueCache = new();
 
         public IReadOnlyList<CharacterStatModifier> Modifiers => _modifiers;
         public event Action<CharacterStatId> Changed;
@@ -27,6 +28,9 @@ namespace Gameplay.Stats
 
         public float GetValue(CharacterStatId statId)
         {
+            if (_effectiveValueCache.TryGetValue(statId, out float cachedValue))
+                return cachedValue;
+
             float baseValue = GetBaseValue(statId);
             float flatBonus = 0f;
             float additivePercent = 0f;
@@ -51,7 +55,9 @@ namespace Gameplay.Stats
                 }
             }
 
-            return Mathf.Max(0f, (baseValue + flatBonus) * (1f + additivePercent) * multiplier);
+            float effectiveValue = Mathf.Max(0f, (baseValue + flatBonus) * (1f + additivePercent) * multiplier);
+            _effectiveValueCache[statId] = effectiveValue;
+            return effectiveValue;
         }
 
         public void AddModifier(CharacterStatModifier modifier)
@@ -60,6 +66,7 @@ namespace Gameplay.Stats
                 throw new ArgumentNullException(nameof(modifier));
 
             _modifiers.Add(modifier);
+            Invalidate(modifier.StatId);
             Changed?.Invoke(modifier.StatId);
         }
 
@@ -68,6 +75,7 @@ namespace Gameplay.Stats
             if (modifier == null || !_modifiers.Remove(modifier))
                 return false;
 
+            Invalidate(modifier.StatId);
             Changed?.Invoke(modifier.StatId);
             return true;
         }
@@ -85,6 +93,7 @@ namespace Gameplay.Stats
 
                 var statId = _modifiers[index].StatId;
                 _modifiers.RemoveAt(index);
+                Invalidate(statId);
                 Changed?.Invoke(statId);
                 removedCount++;
             }
@@ -99,6 +108,16 @@ namespace Gameplay.Stats
                 return profileValue;
 
             return Mathf.Max(0f, _fallbackProvider(statId));
+        }
+
+        public void Invalidate(CharacterStatId statId)
+        {
+            _effectiveValueCache.Remove(statId);
+        }
+
+        public void InvalidateAll()
+        {
+            _effectiveValueCache.Clear();
         }
     }
 }

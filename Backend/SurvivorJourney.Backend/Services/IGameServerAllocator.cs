@@ -10,4 +10,12 @@ public interface IGameServerAllocator
     Task<GameServerAllocationResult> AllocateAsync(
         GameServerAllocationRequest request,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Releases the allocation associated with a completed or failed room.
+    /// Implementations must treat repeated release requests as successful.
+    /// </summary>
+    Task ReleaseAsync(
+        string serverSessionId,
+        CancellationToken cancellationToken);
 }

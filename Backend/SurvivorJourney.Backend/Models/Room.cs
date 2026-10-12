@@ -7,17 +7,14 @@ public sealed class Room
 {
     public required Guid Id { get; init; }
     public required string RoomCode { get; init; }
-    public required string PlayFabSessionId { get; init; }
+    public required string ServerSessionId { get; init; }
     public required string CreatorUserId { get; init; }
-    public required string HostingMode { get; init; }
     public required Guid ServerAllocationId { get; init; }
-    public required string PlayFabRegion { get; set; }
     public required string PhotonRegion { get; set; }
-    public required string ServerCallbackTokenHash { get; init; }
     public RoomStatus Status { get; set; }
     public int MaxPlayers { get; init; }
-    public string? PlayFabServerId { get; set; }
-    public string? PlayFabVmId { get; set; }
+    public required string ServerId { get; init; }
+    public string? WorkerId { get; set; }
     public string? ServerPublicIp { get; set; }
     public int? ServerPort { get; set; }
     public string? FailureReason { get; set; }
@@ -34,17 +31,14 @@ public sealed class Room
         {
             Id = Id,
             RoomCode = RoomCode,
-            PlayFabSessionId = PlayFabSessionId,
+            ServerSessionId = ServerSessionId,
             CreatorUserId = CreatorUserId,
-            HostingMode = HostingMode,
             ServerAllocationId = ServerAllocationId,
-            PlayFabRegion = PlayFabRegion,
             PhotonRegion = PhotonRegion,
-            ServerCallbackTokenHash = ServerCallbackTokenHash,
             Status = Status,
             MaxPlayers = MaxPlayers,
-            PlayFabServerId = PlayFabServerId,
-            PlayFabVmId = PlayFabVmId,
+            ServerId = ServerId,
+            WorkerId = WorkerId,
             ServerPublicIp = ServerPublicIp,
             ServerPort = ServerPort,
             FailureReason = FailureReason,

@@ -6,7 +6,7 @@ using SurvivorJourney.Backend.Models;
 namespace SurvivorJourney.Backend.Services;
 
 /// <summary>
-/// Starts a local dedicated-server executable so the production room flow can be tested without PlayFab.
+/// Starts a local dedicated-server executable for room allocation.
 /// </summary>
 public sealed class LocalGameServerAllocator : IGameServerAllocator
 {
@@ -14,6 +14,7 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
     private readonly ILogger<LocalGameServerAllocator> _logger;
     private readonly object _processGate = new();
     private Process? _activeProcess;
+    private string? _activeServerSessionId;
 
     public LocalGameServerAllocator(
         IOptions<GameServerOptions> options,
@@ -51,8 +52,13 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
             WorkingDirectory = Path.GetDirectoryName(executablePath) ?? Environment.CurrentDirectory
         };
         AddDedicatedServerArguments(startInfo.ArgumentList, request, _options.LocalServerPort);
+        startInfo.ArgumentList.Add("-logFile");
+        startInfo.ArgumentList.Add(Path.Combine(startInfo.WorkingDirectory, "server.log"));
 
-        int processId = StartAndTrackLocalServer(startInfo, request.Metadata.RoomCode);
+        int processId = StartAndTrackLocalServer(
+            startInfo,
+            request.Metadata.RoomCode,
+            request.ServerSessionId);
 
         _logger.LogInformation(
             "Started local dedicated server process {ProcessId} for room {RoomCode}.",
@@ -61,14 +67,55 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
 
         GameServerAllocationResult result = new()
         {
-            SessionId = request.PlayFabSessionId,
-            Region = request.PreferredPlayFabRegion,
-            ServerId = $"local-{processId}",
+            SessionId = request.ServerSessionId,
+            Region = request.PreferredPhotonRegion,
+            ServerId = request.Metadata.ServerId,
             VmId = Environment.MachineName,
             PublicIpAddress = "127.0.0.1",
             Port = _options.LocalServerPort
         };
         return Task.FromResult(result);
+    }
+
+    public async Task ReleaseAsync(string serverSessionId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(serverSessionId))
+            return;
+
+        Process? processToRelease;
+        lock (_processGate)
+        {
+            if (_activeProcess == null
+                || !string.Equals(_activeServerSessionId, serverSessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            processToRelease = _activeProcess;
+            _activeProcess = null;
+            _activeServerSessionId = null;
+        }
+
+        try
+        {
+            if (!processToRelease.HasExited)
+            {
+                _logger.LogInformation(
+                    "Stopping local dedicated server process {ProcessId} for session {ServerSessionId}.",
+                    processToRelease.Id,
+                    serverSessionId);
+                processToRelease.Kill(entireProcessTree: true);
+                await processToRelease.WaitForExitAsync(cancellationToken);
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // The process exited naturally between the liveness check and Kill.
+        }
+        finally
+        {
+            processToRelease.Dispose();
+        }
     }
 
     private static void AddDedicatedServerArguments(
@@ -86,8 +133,12 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
         arguments.Add(metadata.PhotonRegion);
         arguments.Add("-backend");
         arguments.Add(metadata.BackendBaseUrl);
-        arguments.Add("-callbackToken");
-        arguments.Add(metadata.CallbackToken);
+        arguments.Add("-serverId");
+        arguments.Add(metadata.ServerId);
+        arguments.Add("-serverTicket");
+        arguments.Add(metadata.ServerTicket);
+        arguments.Add("-serverTicketSecret");
+        arguments.Add(metadata.ServerTicketSecret);
         foreach (JoinTicketSigningKey key in metadata.JoinTicketSigningKeys)
         {
             arguments.Add("-joinTicketKeyId");
@@ -95,15 +146,18 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
             arguments.Add("-joinTicketSecret");
             arguments.Add(key.Secret);
         }
-        arguments.Add("-playFabSessionId");
-        arguments.Add(metadata.PlayFabSessionId);
+        arguments.Add("-serverSessionId");
+        arguments.Add(metadata.ServerSessionId);
         arguments.Add("-emptyRoomTimeoutSeconds");
         arguments.Add(metadata.EmptyRoomTimeoutSeconds.ToString());
         arguments.Add("-joinTicketLifetimeSeconds");
         arguments.Add(metadata.JoinTicketLifetimeSeconds.ToString());
     }
 
-    private int StartAndTrackLocalServer(ProcessStartInfo startInfo, string roomCode)
+    private int StartAndTrackLocalServer(
+        ProcessStartInfo startInfo,
+        string roomCode,
+        string serverSessionId)
     {
         lock (_processGate)
         {
@@ -127,6 +181,7 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
             process.EnableRaisingEvents = true;
             process.Exited += HandleLocalServerExited;
             _activeProcess = process;
+            _activeServerSessionId = serverSessionId;
             _logger.LogInformation(
                 "Reserved the local dedicated-server slot for room {RoomCode} (process {ProcessId}).",
                 roomCode,
@@ -147,6 +202,7 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
                 return;
 
             _activeProcess = null;
+            _activeServerSessionId = null;
         }
 
         exitedProcess.Dispose();

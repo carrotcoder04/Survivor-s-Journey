@@ -1,119 +1,74 @@
-using System.Linq;
 using Fusion;
-using Gameplay;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Network.Photon.Editor
 {
     /// <summary>
-    /// Menu: Tools > Multiplayer > Setup Scene (2D)
-    /// Tạo Player prefab 2D, Launcher, chỉnh Camera sang 2D và thêm scene vào Build Settings.
+    /// Read-only validation entry point for the multiplayer scene.
+    /// It deliberately does not create, delete, save, or overwrite assets.
     /// </summary>
     public static class MultiplayerSceneSetup
     {
-        private const string PrefabFolder = "Assets/Prefabs";
-        private const string PlayerPrefabPath = PrefabFolder + "/Player.prefab";
+        private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
 
-        [MenuItem("Tools/Multiplayer/Setup Scene (2D)")]
-        public static void Setup()
+        [MenuItem("Tools/Multiplayer/Validate Active Scene (Read Only)")]
+        public static void ValidateActiveScene()
         {
-            var playerPrefab = CreatePlayerPrefab();
-
-            // Launcher
-            var launcher = Object.FindObjectOfType<Launcher>();
+            bool isValid = true;
+            FusionLauncher launcher = Object.FindObjectOfType<FusionLauncher>(true);
             if (launcher == null)
-                launcher = new GameObject("Launcher").AddComponent<Launcher>();
+            {
+                Debug.LogError("[Multiplayer Validation] Active scene has no FusionLauncher.");
+                isValid = false;
+            }
 
-            var so = new SerializedObject(launcher);
-            so.FindProperty("playerPrefab").objectReferenceValue = playerPrefab;
-            so.ApplyModifiedProperties();
+            GamePlayerSpawner spawner = Object.FindObjectOfType<GamePlayerSpawner>(true);
+            if (spawner == null)
+            {
+                Debug.LogError("[Multiplayer Validation] Active scene has no GamePlayerSpawner.");
+                isValid = false;
+            }
+            else if (!spawner.ValidateConfiguration(out string spawnerError))
+            {
+                Debug.LogError($"[Multiplayer Validation] {spawnerError}", spawner);
+                isValid = false;
+            }
 
-            // Xoá mặt đất 3D cũ (nếu có)
-            var oldGround = GameObject.Find("Ground");
-            if (oldGround != null) Object.DestroyImmediate(oldGround);
+            GameObject playerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+            if (!ValidatePlayerPrefab(playerPrefab))
+                isValid = false;
 
-            SetupCamera2D();
-
-            var scene = EditorSceneManager.GetActiveScene();
-            EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene);
-            AddSceneToBuildSettings(scene.path);
-
-            Selection.activeObject = launcher.gameObject;
-            Debug.Log("[Setup] Xong! Nhấn Play để test.");
+            if (isValid)
+                Debug.Log("[Multiplayer Validation] Active scene and Player.prefab passed read-only validation.");
         }
 
-        private static NetworkObject CreatePlayerPrefab()
+        private static bool ValidatePlayerPrefab(GameObject playerPrefab)
         {
-            if (!AssetDatabase.IsValidFolder(PrefabFolder))
-                AssetDatabase.CreateFolder("Assets", "Prefabs");
+            if (playerPrefab == null)
+            {
+                Debug.LogError($"[Multiplayer Validation] Missing prefab: {PlayerPrefabPath}");
+                return false;
+            }
 
-            // Luôn tạo lại để thay thế prefab 3D cũ
-            var go = new GameObject("Player");
-            var visuals = new GameObject("Visuals");
-            visuals.transform.SetParent(go.transform, false);
+            NetworkObject networkObject = playerPrefab.GetComponent<NetworkObject>();
+            if (networkObject == null)
+            {
+                Debug.LogError("[Multiplayer Validation] Player.prefab is missing NetworkObject.", playerPrefab);
+                return false;
+            }
 
-            var spriteObject = new GameObject("Sprite");
-            spriteObject.transform.SetParent(visuals.transform, false);
-            var sprite = spriteObject.AddComponent<SpriteRenderer>();
-            sprite.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"); // hình tròn có sẵn
-            go.transform.localScale = Vector3.one * 3f;
+            bool isValid = true;
+            foreach (MonoBehaviour component in playerPrefab.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (component != null)
+                    continue;
 
-            var netObj = go.AddComponent<NetworkObject>();
-            // Người chơi thoát -> Player của họ tự biến mất trên máy người khác
-            netObj.Flags |= NetworkObjectFlags.DestroyWhenStateAuthorityLeaves;
-            go.AddComponent<NetworkTransform>();
+                Debug.LogError("[Multiplayer Validation] Player.prefab contains a missing script reference.", playerPrefab);
+                isValid = false;
+            }
 
-            // Vật lý 2D top-down
-            var rb = go.AddComponent<Rigidbody2D>();
-            rb.gravityScale = 0f;
-            rb.freezeRotation = true;
-            go.AddComponent<CircleCollider2D>();
-
-            var systems = new GameObject("Systems");
-            systems.transform.SetParent(go.transform, false);
-
-            CreateSystem<PlayerMovement>(systems.transform, "Movement");
-            CreateSystem<PlayerAnimationController>(systems.transform, "Animation");
-            go.AddComponent<PlayerController>();
-
-            var prefab = PrefabUtility.SaveAsPrefabAsset(go, PlayerPrefabPath);
-            Object.DestroyImmediate(go);
-            return prefab.GetComponent<NetworkObject>();
-        }
-
-        private static T CreateSystem<T>(Transform parent, string name)
-            where T : Component
-        {
-            var systemObject = new GameObject(name);
-            systemObject.transform.SetParent(parent, false);
-            return systemObject.AddComponent<T>();
-        }
-
-        private static void SetupCamera2D()
-        {
-            var cam = Camera.main;
-            if (cam == null) return;
-
-            cam.orthographic = true;
-            cam.orthographicSize = 6f;
-            cam.transform.SetPositionAndRotation(new Vector3(0f, 0f, -10f), Quaternion.identity);
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.15f, 0.15f, 0.2f);
-
-            if (cam.GetComponent<Gameplay.CameraFollow>() == null)
-                cam.gameObject.AddComponent<Gameplay.CameraFollow>();
-        }
-
-        private static void AddSceneToBuildSettings(string scenePath)
-        {
-            var scenes = EditorBuildSettings.scenes.ToList();
-            if (scenes.Any(s => s.path == scenePath)) return;
-
-            scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            return isValid;
         }
     }
 }
