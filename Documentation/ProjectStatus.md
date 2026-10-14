@@ -97,6 +97,8 @@ Allocating → ServerStarting → FusionStarting → Ready → InGame → Ended
 | Process server local đã thoát mà không callback (> `ServerProcessExitGraceSeconds`) | `ServerProcessExited` |
 | Credential hết hạn | `ServerCredentialExpired` |
 
+Khi chính server báo `ended`/`failed`, backend chờ `ServerShutdownGraceSeconds` (15s) để server tự tắt Fusion (client bị ngắt êm) rồi mới force-release nếu process còn chạy. Phòng do backend tự đánh Failed (timeout) được giải phóng ngay.
+
 Phòng `Ended/Failed` bị xoá sau `EndedRoomRetentionMinutes`. Callback đến sớm (trước khi `AllocateAsync` trả về) được giữ nguyên, kể cả `failed` (không còn bị xoá `FailureReason`). Callback lặp lại trả `204` không có tác dụng phụ; `ended` lần sau không ghi đè kết quả lần đầu.
 
 ### 3.4 Sức chứa
@@ -207,7 +209,7 @@ Số quái/wave, hệ số máu/sát thương, EXP, đường cong level (50 × 
 
 **Chạy local:** build server → đặt `GameServer__LocalServerExecutablePath` (đường dẫn exe) → `dotnet run` trong `Backend/SurvivorJourney.Backend` (`http://localhost:5080`) → 2 client (ParrelSync hoặc build dev với `-playerSlot 1/2`).
 
-**Smoke test tự động (công cụ test local):** `SurvivorsClient.exe -smokeTest host|guest -smokeRoomFile room.txt -playerSlot N [-smokeQuitAfter s]` — `SmokeTestDriver` tự Create/Join, Ready/Start, bot di chuyển + giữ mọi nút đánh; host chọn level-up ngay, guest không chọn (kiểm tra timeout). Không hoạt động khi thiếu `-smokeTest`.
+**Smoke test tự động (công cụ test local):** `SurvivorsClient.exe -smokeTest host|guest -smokeRoomFile room.txt -playerSlot N [-smokeQuitAfter s] [-smokeHoldStart s] -batchmode -nographics` — `SmokeTestDriver` tự Create/Join, Ready/Start, bot di chuyển + giữ mọi nút đánh; host chọn level-up ngay, guest không chọn (kiểm tra timeout). Không hoạt động khi thiếu `-smokeTest`.
 
 ---
 
@@ -221,8 +223,30 @@ Số quái/wave, hệ số máu/sát thương, EXP, đường cong level (50 × 
 | Smoke HTTP backend thật (live/ready/401/429 theo người chơi/502 khi chưa có exe) | ✅ |
 | Kiểm thử mạng 1 server + 2 client | xem mục 9.1 |
 
-### 9.1 Kiểm thử mạng
-_Điền sau khi chạy smoke test._
+### 9.1 Kiểm thử mạng (thật: backend local + Dedicated Server build + 2 client build, Photon Cloud region `asia`)
+
+Chạy bằng `SmokeTestDriver` (bot) — không có người chơi thật thao tác UI, không kiểm tra hình ảnh/animation bằng mắt.
+
+| # | Kịch bản | Kết quả |
+|---|---|---|
+| 1 | Create room → backend chạy server → `fusion-starting`/`fusion-ready` → `Ready` (~16s); 2 client join bằng ticket | ✅ |
+| 2 | Lobby: Ready / Start (Start bị chặn với lý do `NotEnoughPlayers` / `PlayersNotReady` cho tới khi đủ) → `match-started` | ✅ |
+| 3 | Cả 2 client cùng vào Multiplayer, cùng thấy phase/wave/team level/EXP | ✅ |
+| 4 | Giết quái: EXP +10 một lần (cả 2 client cùng giá trị) | ✅ |
+| 5 | Level-up: host chọn ngay; guest không chọn → hết 15s server tự chọn; Skill 2 mở ở Lv3, Skill 3 ở Lv5 (`skills=1/1/1/0`) | ✅ (Lv8/Ultimate và giới hạn Lv4 chỉ được kiểm bằng unit test — bot thua trước Lv8) |
+| 6 | Server xác nhận skill/cooldown/mana (mana giảm/hồi đúng), quái gây sát thương, HP giảm, chết | ✅ |
+| 7 | Wave 1→5, mini boss xuất hiện ở wave 5 (`MiniBoss 'Thằn Lằn Vàng' appeared`), không spawn lặp | ✅ |
+| 8 | Thua (cả đội gục) → màn kết quả → `ended (Defeat)` → backend `InGame → Ended (Defeat)` → server tự thoát → **cả 2 client về Home** với "Trận đấu kết thúc: THẤT BẠI." | ✅ — **Victory chưa được kiểm thử thật** (bot không qua nổi mini boss với chỉ số tạm) |
+| 9 | Rời lobby rồi join lại cùng user id → được nhận lại; trận bắt đầu bình thường. Tất cả rời → `ended (AllPlayersLeft)`, phòng không kẹt | ✅ |
+| 10 | Callback `ended` gửi ~11 phút sau khi cấp credential (> 180s cũ) vẫn được chấp nhận | ✅ (+ unit test mô phỏng 70 phút và hết hạn) |
+| — | Sức chứa: 4 join ticket rồi người thứ 5 → `409 RoomFull`; phòng trống quá timeout → `Ended (EmptyRoomTimeout)`; secret không xuất hiện trong command line của process server | ✅ |
+
+**Lỗi do chính đợt sửa này gây ra và đã được phát hiện + sửa nhờ test mạng:**
+- `PlayerMovement` (nằm trên object con "Movement") di chuyển transform của chính nó thay vì body gốc → player đứng yên. Đã sửa dùng `rb.transform`.
+- Client không tự shutdown runner khi mất kết nối tới server (Fusion báo `Disconnected: Timeout` nhưng không shutdown) → kẹt ở màn kết quả. Đã sửa: `OnDisconnectedFromServer` chủ động shutdown → về Home.
+- Backend kill process server ngay khi nhận `ended` nên server không kịp đóng Fusion êm. Đã thêm `GameServer:ServerShutdownGraceSeconds` (15s) trước khi force-release.
+
+Chưa kiểm thử thật: Victory/rương boss cuối, mở Ultimate Lv8 trong trận, client rời giữa trận rồi thử vào lại (bị từ chối theo quy tắc — chỉ kiểm bằng code/unit test backend), ParrelSync Editor (chỉ dùng build).
 
 ---
 
@@ -232,6 +256,8 @@ _Điền sau khi chạy smoke test._
 - `LocalGameServerAllocator`: chỉ 1 phòng/lúc, chỉ máy local; chưa có hosting production.
 - `InMemoryRoomRepository`: mất phòng khi restart, không scale nhiều instance. Kết quả/reward trận chỉ giữ tạm trong phòng — **không có lưu tiến trình vĩnh viễn**.
 - Chưa có reconnect giữa trận (join sau khi Start bị từ chối có thông báo rõ).
+- Cân bằng tạm quá khó: 2 bot thua ở wave 4–5 (mini boss ~980 HP). Cần designer chỉnh `MatchConfig`/profile quái.
+- `-batchmode` build trên clone bỏ qua chặn lưu asset của ParrelSync chỉ trong lúc chạy `GameplayVerticalSliceSetup.RunBatch` (EditorPrefs được khôi phục sau đó).
 - Không có va chạm player↔quái (cố ý, tránh client tự quyết đẩy nhau); quái di chuyển thẳng, chưa né vật cản.
 - Prediction client chỉ cho di chuyển và hiệu ứng cast; cooldown/HP/mana trên HUD theo state server.
 - Số liệu cân bằng là placeholder (mục 5.8). Scale VFX skill 3/4 chưa được chỉnh bằng mắt.
