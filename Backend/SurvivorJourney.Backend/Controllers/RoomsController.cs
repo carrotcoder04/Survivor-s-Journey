@@ -104,24 +104,27 @@ public sealed class RoomsController : AuthenticatedControllerBase
         if (authentication.Player == null)
             return CreateAuthenticationFailure(authentication.Status);
 
+        Room? room = await _roomService.GetAsync(roomCode, cancellationToken);
+        if (room == null)
+            return NotFound();
+
         try
         {
-            JoinTicketResult result = await _roomService.CreateJoinTicketAsync(
-                roomCode,
-                authentication.Player,
-                request.DisplayName,
-                cancellationToken);
-            return result.Status switch
+            string ticket = _roomService.CreateJoinTicket(room, authentication.Player, request.DisplayName);
+            return Ok(new JoinRoomResponse
             {
-                JoinTicketStatus.Issued => Ok(new JoinRoomResponse
-                {
-                    RoomCode = roomCode.Trim(),
-                    PhotonRegion = result.PhotonRegion!,
-                    JoinTicket = result.Ticket!
-                }),
-                JoinTicketStatus.RoomNotFound => NotFound(),
-                _ => CreateJoinConflict(result.Status)
-            };
+                RoomCode = room.RoomCode,
+                PhotonRegion = room.PhotonRegion,
+                JoinTicket = ticket
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "The room is not accepting new players."
+            });
         }
         catch (ArgumentException exception)
         {
@@ -130,26 +133,5 @@ public sealed class RoomsController : AuthenticatedControllerBase
                 [exception.ParamName ?? "request"] = [exception.Message]
             }));
         }
-    }
-
-    /// <summary>
-    /// 409 responses carry a stable machine-readable "code" so the client can show the real reason.
-    /// </summary>
-    private ObjectResult CreateJoinConflict(JoinTicketStatus status)
-    {
-        (string code, string title) = status switch
-        {
-            JoinTicketStatus.RoomFull => ("RoomFull", "The room is full."),
-            JoinTicketStatus.MatchStarted => ("MatchStarted", "The match has already started."),
-            JoinTicketStatus.RoomClosed => ("RoomClosed", "The room has ended."),
-            _ => ("RoomNotReady", "The room is not ready for players yet.")
-        };
-        ProblemDetails details = new()
-        {
-            Status = StatusCodes.Status409Conflict,
-            Title = title
-        };
-        details.Extensions["code"] = code;
-        return Conflict(details);
     }
 }

@@ -18,10 +18,4 @@ public interface IGameServerAllocator
     Task ReleaseAsync(
         string serverSessionId,
         CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Returns false when the provider knows the allocation is gone (for example the local process
-    /// exited), true while it is running, and null when the provider cannot tell.
-    /// </summary>
-    bool? IsAllocationRunning(string serverSessionId);
 }

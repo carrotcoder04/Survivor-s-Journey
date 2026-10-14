@@ -12,29 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill_Slash
   m_EditorClassIdentifier: 
-  displayName: Slash
-  icon: {fileID: 0}
-  playsCastAnimation: 1
   visualPrefab: {fileID: 1001, guid: 0b8d860a54a51f84e9feee64cceeebbd, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 1
-  manaCost: 15
-  cooldown: 3
-  baseDamage: 22
-  castDuration: 0.6
-  hitRadius: 0.55
+  manaCost: 20
+  cooldown: 2
+  baseDamage: 30
+  castDuration: 5
+  hitRadius: 1.25
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitOffset: {x: 0, y: 0}
-  targeting: 1
-  maxTargets: 4
-  damageSource: 0
-  attackPowerMultiplier: 1
-  useAttackSpeedAsCooldown: 0
-  requiresTarget: 0
-  damageBonusPerLevel: 0.25
-  cooldownReductionPerLevel: 0.05

@@ -28,11 +28,11 @@ namespace Network.Photon.Editor
                 throw new System.InvalidOperationException("FusionNetworkRoot is missing FusionLauncher.");
 
             ClientLauncher clientLauncher = GetOrAdd<ClientLauncher>(networkRoot);
+            DedicatedServerBootstrap dedicatedServerBootstrap = GetOrAdd<DedicatedServerBootstrap>(networkRoot);
             RoomApiClient roomApiClient = GetOrAdd<RoomApiClient>(networkRoot);
 
-            // DedicatedServerBootstrap is created at runtime on its own object by FusionLauncher,
-            // because the runner destroys FusionNetworkRoot on shutdown.
             SetObjectReference(clientLauncher, "fusionLauncher", fusionLauncher);
+            SetObjectReference(dedicatedServerBootstrap, "fusionLauncher", fusionLauncher);
 
             HomeController homeController = Object.FindObjectOfType<HomeController>();
             if (homeController == null)
@@ -45,7 +45,7 @@ namespace Network.Photon.Editor
             EditorUtility.SetDirty(homeController);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("[SERVER] Room API client and client launcher configured in Home scene.", networkRoot);
+            Debug.Log("[SERVER] Dedicated server bootstrap, room API client, and client launcher configured in Home scene.", networkRoot);
         }
 
         private static T GetOrAdd<T>(GameObject target) where T : Component

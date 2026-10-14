@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using SurvivorJourney.Backend.Configuration;
@@ -8,17 +7,13 @@ namespace SurvivorJourney.Backend.Services;
 
 /// <summary>
 /// Starts a local dedicated-server executable for room allocation.
-/// Prototype limitation: one active room per backend process (single fixed port).
-/// Room-scoped secrets are passed through the child's environment block instead of the
-/// command line, so they do not show up in process listings.
 /// </summary>
 public sealed class LocalGameServerAllocator : IGameServerAllocator
 {
-    public const string CallbackCredentialEnvironmentVariable = "SJ_SERVER_CALLBACK_CREDENTIAL";
-    public const string JoinTicketKeysEnvironmentVariable = "SJ_JOIN_TICKET_KEYS";
+    private const string CallbackCredentialEnvironmentVariable = "SJ_SERVER_CALLBACK_CREDENTIAL";
+    private const string JoinTicketKeysEnvironmentVariable = "SJ_JOIN_TICKET_KEYS";
 
     private readonly GameServerOptions _options;
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _exitedSessions = new(StringComparer.Ordinal);
     private readonly ILogger<LocalGameServerAllocator> _logger;
     private readonly object _processGate = new();
     private Process? _activeProcess;
@@ -103,7 +98,6 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
             processToRelease = _activeProcess;
             _activeProcess = null;
             _activeServerSessionId = null;
-            RememberExitedSession(serverSessionId);
         }
 
         try
@@ -128,7 +122,7 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
         }
     }
 
-    internal static void AddDedicatedServerArguments(
+    private static void AddDedicatedServerArguments(
         ICollection<string> arguments,
         GameServerAllocationRequest request,
         int port)
@@ -155,35 +149,14 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
         arguments.Add(metadata.MaxPlayers.ToString());
     }
 
-    /// <summary>
-    /// Format of SJ_JOIN_TICKET_KEYS: "keyId:secret;keyId:secret" (index order = ticket key index).
-    /// Key ids and base64 secrets never contain ':' or ';'.
-    /// </summary>
-    internal static void AddDedicatedServerSecrets(
+    private static void AddDedicatedServerSecrets(
         IDictionary<string, string?> environment,
         GameServerSessionMetadata metadata)
     {
-        environment[CallbackCredentialEnvironmentVariable] = metadata.ServerCallbackCredential;
+        environment[CallbackCredentialEnvironmentVariable] = metadata.ServerTicket;
         environment[JoinTicketKeysEnvironmentVariable] = string.Join(
             ";",
             metadata.JoinTicketSigningKeys.Select(key => key.KeyId + ":" + key.Secret));
-    }
-
-    public bool? IsAllocationRunning(string serverSessionId)
-    {
-        if (string.IsNullOrWhiteSpace(serverSessionId))
-            return null;
-
-        lock (_processGate)
-        {
-            if (_activeProcess != null
-                && string.Equals(_activeServerSessionId, serverSessionId, StringComparison.Ordinal))
-            {
-                return !_activeProcess.HasExited;
-            }
-        }
-
-        return _exitedSessions.ContainsKey(serverSessionId) ? false : null;
     }
 
     private int StartAndTrackLocalServer(
@@ -222,20 +195,6 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
         }
     }
 
-    private void RememberExitedSession(string? serverSessionId)
-    {
-        if (string.IsNullOrWhiteSpace(serverSessionId))
-            return;
-
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        _exitedSessions[serverSessionId] = now;
-        foreach (KeyValuePair<string, DateTimeOffset> entry in _exitedSessions)
-        {
-            if (now - entry.Value > TimeSpan.FromHours(1))
-                _exitedSessions.TryRemove(entry.Key, out _);
-        }
-    }
-
     private void HandleLocalServerExited(object? sender, EventArgs arguments)
     {
         if (sender is not Process exitedProcess)
@@ -247,7 +206,6 @@ public sealed class LocalGameServerAllocator : IGameServerAllocator
             if (!ReferenceEquals(_activeProcess, exitedProcess))
                 return;
 
-            RememberExitedSession(_activeServerSessionId);
             _activeProcess = null;
             _activeServerSessionId = null;
         }

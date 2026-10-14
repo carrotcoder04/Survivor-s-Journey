@@ -14,24 +14,14 @@ namespace SurvivorJourney.Backend.Services;
 public sealed class RoomService : IRoomService
 {
     private const int MaximumRoomCodeAttempts = 32;
-    private const int MaximumUserIdLength = 64;
-    private const int MaximumRewardItemsPerPlayer = 64;
-
-    private static readonly HashSet<string> AllowedOutcomes = new(StringComparer.Ordinal)
-    {
-        "Victory",
-        "Defeat",
-        "Aborted"
-    };
 
     private readonly IRoomRepository _repository;
     private readonly IRoomLifecycle _roomLifecycle;
     private readonly IGameServerAllocator _allocator;
     private readonly IRoomCodeGenerator _roomCodeGenerator;
-    private readonly IServerCallbackTokenFactory _callbackTokenFactory;
+    private readonly IServerTicketService _serverTicketService;
     private readonly IRoomJoinTicketService _joinTicketService;
     private readonly IPhotonRegionMapper _regionMapper;
-    private readonly TimeProvider _timeProvider;
     private readonly GameServerOptions _options;
     private readonly ILogger<RoomService> _logger;
     private readonly JsonSerializerOptions _sessionCookieJsonOptions = new(JsonSerializerDefaults.Web);
@@ -41,10 +31,9 @@ public sealed class RoomService : IRoomService
         IRoomLifecycle roomLifecycle,
         IGameServerAllocator allocator,
         IRoomCodeGenerator roomCodeGenerator,
-        IServerCallbackTokenFactory callbackTokenFactory,
+        IServerTicketService serverTicketService,
         IRoomJoinTicketService joinTicketService,
         IPhotonRegionMapper regionMapper,
-        TimeProvider timeProvider,
         IOptions<GameServerOptions> options,
         ILogger<RoomService> logger)
     {
@@ -52,25 +41,21 @@ public sealed class RoomService : IRoomService
         ArgumentNullException.ThrowIfNull(roomLifecycle);
         ArgumentNullException.ThrowIfNull(allocator);
         ArgumentNullException.ThrowIfNull(roomCodeGenerator);
-        ArgumentNullException.ThrowIfNull(callbackTokenFactory);
+        ArgumentNullException.ThrowIfNull(serverTicketService);
         ArgumentNullException.ThrowIfNull(joinTicketService);
         ArgumentNullException.ThrowIfNull(regionMapper);
-        ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
         _repository = repository;
         _roomLifecycle = roomLifecycle;
         _allocator = allocator;
         _roomCodeGenerator = roomCodeGenerator;
-        _callbackTokenFactory = callbackTokenFactory;
+        _serverTicketService = serverTicketService;
         _joinTicketService = joinTicketService;
         _regionMapper = regionMapper;
-        _timeProvider = timeProvider;
         _options = options.Value;
         _logger = logger;
     }
-
-    private DateTimeOffset Now => _timeProvider.GetUtcNow();
 
     public async Task<Room> CreateAsync(
         CreateRoomRequest request,
@@ -88,18 +73,23 @@ public sealed class RoomService : IRoomService
                 nameof(request));
         }
 
-        // The credential is created before the room becomes visible so that a server callback
-        // that races the allocation response can already be authenticated.
-        string callbackCredential = _callbackTokenFactory.Create();
         Room room = await CreatePendingRoomAsync(
             creatorUserId,
             photonRegion,
-            _callbackTokenFactory.Hash(callbackCredential),
             cancellationToken);
         _logger.LogInformation("[ROOM] Created {RoomCode} for player {PlayerId}.", room.RoomCode, creatorUserId);
 
         try
         {
+            long issuedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            string serverTicket = _serverTicketService.Create(new ServerTicketClaims
+            {
+                ServerId = room.ServerId,
+                RoomCode = room.RoomCode,
+                ServerSessionId = room.ServerSessionId,
+                IssuedAtUnixSeconds = issuedAt,
+                ExpiresAtUnixSeconds = issuedAt + Math.Max(30, _options.ServerTicketLifetimeSeconds)
+            });
             GameServerSessionMetadata metadata = new()
             {
                 RoomCode = room.RoomCode,
@@ -107,11 +97,12 @@ public sealed class RoomService : IRoomService
                 ServerId = room.ServerId,
                 ServerSessionId = room.ServerSessionId,
                 BackendBaseUrl = NormalizeBackendBaseUrl(),
-                ServerCallbackCredential = callbackCredential,
-                JoinTicketSigningKeys = _joinTicketService.GetServerValidationKeys(room.RoomCode, room.ServerSessionId),
+                ServerTicket = serverTicket,
+                ServerTicketSecret = _serverTicketService.ValidationSecret,
+                JoinTicketSigningKeys = _joinTicketService.GetServerValidationKeys(),
                 MaxPlayers = room.MaxPlayers,
                 EmptyRoomTimeoutSeconds = _options.EmptyRoomTimeoutSeconds,
-                JoinTicketLifetimeSeconds = GetJoinTicketLifetimeSeconds()
+                JoinTicketLifetimeSeconds = _options.JoinTicketLifetimeSeconds
             };
             GameServerAllocationRequest allocationRequest = new()
             {
@@ -137,14 +128,15 @@ public sealed class RoomService : IRoomService
                 room.RoomCode,
                 storedRoom =>
                 {
-                    // An allocated process can report FusionStarting/Ready (or even a failure)
-                    // before AllocateAsync returns. Preserve that trusted state and its reason.
+                    // An allocated process can report FusionStarting/Ready before
+                    // RequestMultiplayerServer returns. Preserve that trusted state.
                     if (_roomLifecycle.CanTransition(storedRoom.Status, RoomStatus.ServerStarting))
                         storedRoom.Status = RoomStatus.ServerStarting;
 
                     storedRoom.WorkerId = allocation.VmId;
                     storedRoom.ServerPublicIp = allocation.PublicIpAddress;
                     storedRoom.ServerPort = allocation.Port;
+                    storedRoom.FailureReason = null;
                 },
                 cancellationToken);
 
@@ -159,7 +151,6 @@ public sealed class RoomService : IRoomService
         }
         catch (OperationCanceledException)
         {
-            await MarkRoomFailedAsync(room.RoomCode, "AllocationCancelled", CancellationToken.None);
             throw;
         }
         catch (Exception exception)
@@ -175,103 +166,28 @@ public sealed class RoomService : IRoomService
         return _repository.GetAsync(NormalizeRoomCode(roomCode), cancellationToken);
     }
 
-    public async Task<JoinTicketResult> CreateJoinTicketAsync(
-        string roomCode,
-        AuthenticatedPlayer player,
-        string requestedDisplayName,
-        CancellationToken cancellationToken)
+    public string CreateJoinTicket(Room room, AuthenticatedPlayer player, string requestedDisplayName)
     {
+        ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(player);
-        string userId = NormalizeRequired(player.UserId, "userId");
-        string displayName = NormalizeDisplayName(requestedDisplayName);
-        roomCode = NormalizeRoomCode(roomCode);
-        if (roomCode.Length == 0)
-            return JoinTicketResult.Failed(JoinTicketStatus.RoomNotFound);
+        if (room.Status != RoomStatus.Ready)
+            throw new InvalidOperationException("A room admission ticket can only be issued while the room is ready.");
 
-        int lifetimeSeconds = GetJoinTicketLifetimeSeconds();
-        JoinTicketStatus status = JoinTicketStatus.RoomNotFound;
-        Room? room = await _repository.UpdateAsync(
-            roomCode,
-            storedRoom =>
-            {
-                status = ReserveSeat(storedRoom, userId, Now, lifetimeSeconds);
-            },
-            cancellationToken);
-
-        if (room == null)
-            return JoinTicketResult.Failed(JoinTicketStatus.RoomNotFound);
-
-        if (status != JoinTicketStatus.Issued)
+        RoomJoinTicketClaims claims = new()
         {
-            _logger.LogInformation(
-                "[ROOM] Join ticket for {RoomCode} refused for player {PlayerId}: {Status}.",
-                room.RoomCode,
-                userId,
-                status);
-            return JoinTicketResult.Failed(status);
-        }
-
-        string ticket = _joinTicketService.Create(
-            new RoomJoinTicketClaims
-            {
-                KeyId = string.Empty,
-                RoomCode = room.RoomCode,
-                ServerSessionId = room.ServerSessionId,
-                UserId = userId,
-                DisplayName = displayName,
-                Nonce = string.Empty
-            },
-            TimeSpan.FromSeconds(lifetimeSeconds));
-        return new JoinTicketResult
-        {
-            Status = JoinTicketStatus.Issued,
-            Ticket = ticket,
-            PhotonRegion = room.PhotonRegion
+            KeyId = string.Empty,
+            RoomCode = room.RoomCode,
+            ServerSessionId = room.ServerSessionId,
+            UserId = NormalizeRequired(player.UserId, "userId"),
+            DisplayName = NormalizeDisplayName(requestedDisplayName),
+            Nonce = string.Empty
         };
-    }
-
-    /// <summary>
-    /// Capacity rule: connected users (reported by the server) plus unexpired reservations
-    /// may not exceed MaxPlayers. A user who already holds a seat can always get a fresh ticket.
-    /// The dedicated server re-checks capacity on connect, so this is a first gate, not the only one.
-    /// </summary>
-    internal static JoinTicketStatus ReserveSeat(Room room, string userId, DateTimeOffset now, int lifetimeSeconds)
-    {
-        switch (room.Status)
-        {
-            case RoomStatus.Ready:
-                break;
-            case RoomStatus.InGame:
-                return JoinTicketStatus.MatchStarted;
-            case RoomStatus.Ended:
-            case RoomStatus.Failed:
-                return JoinTicketStatus.RoomClosed;
-            default:
-                return JoinTicketStatus.RoomNotReady;
-        }
-
-        foreach (string expiredUser in room.JoinReservations
-                     .Where(entry => entry.Value <= now)
-                     .Select(entry => entry.Key)
-                     .ToArray())
-        {
-            room.JoinReservations.Remove(expiredUser);
-        }
-
-        HashSet<string> occupiedBy = new(room.ConnectedUserIds, StringComparer.Ordinal);
-        occupiedBy.UnionWith(room.JoinReservations.Keys);
-        if (!occupiedBy.Contains(userId) && occupiedBy.Count >= room.MaxPlayers)
-            return JoinTicketStatus.RoomFull;
-
-        if (!room.ConnectedUserIds.Contains(userId, StringComparer.Ordinal))
-            room.JoinReservations[userId] = now.AddSeconds(lifetimeSeconds);
-
-        return JoinTicketStatus.Issued;
+        return _joinTicketService.Create(claims, TimeSpan.FromSeconds(Math.Max(30, _options.JoinTicketLifetimeSeconds)));
     }
 
     public Task<ServerCallbackResult> ReportFusionStartingAsync(
         ServerFusionStartingRequest request,
-        string serverCredential,
+        string serverToken,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -279,7 +195,7 @@ public sealed class RoomService : IRoomService
             request.RoomCode,
             request.ServerId,
             request.ServerSessionId,
-            serverCredential,
+            serverToken,
             RoomStatus.FusionStarting,
             null,
             cancellationToken);
@@ -287,7 +203,7 @@ public sealed class RoomService : IRoomService
 
     public Task<ServerCallbackResult> ReportFusionReadyAsync(
         ServerFusionReadyRequest request,
-        string serverCredential,
+        string serverToken,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -295,56 +211,15 @@ public sealed class RoomService : IRoomService
             request.RoomCode,
             request.ServerId,
             request.ServerSessionId,
-            serverCredential,
+            serverToken,
             RoomStatus.Ready,
             string.IsNullOrWhiteSpace(request.PhotonRegion) ? null : request.PhotonRegion.Trim(),
             cancellationToken);
     }
 
-    public async Task<ServerCallbackResult> ReportPlayersAsync(
-        ServerPlayersRequest request,
-        string serverCredential,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        string roomCode = NormalizeRoomCode(request.RoomCode);
-        Room? room = await _repository.GetAsync(roomCode, cancellationToken);
-        if (room == null)
-            return ServerCallbackResult.NotFound;
-
-        if (!IsCallbackAuthorized(room, request.ServerId, request.ServerSessionId, serverCredential))
-            return ServerCallbackResult.Unauthorized;
-
-        List<string> reportedUsers = (request.UserIds ?? [])
-            .Where(userId => !string.IsNullOrWhiteSpace(userId))
-            .Select(userId => userId.Trim())
-            .Where(userId => userId.Length <= MaximumUserIdLength)
-            .Distinct(StringComparer.Ordinal)
-            .ToList();
-        if (reportedUsers.Count > room.MaxPlayers)
-            return ServerCallbackResult.InvalidState;
-
-        Room? updatedRoom = await _repository.UpdateAsync(
-            roomCode,
-            storedRoom =>
-            {
-                // Late snapshots after the room closed are harmless and must not reopen seats.
-                if (storedRoom.Status is RoomStatus.Ended or RoomStatus.Failed)
-                    return;
-
-                storedRoom.ConnectedUserIds = reportedUsers;
-                foreach (string userId in reportedUsers)
-                    storedRoom.JoinReservations.Remove(userId);
-                storedRoom.ParticipantUserIds.UnionWith(reportedUsers);
-            },
-            cancellationToken);
-
-        return updatedRoom == null ? ServerCallbackResult.NotFound : ServerCallbackResult.Accepted;
-    }
-
     public Task<ServerCallbackResult> ReportMatchStartedAsync(
         ServerMatchStartedRequest request,
-        string serverCredential,
+        string serverToken,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -352,7 +227,7 @@ public sealed class RoomService : IRoomService
             request.RoomCode,
             request.ServerId,
             request.ServerSessionId,
-            serverCredential,
+            serverToken,
             RoomStatus.InGame,
             null,
             cancellationToken);
@@ -360,7 +235,7 @@ public sealed class RoomService : IRoomService
 
     public Task<ServerCallbackResult> ReportEndedAsync(
         ServerEndedRequest request,
-        string serverCredential,
+        string serverToken,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -368,17 +243,16 @@ public sealed class RoomService : IRoomService
             request.RoomCode,
             request.ServerId,
             request.ServerSessionId,
-            serverCredential,
+            serverToken,
             RoomStatus.Ended,
             null,
             cancellationToken,
-            NormalizeReason(request.Reason, "GameFinished"),
-            request.Result);
+            NormalizeReason(request.Reason, "GameFinished"));
     }
 
     public Task<ServerCallbackResult> ReportFailedAsync(
         ServerFailedRequest request,
-        string serverCredential,
+        string serverToken,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -386,7 +260,7 @@ public sealed class RoomService : IRoomService
             request.RoomCode,
             request.ServerId,
             request.ServerSessionId,
-            serverCredential,
+            serverToken,
             RoomStatus.Failed,
             null,
             cancellationToken,
@@ -395,25 +269,28 @@ public sealed class RoomService : IRoomService
 
     public async Task RunCleanupAsync(CancellationToken cancellationToken)
     {
-        DateTimeOffset now = Now;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         IReadOnlyCollection<Room> rooms = await _repository.GetAllAsync(cancellationToken);
         foreach (Room room in rooms)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string? failureReason = GetStuckRoomReason(room, now);
-            if (failureReason != null)
+            TimeSpan age = now - room.UpdatedAt;
+            if (room.Status == RoomStatus.Allocating
+                && age > TimeSpan.FromSeconds(_options.AllocationTimeoutSeconds))
             {
-                _logger.LogWarning(
-                    "[ROOM] Failing room {RoomCode} in {Status}: {Reason}.",
-                    room.RoomCode,
-                    room.Status,
-                    failureReason);
-                await MarkRoomFailedAsync(room.RoomCode, failureReason, cancellationToken);
+                await MarkRoomFailedAsync(room.RoomCode, "AllocationTimedOut", cancellationToken);
                 continue;
             }
 
-            if (room.Status is RoomStatus.Ended or RoomStatus.Failed
-                && now - room.UpdatedAt > TimeSpan.FromMinutes(_options.EndedRoomRetentionMinutes))
+            if ((room.Status == RoomStatus.ServerStarting || room.Status == RoomStatus.FusionStarting)
+                && age > TimeSpan.FromSeconds(_options.FusionStartupTimeoutSeconds))
+            {
+                await MarkRoomFailedAsync(room.RoomCode, "FusionStartupTimedOut", cancellationToken);
+                continue;
+            }
+
+            if ((room.Status == RoomStatus.Ended || room.Status == RoomStatus.Failed)
+                && age > TimeSpan.FromMinutes(_options.EndedRoomRetentionMinutes))
             {
                 await _repository.RemoveAsync(room.RoomCode, cancellationToken);
                 _logger.LogInformation("Removed expired room {RoomCode} from transient storage.", room.RoomCode);
@@ -421,52 +298,14 @@ public sealed class RoomService : IRoomService
         }
     }
 
-    /// <summary>
-    /// Decides whether a non-terminal room is stuck. Every non-terminal status has a bound so a lost
-    /// callback (crash, network failure) can never leave a room or its server allocation alive forever.
-    /// </summary>
-    internal string? GetStuckRoomReason(Room room, DateTimeOffset now)
-    {
-        if (room.Status is RoomStatus.Ended or RoomStatus.Failed)
-            return null;
-
-        if (_allocator.IsAllocationRunning(room.ServerSessionId) == false
-            && now - room.UpdatedAt > TimeSpan.FromSeconds(Math.Max(0, _options.ServerProcessExitGraceSeconds)))
-        {
-            return "ServerProcessExited";
-        }
-
-        switch (room.Status)
-        {
-            case RoomStatus.Allocating
-                when now - room.CreatedAt > TimeSpan.FromSeconds(_options.AllocationTimeoutSeconds):
-                return "AllocationTimedOut";
-            case RoomStatus.ServerStarting or RoomStatus.FusionStarting
-                when now - room.UpdatedAt > TimeSpan.FromSeconds(_options.FusionStartupTimeoutSeconds):
-                return "FusionStartupTimedOut";
-            case RoomStatus.Ready
-                when now - (room.ReadyAt ?? room.UpdatedAt) > TimeSpan.FromSeconds(_options.ReadyRoomTimeoutSeconds):
-                return "ReadyTimedOut";
-            case RoomStatus.InGame
-                when now - (room.MatchStartedAt ?? room.UpdatedAt) > TimeSpan.FromMinutes(_options.InGameTimeoutMinutes):
-                return "MatchTimedOut";
-        }
-
-        if (now > room.CallbackCredentialExpiresAt)
-            return "ServerCredentialExpired";
-
-        return null;
-    }
-
     private async Task<Room> CreatePendingRoomAsync(
         string creatorUserId,
         string photonRegion,
-        string callbackCredentialHash,
         CancellationToken cancellationToken)
     {
         for (int attempt = 0; attempt < MaximumRoomCodeAttempts; attempt++)
         {
-            DateTimeOffset now = Now;
+            DateTimeOffset now = DateTimeOffset.UtcNow;
             Room room = new()
             {
                 Id = Guid.NewGuid(),
@@ -478,8 +317,6 @@ public sealed class RoomService : IRoomService
                 PhotonRegion = photonRegion,
                 Status = RoomStatus.Allocating,
                 MaxPlayers = _options.MaxPlayers,
-                CallbackCredentialHash = callbackCredentialHash,
-                CallbackCredentialExpiresAt = now.AddMinutes(Math.Max(1, _options.ServerCallbackCredentialLifetimeMinutes)),
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -491,32 +328,26 @@ public sealed class RoomService : IRoomService
         throw new InvalidOperationException("Could not reserve a unique room code.");
     }
 
-    private bool IsCallbackAuthorized(Room room, string serverId, string serverSessionId, string credential)
-    {
-        return string.Equals(room.ServerId, serverId, StringComparison.Ordinal)
-            && string.Equals(room.ServerSessionId, serverSessionId, StringComparison.Ordinal)
-            && Now <= room.CallbackCredentialExpiresAt
-            && _callbackTokenFactory.Matches(room.CallbackCredentialHash, credential);
-    }
-
     private async Task<ServerCallbackResult> TransitionFromServerAsync(
         string roomCode,
         string serverId,
         string serverSessionId,
-        string serverCredential,
+        string serverTicket,
         RoomStatus nextStatus,
         string? reportedPhotonRegion,
         CancellationToken cancellationToken,
-        string? reason = null,
-        ServerMatchResultDto? matchResult = null)
+        string? reason = null)
     {
         roomCode = NormalizeRoomCode(roomCode);
         Room? room = await _repository.GetAsync(roomCode, cancellationToken);
         if (room == null)
             return ServerCallbackResult.NotFound;
 
-        if (!IsCallbackAuthorized(room, serverId, serverSessionId, serverCredential))
+        if (!string.Equals(room.ServerId, serverId, StringComparison.Ordinal)
+            || !_serverTicketService.IsValid(serverTicket, serverId, roomCode, serverSessionId))
+        {
             return ServerCallbackResult.Unauthorized;
+        }
 
         if (reportedPhotonRegion != null
             && !string.Equals(room.PhotonRegion, reportedPhotonRegion, StringComparison.OrdinalIgnoreCase))
@@ -525,12 +356,10 @@ public sealed class RoomService : IRoomService
         }
 
         ServerCallbackResult result = ServerCallbackResult.InvalidState;
-        bool transitioned = false;
         Room? updatedRoom = await _repository.UpdateAsync(
             roomCode,
             storedRoom =>
             {
-                // Repeated delivery of the same lifecycle step is accepted without side effects.
                 if (storedRoom.Status == nextStatus)
                 {
                     result = ServerCallbackResult.Accepted;
@@ -541,17 +370,8 @@ public sealed class RoomService : IRoomService
                     return;
 
                 storedRoom.Status = nextStatus;
-                if (nextStatus is RoomStatus.Ended or RoomStatus.Failed)
-                {
-                    storedRoom.FailureReason = reason;
-                    storedRoom.JoinReservations.Clear();
-                    storedRoom.ConnectedUserIds.Clear();
-                    if (nextStatus == RoomStatus.Ended && matchResult != null)
-                        storedRoom.MatchResult = SanitizeMatchResult(storedRoom, matchResult);
-                }
-
-                SetLifecycleTimestamp(storedRoom, nextStatus, Now);
-                transitioned = true;
+                storedRoom.FailureReason = reason;
+                SetLifecycleTimestamp(storedRoom, nextStatus, DateTimeOffset.UtcNow);
                 result = ServerCallbackResult.Accepted;
             },
             cancellationToken);
@@ -559,76 +379,17 @@ public sealed class RoomService : IRoomService
         if (updatedRoom == null)
             return ServerCallbackResult.NotFound;
 
-        if (transitioned)
+        if (result == ServerCallbackResult.Accepted
+            && nextStatus is RoomStatus.Ended or RoomStatus.Failed)
         {
-            _logger.LogInformation(
-                "[ROOM] {RoomCode} -> {Status}{Reason}.",
-                roomCode,
-                nextStatus,
-                reason == null ? string.Empty : $" ({reason})");
+            await ReleaseAllocationAsync(room.ServerSessionId, CancellationToken.None);
         }
-
-        if (transitioned && nextStatus is RoomStatus.Ended or RoomStatus.Failed)
-            await ReleaseAfterServerShutdownGraceAsync(room.ServerSessionId);
 
         return result;
     }
 
-    /// <summary>
-    /// Records the server's result after shape validation. Rewards are only kept for users the
-    /// server itself reported in the room, so a malformed report cannot credit outsiders.
-    /// </summary>
-    internal MatchResult? SanitizeMatchResult(Room room, ServerMatchResultDto dto)
-    {
-        string outcome = dto.Outcome?.Trim() ?? string.Empty;
-        // Rooms that end before a match (empty lobby, everyone left) send an empty result object.
-        if (outcome.Length == 0)
-            return null;
-
-        if (!AllowedOutcomes.Contains(outcome))
-        {
-            _logger.LogWarning("[ROOM] {RoomCode} reported unknown outcome; result ignored.", room.RoomCode);
-            return null;
-        }
-
-        List<PlayerMatchReward> rewards = [];
-        foreach (ServerPlayerRewardDto reward in dto.Rewards ?? [])
-        {
-            string userId = reward.UserId?.Trim() ?? string.Empty;
-            if (!room.ParticipantUserIds.Contains(userId) || rewards.Any(existing => existing.UserId == userId))
-            {
-                _logger.LogWarning("[ROOM] {RoomCode} reported a reward for a non-participant; ignored.", room.RoomCode);
-                continue;
-            }
-
-            rewards.Add(new PlayerMatchReward
-            {
-                UserId = userId,
-                Gold = Math.Clamp(reward.Gold, 0, 1_000_000),
-                Items = (reward.Items ?? [])
-                    .Where(item => !string.IsNullOrWhiteSpace(item.Kind) && item.Amount > 0)
-                    .Take(MaximumRewardItemsPerPlayer)
-                    .Select(item => new RewardItem(
-                        Truncate(item.Kind.Trim(), 32),
-                        Truncate(item.Tier?.Trim() ?? string.Empty, 32),
-                        Math.Min(item.Amount, 999)))
-                    .ToList()
-            });
-        }
-
-        return new MatchResult
-        {
-            Outcome = outcome,
-            WavesCleared = Math.Max(0, dto.WavesCleared),
-            TeamLevel = Math.Max(0, dto.TeamLevel),
-            ReportedAt = Now,
-            Rewards = rewards
-        };
-    }
-
     private async Task MarkRoomFailedAsync(string roomCode, string reason, CancellationToken cancellationToken)
     {
-        bool transitioned = false;
         Room? updatedRoom = await _repository.UpdateAsync(
             roomCode,
             room =>
@@ -638,37 +399,11 @@ public sealed class RoomService : IRoomService
 
                 room.Status = RoomStatus.Failed;
                 room.FailureReason = reason;
-                room.JoinReservations.Clear();
-                room.ConnectedUserIds.Clear();
-                SetLifecycleTimestamp(room, RoomStatus.Failed, Now);
-                transitioned = true;
             },
             cancellationToken);
 
-        if (transitioned && updatedRoom != null)
+        if (updatedRoom?.Status == RoomStatus.Failed)
             await ReleaseAllocationAsync(updatedRoom.ServerSessionId, CancellationToken.None);
-    }
-
-    /// <summary>
-    /// The server reported its own end and is shutting down: let it exit on its own (clients get a clean
-    /// disconnect) and only force-release the allocation if it is still running after the grace period.
-    /// Rooms failed by the backend itself (timeouts) are released immediately instead.
-    /// </summary>
-    private async Task ReleaseAfterServerShutdownGraceAsync(string serverSessionId)
-    {
-        int graceSeconds = Math.Max(0, _options.ServerShutdownGraceSeconds);
-        if (graceSeconds == 0)
-        {
-            await ReleaseAllocationAsync(serverSessionId, CancellationToken.None);
-            return;
-        }
-
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(graceSeconds));
-            if (_allocator.IsAllocationRunning(serverSessionId) != false)
-                await ReleaseAllocationAsync(serverSessionId, CancellationToken.None);
-        });
     }
 
     private async Task ReleaseAllocationAsync(string serverSessionId, CancellationToken cancellationToken)
@@ -697,15 +432,12 @@ public sealed class RoomService : IRoomService
                 room.MatchStartedAt ??= timestamp;
                 break;
             case RoomStatus.Ended:
+                room.EndedAt ??= timestamp;
+                break;
             case RoomStatus.Failed:
                 room.EndedAt ??= timestamp;
                 break;
         }
-    }
-
-    private int GetJoinTicketLifetimeSeconds()
-    {
-        return Math.Max(30, _options.JoinTicketLifetimeSeconds);
     }
 
     private string NormalizePreferredRegion(string preferredRegion)
@@ -730,8 +462,8 @@ public sealed class RoomService : IRoomService
             throw new ArgumentException($"{parameterName} is required.", parameterName);
 
         string normalized = value.Trim();
-        if (normalized.Length > MaximumUserIdLength)
-            throw new ArgumentException($"{parameterName} must be {MaximumUserIdLength} characters or fewer.", parameterName);
+        if (normalized.Length > 64)
+            throw new ArgumentException($"{parameterName} must be 64 characters or fewer.", parameterName);
 
         return normalized;
     }
@@ -762,11 +494,7 @@ public sealed class RoomService : IRoomService
         if (string.IsNullOrWhiteSpace(reason))
             return fallback;
 
-        return Truncate(reason.Trim(), 128);
-    }
-
-    private static string Truncate(string value, int maximumLength)
-    {
-        return value.Length <= maximumLength ? value : value[..maximumLength];
+        string normalized = reason.Trim();
+        return normalized.Length <= 128 ? normalized : normalized[..128];
     }
 }

@@ -6,7 +6,6 @@ namespace SurvivorJourney.Backend.Controllers;
 
 /// <summary>
 /// Accepts authenticated lifecycle reports from allocated dedicated-server processes.
-/// The X-Server-Ticket header carries the per-room callback credential issued at allocation.
 /// </summary>
 [ApiController]
 [Route("api/server-callbacks")]
@@ -38,15 +37,6 @@ public sealed class ServerCallbacksController : ControllerBase
     {
         return ExecuteCallbackAsync(
             token => _roomService.ReportFusionReadyAsync(request, token, cancellationToken));
-    }
-
-    [HttpPost("players")]
-    public Task<IActionResult> Players(
-        [FromBody] ServerPlayersRequest request,
-        CancellationToken cancellationToken)
-    {
-        return ExecuteCallbackAsync(
-            token => _roomService.ReportPlayersAsync(request, token, cancellationToken));
     }
 
     [HttpPost("match-started")]

@@ -14,11 +14,6 @@ public sealed class Room
     public RoomStatus Status { get; set; }
     public int MaxPlayers { get; init; }
     public required string ServerId { get; init; }
-
-    /// <summary>SHA-256 of the per-room callback credential handed to the allocated server.</summary>
-    public string CallbackCredentialHash { get; set; } = string.Empty;
-    public DateTimeOffset CallbackCredentialExpiresAt { get; set; }
-
     public string? WorkerId { get; set; }
     public string? ServerPublicIp { get; set; }
     public int? ServerPort { get; set; }
@@ -29,18 +24,6 @@ public sealed class Room
     public DateTimeOffset? EndedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public long Version { get; set; }
-
-    /// <summary>Users the dedicated server last reported as connected (server-authoritative).</summary>
-    public List<string> ConnectedUserIds { get; set; } = [];
-
-    /// <summary>Users who received a join ticket but are not yet reported as connected, with reservation expiry.</summary>
-    public Dictionary<string, DateTimeOffset> JoinReservations { get; set; } = new(StringComparer.Ordinal);
-
-    /// <summary>Every user the server ever reported in this room; only they can receive match rewards.</summary>
-    public HashSet<string> ParticipantUserIds { get; set; } = new(StringComparer.Ordinal);
-
-    /// <summary>Server-reported match outcome. Transient like the room itself; not a player progression store.</summary>
-    public MatchResult? MatchResult { get; set; }
 
     public Room Clone()
     {
@@ -55,8 +38,6 @@ public sealed class Room
             Status = Status,
             MaxPlayers = MaxPlayers,
             ServerId = ServerId,
-            CallbackCredentialHash = CallbackCredentialHash,
-            CallbackCredentialExpiresAt = CallbackCredentialExpiresAt,
             WorkerId = WorkerId,
             ServerPublicIp = ServerPublicIp,
             ServerPort = ServerPort,
@@ -66,11 +47,7 @@ public sealed class Room
             MatchStartedAt = MatchStartedAt,
             EndedAt = EndedAt,
             UpdatedAt = UpdatedAt,
-            Version = Version,
-            ConnectedUserIds = [.. ConnectedUserIds],
-            JoinReservations = new Dictionary<string, DateTimeOffset>(JoinReservations, StringComparer.Ordinal),
-            ParticipantUserIds = new HashSet<string>(ParticipantUserIds, StringComparer.Ordinal),
-            MatchResult = MatchResult?.Clone()
+            Version = Version
         };
     }
 }
