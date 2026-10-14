@@ -6,6 +6,12 @@ namespace Localizations
     [Serializable]
     public class LocalizationEntry
     {
+        public LocalizationEntry(string key, string value)
+        {
+            Key = key;
+            Value = value;
+        }
+
         [field: SerializeField] public string Key { get; private set; }
         [field: SerializeField] public string Value { get; private set; }
 

@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Services;
+using Sirenix.OdinInspector;
 using UnityEngine;
 
 namespace Localizations
@@ -11,6 +14,52 @@ namespace Localizations
         [field: SerializeField] public LanguageType Type { get; private set; }
         [SerializeField] private List<LocalizationEntry> texts;
         private Dictionary<string, LocalizationEntry> textDict;
+        /// <summary>gid của tab trong Google Sheet chứa bản dịch của ngôn ngữ này (số sau #gid= trên link).</summary>
+        [field: SerializeField]
+        public int GId { get; private set; }
+
+        [Button]
+        public async void LoadRemoteTexts()
+        {
+            try
+            {
+                var data = await GoogleSheetLoader.GetStringAsync(GId);
+                // Cột 0 là key, cột 1 là text; dòng đầu là tiêu đề. Text có thể chứa dấu phẩy, xuống dòng, dấu "
+                // nên phải đọc đúng CSV, không split theo "," / "\n".
+                var texts = new List<LocalizationEntry>();
+                foreach (var row in CsvParser.Parse(data).Skip(1))
+                {
+                    var key = row.Count > 0 ? row[0].Trim() : string.Empty;
+                    if (key.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    if (row.Count < 2)
+                    {
+                        Debug.LogWarning($"[{Name}] Dòng localization thiếu text: {key}", this);
+                        continue;
+                    }
+
+                    texts.Add(new LocalizationEntry(key, row[1]));
+                }
+
+                this.texts = texts;
+                Debug.Log($"Đã load xong {Name} từ remote ({texts.Count} key)");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError(e);
+            }
+            finally
+            {
+                OnValidate();
+#if UNITY_EDITOR
+                // Gán sau await nên Inspector không tự đánh dấu thay đổi: không SetDirty thì không lưu vào asset.
+                UnityEditor.EditorUtility.SetDirty(this);
+#endif
+            }
+        }
 
         private void EnsureInit()
         {

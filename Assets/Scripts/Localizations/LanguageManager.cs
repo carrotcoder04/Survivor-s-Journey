@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Localizations.Components;
+using Sirenix.OdinInspector;
 using UnityEngine;
 
 namespace Localizations
@@ -23,6 +24,15 @@ namespace Localizations
         }
         private bool isInitialize;
         [NonSerialized] private readonly List<LocalizedTextBase> localizedTexts = new List<LocalizedTextBase>(128);
+
+        [Button]
+        public void LoadRemoteTexts()
+        {
+            foreach (var language in Languages)
+            {
+                language.LoadRemoteTexts();
+            }
+        }
 
         public void EnsureInit()
         {
