@@ -4,13 +4,25 @@ using UnityEngine;
 namespace Network.Photon
 {
     /// <summary>
-    /// Shared Fusion input contract for every player character.
+    /// Combat buttons carried in Fusion input. Slot numbers match PlayerCombat combat slots.
+    /// </summary>
+    public enum PlayerInputButton
+    {
+        BasicAttack = 0,
+        Skill1 = 1,
+        Skill2 = 2,
+        Skill3 = 3,
+        Skill4 = 4
+    }
+
+    /// <summary>
+    /// Shared Fusion input contract for every player character. Buttons are level signals (held),
+    /// so a press that lands in a dropped input tick is not lost.
     /// </summary>
     public struct NetworkPlayerInput : INetworkInput
     {
         public Vector2 Move;
-        public NetworkBool SkillHeld;
-        public NetworkBool SkillPressed;
+        public NetworkButtons Buttons;
     }
 
     /// <summary>

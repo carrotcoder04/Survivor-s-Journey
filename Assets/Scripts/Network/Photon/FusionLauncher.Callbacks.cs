@@ -23,12 +23,14 @@ namespace Network.Photon
 
             if (!_lobbyCoordinator.HandlePlayerJoined(player, out string error))
             {
-                // Full and in-game lobbies disconnect the joining player inside
-                // the coordinator. Keep the authoritative room alive.
+                // Full and in-game lobbies disconnect the joining player inside the coordinator.
+                // The player is never recorded as admitted, so their user id stays free.
+                ReleasePendingAdmission(player);
                 UnityEngine.Debug.LogWarning($"[SERVER] Rejected lobby player {player}: {error}");
                 return;
             }
 
+            SyncAdmittedUsersFromLobby();
             ServerPlayerJoined?.Invoke(player);
         }
 
@@ -38,8 +40,66 @@ namespace Network.Photon
                 return;
 
             _lobbyCoordinator.HandlePlayerLeft(player);
+            ReleasePendingAdmission(player);
+            SyncAdmittedUsersFromLobby();
             if (_lobbyCoordinator.Manager != null && _lobbyCoordinator.Manager.CountPlayers() == 0)
                 ServerBecameEmpty?.Invoke();
+        }
+
+        /// <summary>
+        /// Rebuilds the admitted-user map from authoritative lobby slots and publishes it when it changes.
+        /// A user is "admitted" only while they occupy a slot, so leaving or being rejected frees the id.
+        /// </summary>
+        private void SyncAdmittedUsersFromLobby()
+        {
+            LobbyManager manager = _lobbyCoordinator.Manager;
+            if (_activeRunner == null || !_activeRunner.IsServer || manager == null)
+                return;
+
+            Dictionary<PlayerRef, string> current = new Dictionary<PlayerRef, string>();
+            for (int slot = 0; slot < LobbyManager.MaxPlayers; slot++)
+            {
+                if (!manager.TryGetPlayer(slot, out LobbyPlayerData data))
+                    continue;
+
+                if (_admittedUsers.TryGetValue(data.PlayerRef, out string knownUser))
+                {
+                    current[data.PlayerRef] = knownUser;
+                }
+                else if (TryResolvePlayerAdmission(data.PlayerRef, out RoomJoinTicketClaims claims))
+                {
+                    current[data.PlayerRef] = claims.userId;
+                    _pendingAdmissions.Remove(claims.userId);
+                }
+            }
+
+            bool changed = current.Count != _admittedUsers.Count;
+            if (!changed)
+            {
+                foreach (KeyValuePair<PlayerRef, string> entry in current)
+                {
+                    if (!_admittedUsers.TryGetValue(entry.Key, out string previous) || previous != entry.Value)
+                    {
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!changed)
+                return;
+
+            _admittedUsers.Clear();
+            foreach (KeyValuePair<PlayerRef, string> entry in current)
+                _admittedUsers[entry.Key] = entry.Value;
+
+            ServerPlayersChanged?.Invoke(new List<string>(_admittedUsers.Values));
+        }
+
+        private void ReleasePendingAdmission(PlayerRef player)
+        {
+            if (TryResolvePlayerAdmission(player, out RoomJoinTicketClaims claims))
+                _pendingAdmissions.Remove(claims.userId);
         }
 
         void INetworkRunnerCallbacks.OnInput(NetworkRunner callbackRunner, NetworkInput input)
@@ -70,10 +130,15 @@ namespace Network.Photon
             if (callbackRunner != _activeRunner)
                 return;
 
-            if (_isClientSession && reason == NetDisconnectReason.ByRemote)
-                _serverDisconnected = true;
-
             UnityEngine.Debug.LogWarning($"[Session] Disconnected from server: {reason}.");
+            if (!_isClientSession)
+                return;
+
+            // Fusion does not always shut the client runner down by itself after a server disconnect
+            // (observed with NetDisconnectReason.Timeout when the server process exits). Shut it down
+            // explicitly so the player always returns to Home instead of staying on a frozen scene.
+            _serverDisconnected = true;
+            _ = ShutdownAsync();
         }
 
         void INetworkRunnerCallbacks.OnConnectFailed(
@@ -181,18 +246,75 @@ namespace Network.Photon
                     _serverSessionId,
                     _serverTicketSigningKeys,
                     _serverJoinTicketLifetimeSeconds,
-                    out RoomJoinTicketClaims claims)
-                || !_consumedAdmissionNonces.Add(claims.nonce)
-                || !_connectedUserIds.Add(claims.userId))
+                    out RoomJoinTicketClaims claims))
             {
-                UnityEngine.Debug.LogWarning(
-                    $"[SERVER] Rejected connection request from {request.RemoteAddress}: invalid room admission ticket.");
-                request.Refuse();
+                RefuseConnection(request, "invalid room admission ticket");
                 return;
             }
 
+            string refusal = GetAdmissionRefusal(claims.userId);
+            if (refusal != null)
+            {
+                RefuseConnection(request, refusal);
+                return;
+            }
+
+            // The nonce is consumed only for tickets that are actually accepted.
+            if (!_consumedAdmissionNonces.Add(claims.nonce))
+            {
+                RefuseConnection(request, "admission ticket was already used");
+                return;
+            }
+
+            _pendingAdmissions[claims.userId] = UnityEngine.Time.realtimeSinceStartup + PendingAdmissionSeconds;
             UnityEngine.Debug.Log($"[SERVER] Accepted connection request for authenticated user {claims.userId}.");
             request.Accept();
+        }
+
+        private const float PendingAdmissionSeconds = 30f;
+
+        /// <summary>
+        /// Server-side admission rules, re-checked even though the backend already checked capacity:
+        /// no duplicate user, no join after match start, and no more than MaxPlayers seats.
+        /// </summary>
+        private string GetAdmissionRefusal(string userId)
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            List<string> expired = null;
+            foreach (KeyValuePair<string, float> pending in _pendingAdmissions)
+            {
+                if (pending.Value <= now)
+                {
+                    if (expired == null)
+                        expired = new List<string>();
+                    expired.Add(pending.Key);
+                }
+            }
+
+            if (expired != null)
+            {
+                foreach (string user in expired)
+                    _pendingAdmissions.Remove(user);
+            }
+
+            LobbyManager manager = _lobbyCoordinator.Manager;
+            if (manager != null && manager.GameStarted)
+                return "the match has already started";
+
+            if (_admittedUsers.ContainsValue(userId) || _pendingAdmissions.ContainsKey(userId))
+                return "the user is already connected";
+
+            int occupiedSeats = _admittedUsers.Count + _pendingAdmissions.Count;
+            if (occupiedSeats >= _serverMaxPlayers)
+                return "the room is full";
+
+            return null;
+        }
+
+        private static void RefuseConnection(NetworkRunnerCallbackArgs.ConnectRequest request, string reason)
+        {
+            UnityEngine.Debug.LogWarning($"[SERVER] Rejected connection request from {request.RemoteAddress}: {reason}.");
+            request.Refuse();
         }
 
         void INetworkRunnerCallbacks.OnSessionListUpdated(

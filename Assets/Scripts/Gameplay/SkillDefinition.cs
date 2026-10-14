@@ -15,6 +15,22 @@ namespace Gameplay
         WorldSpace
     }
 
+    public enum SkillTargeting
+    {
+        /// <summary>One living enemy closest to the hit center (Fire Blow's original behaviour).</summary>
+        ClosestSingle = 0,
+        /// <summary>Every living enemy inside the hit radius, up to Max Targets.</summary>
+        AllInRadius = 1
+    }
+
+    public enum SkillDamageSource
+    {
+        /// <summary>baseDamage x SkillDamage stat (skills).</summary>
+        SkillPower = 0,
+        /// <summary>Attack stat x attackPowerMultiplier (basic attack, uses CalculateBasicAttack).</summary>
+        AttackPower = 1
+    }
+
     /// <summary>
     /// Data-only description of a skill. Visual systems read only the visual fields;
     /// gameplay systems read mana, cooldown, and base damage independently.
@@ -22,6 +38,12 @@ namespace Gameplay
     [CreateAssetMenu(fileName = "SkillDefinition", menuName = "Gameplay/Skills/Skill Definition")]
     public sealed class SkillDefinition : ScriptableObject
     {
+        [Header("Presentation")]
+        [SerializeField] private string displayName;
+        [SerializeField] private Sprite icon;
+        [Tooltip("Play the hero cast animation (HeroSkillAttackStand/Move) while the skill is active.")]
+        [SerializeField] private bool playsCastAnimation = true;
+
         [Header("Visual")]
         [SerializeField] private GameObject visualPrefab;
         [SerializeField] private SkillVisualAnchor anchor = SkillVisualAnchor.SkillPosition;
@@ -47,7 +69,32 @@ namespace Gameplay
         [SerializeField] private LayerMask targetLayers = ~0;
         [Tooltip("Offset from the selected skill anchor used for hit detection.")]
         [SerializeField] private Vector2 hitOffset;
+        [SerializeField] private SkillTargeting targeting = SkillTargeting.ClosestSingle;
+        [Tooltip("AllInRadius only. 0 = unlimited.")]
+        [SerializeField, Min(0)] private int maxTargets;
+        [SerializeField] private SkillDamageSource damageSource = SkillDamageSource.SkillPower;
+        [Tooltip("AttackPower only: multiplier applied to the Attack stat.")]
+        [SerializeField, Min(0f)] private float attackPowerMultiplier = 1f;
+        [Tooltip("Use 1 / AttackSpeed as the cooldown instead of Cooldown (basic attack).")]
+        [SerializeField] private bool useAttackSpeedAsCooldown;
+        [Tooltip("Basic attack only fires when a target is inside the hit radius.")]
+        [SerializeField] private bool requiresTarget;
 
+        [Header("Skill Level (1-4)")]
+        [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
+        [SerializeField, Min(0f)] private float damageBonusPerLevel = 0.25f;
+        [Tooltip("Cooldown reduction per level above 1 (0.05 = -5% per level). Temporary balancing value.")]
+        [SerializeField, Range(0f, 0.2f)] private float cooldownReductionPerLevel = 0.05f;
+
+        public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
+        public Sprite Icon => icon;
+        public bool PlaysCastAnimation => playsCastAnimation;
+        public SkillTargeting Targeting => targeting;
+        public int MaxTargets => Mathf.Max(0, maxTargets);
+        public SkillDamageSource DamageSource => damageSource;
+        public float AttackPowerMultiplier => Mathf.Max(0f, attackPowerMultiplier);
+        public bool UseAttackSpeedAsCooldown => useAttackSpeedAsCooldown;
+        public bool RequiresTarget => requiresTarget;
         public GameObject VisualPrefab => visualPrefab;
         public SkillVisualAnchor Anchor => anchor;
         public SkillVisualSpace Space => space;
@@ -61,5 +108,15 @@ namespace Gameplay
         public float HitRadius => Mathf.Max(0.01f, hitRadius);
         public LayerMask TargetLayers => targetLayers;
         public Vector2 HitOffset => hitOffset;
+
+        public float GetDamageMultiplierForLevel(int skillLevel)
+        {
+            return 1f + Mathf.Max(0, skillLevel - 1) * Mathf.Max(0f, damageBonusPerLevel);
+        }
+
+        public float GetCooldownMultiplierForLevel(int skillLevel)
+        {
+            return Mathf.Clamp01(1f - Mathf.Max(0, skillLevel - 1) * cooldownReductionPerLevel);
+        }
     }
 }

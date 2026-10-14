@@ -15,6 +15,7 @@ namespace Gameplay.Stats
         AttackSpeed,
         MoveSpeed,
         CooldownReduction,
-        SkillDamage
+        SkillDamage,
+        ManaRegen
     }
 }

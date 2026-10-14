@@ -5,6 +5,20 @@ using UnityEngine;
 namespace Network.Photon
 {
     /// <summary>
+    /// Why a Start request cannot be accepted. Evaluated identically on the client (for immediate
+    /// feedback) and on the server (authoritative), and sent back to the requester when rejected.
+    /// </summary>
+    public enum LobbyStartBlocker
+    {
+        None = 0,
+        NotInLobby = 1,
+        NotRoomLeader = 2,
+        NotEnoughPlayers = 3,
+        PlayersNotReady = 4,
+        MatchAlreadyStarted = 5
+    }
+
+    /// <summary>
     /// Owns authoritative dedicated-server lobby state. Only StateAuthority writes it.
     /// </summary>
     [DisallowMultipleComponent]
@@ -27,6 +41,7 @@ namespace Network.Photon
 
         public event Action<LobbyManager> StateChanged;
         public event Action<LobbyManager> MatchStarted;
+        public event Action<LobbyStartBlocker> StartRejected;
 
         public int RequiredPlayersToStart => MinimumPlayersToStart;
 
@@ -34,6 +49,7 @@ namespace Network.Photon
         {
             StateChanged = null;
             MatchStarted = null;
+            StartRejected = null;
         }
 
         public override void Spawned()
@@ -152,11 +168,46 @@ namespace Network.Photon
 
         public bool RequestStartMatch()
         {
-            if (Runner == null || GameStarted || !IsLocalRoomLeader())
+            if (Runner == null || GetStartBlocker(Runner.LocalPlayer) != LobbyStartBlocker.None)
                 return false;
 
             RPC_RequestStartMatch();
             return true;
+        }
+
+        public LobbyStartBlocker GetStartBlocker(PlayerRef requestingPlayer)
+        {
+            if (GameStarted)
+                return LobbyStartBlocker.MatchAlreadyStarted;
+            if (FindSlot(requestingPlayer) < 0)
+                return LobbyStartBlocker.NotInLobby;
+            if (!RoomLeader.IsRealPlayer || requestingPlayer != RoomLeader)
+                return LobbyStartBlocker.NotRoomLeader;
+            if (CountPlayers() < RequiredPlayersToStart)
+                return LobbyStartBlocker.NotEnoughPlayers;
+            if (CountReadyPlayers() != CountPlayers())
+                return LobbyStartBlocker.PlayersNotReady;
+
+            return LobbyStartBlocker.None;
+        }
+
+        public static string DescribeStartBlocker(LobbyStartBlocker blocker)
+        {
+            switch (blocker)
+            {
+                case LobbyStartBlocker.NotInLobby:
+                    return "Bạn không còn ở trong phòng.";
+                case LobbyStartBlocker.NotRoomLeader:
+                    return "Chỉ chủ phòng mới có thể bắt đầu trận.";
+                case LobbyStartBlocker.NotEnoughPlayers:
+                    return $"Cần ít nhất {MinimumPlayersToStart} người chơi để bắt đầu.";
+                case LobbyStartBlocker.PlayersNotReady:
+                    return "Chưa phải tất cả người chơi đều sẵn sàng.";
+                case LobbyStartBlocker.MatchAlreadyStarted:
+                    return "Trận đấu đã bắt đầu.";
+                default:
+                    return string.Empty;
+            }
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
@@ -168,27 +219,39 @@ namespace Network.Photon
         [Rpc(RpcSources.All, RpcTargets.StateAuthority)]
         private void RPC_RequestStartMatch(RpcInfo info = default)
         {
-            if (!TryStartMatch(info.Source))
-                Debug.LogWarning($"[LOBBY] Rejected start request from {info.Source}.");
+            LobbyStartBlocker blocker = TryStartMatch(info.Source);
+            if (blocker == LobbyStartBlocker.None)
+                return;
+
+            Debug.LogWarning($"[LOBBY] Rejected start request from {info.Source}: {blocker}.");
+            if (info.Source.IsRealPlayer)
+                RPC_NotifyStartRejected(info.Source, (int)blocker);
         }
 
-        private bool TryStartMatch(PlayerRef requestingPlayer)
+        /// <summary>
+        /// Targeted to the requesting client only; lobby state itself stays in networked properties.
+        /// </summary>
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        private void RPC_NotifyStartRejected([RpcTarget] PlayerRef target, int blocker)
         {
-            if (!HasStateAuthority || Runner == null || !Runner.IsServer || GameStarted)
-                return false;
+            StartRejected?.Invoke((LobbyStartBlocker)blocker);
+        }
 
-            if (requestingPlayer != RoomLeader || FindSlot(requestingPlayer) < 0)
-                return false;
+        private LobbyStartBlocker TryStartMatch(PlayerRef requestingPlayer)
+        {
+            if (!HasStateAuthority || Runner == null || !Runner.IsServer)
+                return LobbyStartBlocker.NotInLobby;
 
-            if (!AreAllPlayersReady())
-                return false;
+            LobbyStartBlocker blocker = GetStartBlocker(requestingPlayer);
+            if (blocker != LobbyStartBlocker.None)
+                return blocker;
 
             GameStarted = true;
             IncrementStateVersion();
             NotifyStateChangedOnAuthority();
             Debug.Log($"[LOBBY] Match start accepted from RoomLeader {requestingPlayer}.");
             MatchStarted?.Invoke(this);
-            return true;
+            return LobbyStartBlocker.None;
         }
 
         public int FindSlot(PlayerRef player)

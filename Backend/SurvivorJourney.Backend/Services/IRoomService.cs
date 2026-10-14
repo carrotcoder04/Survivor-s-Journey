@@ -13,26 +13,34 @@ public interface IRoomService
         AuthenticatedPlayer creator,
         CancellationToken cancellationToken);
     Task<Room?> GetAsync(string roomCode, CancellationToken cancellationToken);
-    string CreateJoinTicket(Room room, AuthenticatedPlayer player, string requestedDisplayName);
+    Task<JoinTicketResult> CreateJoinTicketAsync(
+        string roomCode,
+        AuthenticatedPlayer player,
+        string requestedDisplayName,
+        CancellationToken cancellationToken);
     Task<ServerCallbackResult> ReportFusionStartingAsync(
         ServerFusionStartingRequest request,
-        string serverToken,
+        string serverCredential,
         CancellationToken cancellationToken);
     Task<ServerCallbackResult> ReportFusionReadyAsync(
         ServerFusionReadyRequest request,
-        string serverToken,
+        string serverCredential,
+        CancellationToken cancellationToken);
+    Task<ServerCallbackResult> ReportPlayersAsync(
+        ServerPlayersRequest request,
+        string serverCredential,
         CancellationToken cancellationToken);
     Task<ServerCallbackResult> ReportMatchStartedAsync(
         ServerMatchStartedRequest request,
-        string serverToken,
+        string serverCredential,
         CancellationToken cancellationToken);
     Task<ServerCallbackResult> ReportEndedAsync(
         ServerEndedRequest request,
-        string serverToken,
+        string serverCredential,
         CancellationToken cancellationToken);
     Task<ServerCallbackResult> ReportFailedAsync(
         ServerFailedRequest request,
-        string serverToken,
+        string serverCredential,
         CancellationToken cancellationToken);
     Task RunCleanupAsync(CancellationToken cancellationToken);
 }

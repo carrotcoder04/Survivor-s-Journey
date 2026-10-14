@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+using Fusion;
+using Gameplay.Data;
+using Gameplay.Progression;
+using UnityEngine;
+
+namespace Network.Photon
+{
+    /// <summary>
+    /// A server-rolled reward lying in the world (gold, fragment, equipment) or a team chest.
+    /// The roll happens on the server when the drop is spawned; the first living player who walks
+    /// over it collects it exactly once (guarded by the networked Collected flag on the server).
+    /// Reuses the existing Clone prefabs (Drop_Gold, Drop_Elem, TreausureBox*) for visuals.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class LootDrop : NetworkBehaviour
+    {
+        private const float CollectedDespawnSeconds = 0.2f;
+        private const float ChestOpenDespawnSeconds = 1.5f;
+        private static readonly int OpenStateHash = Animator.StringToHash("Open");
+
+        [Networked] private Vector2 _position { get; set; }
+        [Networked] public byte Kind { get; private set; }
+        [Networked] public byte Tier { get; private set; }
+        [Networked] public int Amount { get; private set; }
+        [Networked] public NetworkBool IsChest { get; private set; }
+        [Networked] public NetworkBool Collected { get; private set; }
+        [Networked] public PlayerRef CollectedBy { get; private set; }
+        [Networked] private TickTimer _lifetime { get; set; }
+        [Networked] private TickTimer _despawnTimer { get; set; }
+
+        private RewardTable _chestTable;
+        private System.Random _random;
+        private bool _renderedCollected;
+        private Animator _animator;
+        private Renderer[] _renderers;
+
+        /// <summary>Server only, from OnBeforeSpawned.</summary>
+        public void ServerInitializeReward(Vector2 position, RewardRoll roll, float lifetimeSeconds)
+        {
+            _position = position;
+            Kind = (byte)roll.Kind;
+            Tier = (byte)roll.Tier;
+            Amount = roll.Amount;
+            IsChest = false;
+            _lifetime = TickTimer.CreateFromSeconds(Runner, lifetimeSeconds);
+        }
+
+        /// <summary>Server only. A team chest rolls its table once per player when opened.</summary>
+        public void ServerInitializeChest(Vector2 position, RewardTable table, System.Random random, float lifetimeSeconds, bool alreadyOpened)
+        {
+            _position = position;
+            IsChest = true;
+            _chestTable = table;
+            _random = random;
+            Collected = alreadyOpened;
+            _lifetime = TickTimer.CreateFromSeconds(Runner, lifetimeSeconds);
+            if (alreadyOpened)
+                _despawnTimer = TickTimer.CreateFromSeconds(Runner, ChestOpenDespawnSeconds * 2f);
+        }
+
+        public override void Spawned()
+        {
+            transform.position = new Vector3(_position.x, _position.y, transform.position.z);
+            _animator = GetComponentInChildren<Animator>(true);
+            _renderers = GetComponentsInChildren<Renderer>(true);
+            _renderedCollected = false;
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority)
+                return;
+
+            if (Collected)
+            {
+                if (_despawnTimer.ExpiredOrNotRunning(Runner))
+                    Runner.Despawn(Object);
+                return;
+            }
+
+            if (_lifetime.Expired(Runner))
+            {
+                Runner.Despawn(Object);
+                return;
+            }
+
+            if (!MatchDirector.IsGameplayRunning || MatchDirector.Config == null)
+                return;
+
+            PlayerProgression collector = FindCollector(MatchDirector.Config.PickupRadius);
+            if (collector != null)
+                Collect(collector);
+        }
+
+        public override void Render()
+        {
+            transform.position = new Vector3(_position.x, _position.y, transform.position.z);
+            if (!Collected || _renderedCollected)
+                return;
+
+            _renderedCollected = true;
+            if (IsChest)
+            {
+                if (_animator != null && _animator.HasState(0, OpenStateHash))
+                    _animator.CrossFadeInFixedTime(OpenStateHash, 0.05f, 0, 0f);
+                return;
+            }
+
+            // Picked up: hide immediately; the server despawns the object a moment later.
+            foreach (Renderer drawn in _renderers)
+            {
+                if (drawn != null)
+                    drawn.enabled = false;
+            }
+        }
+
+        private void Collect(PlayerProgression collector)
+        {
+            Collected = true;
+            CollectedBy = collector.Object.InputAuthority;
+            _despawnTimer = TickTimer.CreateFromSeconds(Runner, IsChest ? ChestOpenDespawnSeconds : CollectedDespawnSeconds);
+
+            if (!IsChest)
+            {
+                collector.ServerGrantReward(new RewardRoll((RewardKind)Kind, (RewardTier)Tier, Amount));
+                return;
+            }
+
+            // A team chest gives every player in the match their own roll.
+            System.Random random = _random ?? new System.Random();
+            IReadOnlyList<PlayerProgression> players = PlayerProgression.All;
+            for (int index = 0; index < players.Count; index++)
+            {
+                PlayerProgression player = players[index];
+                if (player == null || _chestTable == null)
+                    continue;
+
+                player.ServerGrantReward(_chestTable.Roll(random));
+                player.ServerCountChest();
+            }
+        }
+
+        private PlayerProgression FindCollector(float radius)
+        {
+            Vector2 position = _position;
+            float radiusSqr = radius * radius;
+            PlayerProgression closest = null;
+            float closestDistance = float.PositiveInfinity;
+            foreach (PlayerProgression player in PlayerProgression.All)
+            {
+                if (player == null || player.Controller == null || player.Controller.IsDead)
+                    continue;
+
+                float distance = ((Vector2)player.Controller.transform.position - position).sqrMagnitude;
+                if (distance <= radiusSqr && distance < closestDistance)
+                {
+                    closest = player;
+                    closestDistance = distance;
+                }
+            }
+
+            return closest;
+        }
+    }
+}

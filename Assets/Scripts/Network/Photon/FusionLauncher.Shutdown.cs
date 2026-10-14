@@ -23,12 +23,12 @@ namespace Network.Photon
                 _callbacksRegistered = false;
                 _activeRunner = null;
                 _isStarting = false;
-                _isDedicatedServerSession = false;
                 _serverSessionId = string.Empty;
                 _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
                 _serverJoinTicketLifetimeSeconds = 300;
                 _consumedAdmissionNonces.Clear();
-                _connectedUserIds.Clear();
+                _admittedUsers.Clear();
+                _pendingAdmissions.Clear();
                 _gameplaySceneLoaded = false;
                 _matchSceneTransitionStarted = false;
                 _gameplaySpawner = null;
@@ -36,7 +36,12 @@ namespace Network.Photon
                 _lobbyCoordinator.Clear();
                 _inputCollector.Reset();
                 _suppressShutdownEvent = false;
-                ReturnToMainMenu();
+                if (!_isDedicatedServerSession && !DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+                {
+                    string fallback = _serverDisconnected ? "The dedicated server left the room." : "Left the room.";
+                    ReturnToMainMenu(ResolveClientEndMessage(string.IsNullOrWhiteSpace(LastError) ? fallback : LastError, true));
+                }
+                _isDedicatedServerSession = false;
                 return;
             }
 
@@ -60,6 +65,7 @@ namespace Network.Photon
 
             bool wasStarting = _isStarting;
             bool wasClientSession = _isClientSession;
+            bool wasDedicatedServer = _isDedicatedServerSession;
             bool serverDisconnected = _serverDisconnected;
             bool suppressEvent = _suppressShutdownEvent;
 
@@ -73,7 +79,8 @@ namespace Network.Photon
             _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
             _serverJoinTicketLifetimeSeconds = 300;
             _consumedAdmissionNonces.Clear();
-            _connectedUserIds.Clear();
+            _admittedUsers.Clear();
+            _pendingAdmissions.Clear();
             _serverDisconnected = false;
             _gameplaySceneLoaded = false;
             _matchSceneTransitionStarted = false;
@@ -85,6 +92,7 @@ namespace Network.Photon
             string message = string.IsNullOrWhiteSpace(LastError)
                 ? GetShutdownMessage(shutdownReason, wasClientSession, serverDisconnected)
                 : LastError;
+            message = ResolveClientEndMessage(message, wasClientSession);
 
             if (!suppressEvent)
             {
@@ -95,8 +103,25 @@ namespace Network.Photon
             }
 
             _suppressShutdownEvent = false;
-            if (shutdownReason != ShutdownReason.Ok || serverDisconnected || suppressEvent)
-                ReturnToMainMenu();
+
+            // A client always goes back to a freshly loaded Home scene: the runner (and this
+            // FusionNetworkRoot) cannot be reused after shutdown, whether the player left on purpose
+            // (ShutdownReason.Ok), was kicked, or the server ended the match. The dedicated server
+            // never loads the menu; its bootstrap reports to the backend and quits.
+            if (!wasDedicatedServer && !DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+                ReturnToMainMenu(message);
+        }
+
+        /// <summary>A client that saw the final result returns Home with that result instead of a network message.</summary>
+        private static string ResolveClientEndMessage(string message, bool isClient)
+        {
+            MatchPhase? observedResult = MatchDirector.LastObservedResult;
+            if (!isClient || !observedResult.HasValue)
+                return message;
+
+            return observedResult.Value == MatchPhase.Victory
+                ? "Trận đấu kết thúc: CHIẾN THẮNG."
+                : "Trận đấu kết thúc: THẤT BẠI.";
         }
 
         private void PublishStatus(string message)
@@ -221,11 +246,17 @@ namespace Network.Photon
             }
         }
 
-        private void ReturnToMainMenu()
+        /// <summary>
+        /// Retires this launcher (its runner is spent) and reloads Home, which brings a fresh
+        /// FusionNetworkRoot. The reload happens even when Home is already active.
+        /// </summary>
+        private void ReturnToMainMenu(string message)
         {
-            if (SceneManager.GetActiveScene().name == mainMenuSceneName)
-                return;
+            PendingMenuMessage = message;
+            if (_active == this)
+                _active = null;
 
+            Destroy(gameObject);
             SceneManager.LoadScene(mainMenuSceneName);
         }
     }

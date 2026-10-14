@@ -1,3 +1,9 @@
+> **⚠️ LỖI THỜI (cập nhật 2026-10-14).** Tài liệu này mô tả kiến trúc cũ (PlayFab auth, PlayFab Multiplayer
+> Servers, MySQL, deploy Azure Container Apps). Kiến trúc hiện tại **không** dùng các thành phần đó: backend
+> chạy local, `InMemoryRoomRepository`, `LocalGameServerAllocator` (1 phòng/lúc), định danh `X-Player-Id`
+> chỉ dùng cho prototype. Không làm theo tài liệu này cho tới khi có quyết định hosting production.
+> Xem [ProjectStatus.md](ProjectStatus.md).
+
 # Azure Container Apps deployment contract
 
 The Room API image is built from `Backend/SurvivorJourney.Backend/Dockerfile`.

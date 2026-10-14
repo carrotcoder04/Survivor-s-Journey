@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Gameplay.Combat;
 using Gameplay.Stats;
 using Fusion;
@@ -9,6 +10,7 @@ namespace Gameplay
     /// <summary>
     /// Executes the authoritative skill pipeline after its caller validates timing.
     /// It owns skill resource/config validation, target resolution, damage, and hit application.
+    /// Every skill (basic attack included) is described by a SkillDefinition, so new skills are data.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CharacterSkillCaster : MonoBehaviour
@@ -20,11 +22,14 @@ namespace Gameplay
         [SerializeField] private Transform hitOrigin;
         [SerializeField, Min(1)] private int targetBufferCapacity = 16;
 
+        private readonly List<CharacterVitals> _targets = new List<CharacterVitals>();
         private Collider2D[] _targetBuffer;
         private PlayerController _playerController;
         private NetworkObject _networkObject;
 
         public SkillDefinition SkillDefinition => skillDefinition;
+        public CharacterStats Stats => stats;
+        public CharacterVitals Vitals => vitals;
         public float SkillDamage => stats != null && skillDefinition != null
             ? CharacterStatRules.GetSkillDamage(stats, skillDefinition.BaseDamage)
             : 0f;
@@ -37,32 +42,69 @@ namespace Gameplay
 
         public bool TryCastAuthoritative(float criticalRoll, out SkillCastResult result)
         {
+            return TryCastAuthoritative(skillDefinition, 1, criticalRoll, out result);
+        }
+
+        /// <summary>
+        /// Validates mana and targets, then applies damage. Only the state authority may call this.
+        /// Damage is always computed here from server stats; clients never send damage values.
+        /// </summary>
+        public bool TryCastAuthoritative(
+            SkillDefinition skill,
+            int skillLevel,
+            float criticalRoll,
+            out SkillCastResult result)
+        {
             CacheReferences();
+            EnsureTargetBuffer();
             result = default;
 
             if (_networkObject != null && !_networkObject.HasStateAuthority)
                 return false;
 
-            if (skillDefinition == null || stats == null || vitals == null)
+            if (skill == null || stats == null || vitals == null || vitals.IsDead)
                 return false;
 
-            if (vitals.IsDead || !vitals.TrySpendMana(skillDefinition.ManaCost))
+            ResolveTargets(skill);
+            if (skill.RequiresTarget && _targets.Count == 0)
                 return false;
 
-            CharacterVitals target = ResolveTarget();
-            DamageResult damage = target == null
-                ? new DamageResult(0f, false)
-                : CombatDamageCalculator.CalculateSkill(
-                    stats,
-                    target.Stats,
-                    skillDefinition.BaseDamage,
-                    criticalRoll);
+            if (!vitals.TrySpendMana(skill.ManaCost))
+                return false;
 
-            if (target != null)
+            CharacterVitals firstTarget = null;
+            DamageResult firstDamage = new DamageResult(0f, false);
+            float levelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel);
+            for (int index = 0; index < _targets.Count; index++)
+            {
+                CharacterVitals target = _targets[index];
+                DamageResult damage = CalculateDamage(skill, target, criticalRoll, levelMultiplier);
                 target.ApplyDamage(damage.Amount);
+                if (firstTarget == null)
+                {
+                    firstTarget = target;
+                    firstDamage = damage;
+                }
+            }
 
-            result = new SkillCastResult(true, target, damage);
+            result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
+        }
+
+        /// <summary>
+        /// Cheap pre-check used by prediction and the basic attack: is there a hostile in range now?
+        /// </summary>
+        public bool HasTargetInRange(SkillDefinition skill)
+        {
+            CacheReferences();
+            EnsureTargetBuffer();
+            return skill != null && SkillTargetResolver.ResolveClosest(
+                GetHitCenter(skill),
+                skill.HitRadius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer) != null;
         }
 
         public void SetSkillDefinition(SkillDefinition definition)
@@ -70,7 +112,53 @@ namespace Gameplay
             skillDefinition = definition;
         }
 
-        private CharacterVitals ResolveTarget()
+        private DamageResult CalculateDamage(
+            SkillDefinition skill,
+            CharacterVitals target,
+            float criticalRoll,
+            float levelMultiplier)
+        {
+            DamageResult damage = skill.DamageSource == SkillDamageSource.AttackPower
+                ? CombatDamageCalculator.CalculateBasicAttack(stats, target.Stats, criticalRoll)
+                : CombatDamageCalculator.CalculateSkill(stats, target.Stats, skill.BaseDamage, criticalRoll);
+
+            float multiplier = levelMultiplier;
+            if (skill.DamageSource == SkillDamageSource.AttackPower)
+                multiplier *= skill.AttackPowerMultiplier;
+
+            return new DamageResult(damage.Amount * multiplier, damage.IsCritical);
+        }
+
+        private void ResolveTargets(SkillDefinition skill)
+        {
+            _targets.Clear();
+            Vector2 center = GetHitCenter(skill);
+            if (skill.Targeting == SkillTargeting.AllInRadius)
+            {
+                SkillTargetResolver.ResolveAll(
+                    center,
+                    skill.HitRadius,
+                    skill.TargetLayers.value,
+                    transform.root,
+                    vitals,
+                    _targetBuffer,
+                    _targets,
+                    skill.MaxTargets);
+                return;
+            }
+
+            CharacterVitals closest = SkillTargetResolver.ResolveClosest(
+                center,
+                skill.HitRadius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer);
+            if (closest != null)
+                _targets.Add(closest);
+        }
+
+        private Vector2 GetHitCenter(SkillDefinition skill)
         {
             Transform origin = hitOrigin != null
                 ? hitOrigin
@@ -78,13 +166,7 @@ namespace Gameplay
                     ? _playerController.SkillPosition
                     : transform;
 
-            return SkillTargetResolver.ResolveClosest(
-                origin.position + (Vector3)skillDefinition.HitOffset,
-                skillDefinition.HitRadius,
-                skillDefinition.TargetLayers.value,
-                transform.root,
-                vitals,
-                _targetBuffer);
+            return origin.position + (Vector3)skill.HitOffset;
         }
 
         private void CacheReferences()

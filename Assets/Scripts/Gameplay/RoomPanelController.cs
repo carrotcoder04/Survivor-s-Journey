@@ -80,6 +80,7 @@ namespace Gameplay
             }
 
             _lobbyManager.StateChanged += HandleLobbyStateChanged;
+            _lobbyManager.StartRejected += HandleStartRejected;
             Refresh();
         }
 
@@ -96,6 +97,11 @@ namespace Gameplay
         private void HandleLobbyStateChanged(LobbyManager _)
         {
             Refresh();
+        }
+
+        private void HandleStartRejected(LobbyStartBlocker blocker)
+        {
+            SetStatus(LobbyManager.DescribeStartBlocker(blocker));
         }
 
         private void Refresh()
@@ -193,6 +199,7 @@ namespace Gameplay
                 return;
 
             _lobbyManager.StateChanged -= HandleLobbyStateChanged;
+            _lobbyManager.StartRejected -= HandleStartRejected;
             _lobbyManager = null;
         }
 

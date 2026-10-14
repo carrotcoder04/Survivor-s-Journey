@@ -6,47 +6,39 @@ using UnityEngine;
 namespace Network.Photon
 {
     /// <summary>
-    /// Runs authoritative movement, skill timing, and simulation state publication.
+    /// Runs authoritative movement, drives the combat tick, and publishes the animation state.
     /// Presentation is applied from the networked state in Render.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerMovement : NetworkPlayerController
     {
+        private const float MovingSqrThreshold = 0.01f;
+        private const float CollisionSkin = 0.01f;
+        private const int MaxSlideIterations = 2;
+
         [SerializeField] private float moveSpeed = 5f;
         [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
+        [Tooltip("Static colliders on these layers block movement. Other networked actors never block.")]
+        [SerializeField] private LayerMask obstacleLayers = ~0;
 
         [SerializeField] private Rigidbody2D rb;
         [SerializeField] private PlayerAnimationController animationController;
         [SerializeField] private CharacterStats characterStats;
         [SerializeField] private CharacterVitals characterVitals;
-        [SerializeField] private CharacterSkillCaster skillCaster;
-        [SerializeField] private SpriteRenderer playerSprite;
+        [SerializeField] private PlayerCombat combat;
         [SerializeField] private PlayerController playerController;
 
         [Networked, OnChangedRender(nameof(OnNetworkAnimationStateChanged))]
         private int _networkAnimationState { get; set; }
 
-        [Networked, OnChangedRender(nameof(OnNetworkSkillStateChanged))]
-        private NetworkBool _networkSkillActive { get; set; }
-
-        [Networked]
-        private TickTimer _skillCooldown { get; set; }
-
-        [Networked]
-        private TickTimer _skillDuration { get; set; }
-
-        [Networked]
-        private int _networkSkillSequence { get; set; }
-
-        private const float MovingSqrThreshold = 0.01f;
-        private const float PredictionWindowSeconds = 0.5f;
-
+        private readonly RaycastHit2D[] _castHits = new RaycastHit2D[8];
+        private ContactFilter2D _obstacleFilter;
         private PlayerAnimationStateId _publishedAnimationState;
-        private int _renderedSkillSequence = -1;
+        private int _renderedCastSequence;
         private bool _renderedSkillActive;
-        private float _localSkillPresentationUntil;
         private Vector2 _moveVelocity;
         private bool _presentingPrediction;
+        private bool _isServerProcess;
 
         private void Awake()
         {
@@ -56,6 +48,14 @@ namespace Network.Photon
         public override void Spawned()
         {
             CacheReferences();
+            _isServerProcess = DedicatedServerLaunchOptions.IsDedicatedServerProcess;
+            _obstacleFilter = new ContactFilter2D
+            {
+                useTriggers = false,
+                useLayerMask = true,
+                layerMask = obstacleLayers
+            };
+
             if (animationController == null || rb == null)
             {
                 Debug.LogError("[PlayerMovement] Required movement or animation references are missing.", this);
@@ -65,16 +65,19 @@ namespace Network.Photon
             animationController.SetStateAuthority(HasStateAuthority);
             // Movement is integrated per Fusion tick (see FixedUpdateNetwork). A dynamic body would be
             // moved by Unity's own FixedUpdate between ticks, so prediction and server corrections
-            // would fight each other and the local player would jitter.
+            // would fight each other and the local player would jitter. Collisions are resolved by
+            // casting the kinematic body inside the tick instead.
             rb.isKinematic = true;
             rb.velocity = Vector2.zero;
 
             if (HasStateAuthority)
                 _publishedAnimationState = animationController.CurrentState;
 
-            if (playerSprite != null)
-                playerSprite.color = HasStateAuthority ? Color.green : Color.red;
+            _renderedCastSequence = combat != null ? combat.CastSequence : 0;
             ApplyNetworkAnimationState();
+
+            if (Object.HasInputAuthority && !_isServerProcess)
+                LocalPlayerCamera.Follow(transform.root);
         }
 
         public override void FixedUpdateNetwork()
@@ -83,67 +86,88 @@ namespace Network.Photon
                 return;
 
             TryGetPlayerInput(out NetworkPlayerInput playerInput);
-            Vector2 input = Vector2.ClampMagnitude(playerInput.Move, 1f);
+            bool gameplayAllowed = MatchDirector.IsGameplayRunning;
+            Vector2 input = gameplayAllowed ? Vector2.ClampMagnitude(playerInput.Move, 1f) : Vector2.zero;
 
             if (animationController != null)
-            {
                 animationController.SetMovementInput(input);
-                animationController.SetSkillAttackHeld(playerInput.SkillHeld);
-            }
+
+            combat?.SimulateTick(playerInput, gameplayAllowed);
 
             if (characterVitals != null && characterVitals.IsDead)
             {
                 if (HasStateAuthority)
-                {
-                    EndSkillSimulation();
                     PublishAnimationState(PlayerAnimationStateId.Death);
-                }
 
                 _moveVelocity = Vector2.zero;
                 return;
             }
 
-            if (HasStateAuthority)
-                SimulateSkill(playerInput);
-
             // Integrate inside the tick so resimulation reproduces the same position;
             // NetworkTransform then interpolates the result for rendering.
             _moveVelocity = input.normalized * GetCurrentMoveSpeed();
-            rb.transform.position += (Vector3)(_moveVelocity * Runner.DeltaTime);
+            Vector2 delta = _moveVelocity * Runner.DeltaTime;
+            if (delta.sqrMagnitude > 0f)
+                MoveWithCollisions(delta);
 
             if (HasStateAuthority)
                 PublishAnimationState(ResolveLocomotionState(input));
-
-            if (Object.HasInputAuthority && Runner.IsForward && WantsToCast(playerInput))
-                RequestLocalSkillPresentation();
-        }
-
-        private void SimulateSkill(NetworkPlayerInput playerInput)
-        {
-            if (_networkSkillActive
-                && (!_skillDuration.IsRunning || _skillDuration.ExpiredOrNotRunning(Runner)))
-            {
-                EndSkillSimulation();
-            }
-
-            if (!_networkSkillActive
-                && WantsToCast(playerInput)
-                && _skillCooldown.ExpiredOrNotRunning(Runner)
-                && skillCaster != null
-                && skillCaster.SkillDefinition != null
-                && skillCaster.TryCastAuthoritative(Random.value, out _))
-            {
-                BeginSkillSimulation();
-            }
         }
 
         /// <summary>
-        /// Holding the key is a level signal, so a press that lands in a dropped or late input tick is
-        /// not lost, and holding keeps casting whenever the skill becomes ready again.
+        /// Moves the kinematic body and slides along static obstacles. The server's result is
+        /// authoritative; the predicting client runs the same code and is corrected by NetworkTransform.
         /// </summary>
-        private static bool WantsToCast(NetworkPlayerInput playerInput)
+        private void MoveWithCollisions(Vector2 delta)
         {
-            return playerInput.SkillPressed || playerInput.SkillHeld;
+            // This component lives on a child ("Movement"); the body/root is what NetworkTransform syncs.
+            Transform body = rb.transform;
+            Vector2 position = body.position;
+            rb.position = position;
+
+            for (int iteration = 0; iteration < MaxSlideIterations && delta.sqrMagnitude > 0f; iteration++)
+            {
+                float distance = delta.magnitude;
+                Vector2 direction = delta / distance;
+                if (!TryFindBlockingHit(direction, distance + CollisionSkin, out RaycastHit2D hit))
+                {
+                    position += delta;
+                    break;
+                }
+
+                float allowed = Mathf.Max(0f, hit.distance - CollisionSkin);
+                position += direction * allowed;
+                rb.position = position;
+
+                Vector2 remaining = delta - direction * allowed;
+                Vector2 tangent = new Vector2(-hit.normal.y, hit.normal.x);
+                delta = tangent * Vector2.Dot(remaining, tangent);
+            }
+
+            rb.position = position;
+            body.position = new Vector3(position.x, position.y, body.position.z);
+        }
+
+        private bool TryFindBlockingHit(Vector2 direction, float distance, out RaycastHit2D blockingHit)
+        {
+            blockingHit = default;
+            int hitCount = rb.Cast(direction, _obstacleFilter, _castHits, distance);
+            float closest = float.PositiveInfinity;
+            for (int index = 0; index < hitCount; index++)
+            {
+                RaycastHit2D hit = _castHits[index];
+                // Players and enemies are networked and never block movement (no client-decided pushes).
+                if (hit.collider == null || hit.collider.GetComponentInParent<NetworkObject>() != null)
+                    continue;
+
+                if (hit.distance < closest)
+                {
+                    closest = hit.distance;
+                    blockingHit = hit;
+                }
+            }
+
+            return closest < float.PositiveInfinity;
         }
 
         private float GetCurrentMoveSpeed()
@@ -151,13 +175,13 @@ namespace Network.Photon
             float speed = characterStats != null
                 ? CharacterStatRules.GetMoveSpeed(characterStats)
                 : moveSpeed;
-            return _networkSkillActive ? speed * skillMoveSpeedMultiplier : speed;
+            return combat != null && combat.IsCastAnimationActive ? speed * skillMoveSpeedMultiplier : speed;
         }
 
         private PlayerAnimationStateId ResolveLocomotionState(Vector2 input)
         {
             bool isMoving = input.sqrMagnitude > MovingSqrThreshold;
-            if (_networkSkillActive)
+            if (combat != null && combat.IsCastAnimationActive)
             {
                 return isMoving
                     ? PlayerAnimationStateId.HeroSkillAttackMove
@@ -169,41 +193,47 @@ namespace Network.Photon
 
         public override void Render()
         {
-            if (animationController == null || DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+            if (animationController == null || combat == null || _isServerProcess)
                 return;
 
             animationController.SetStateAuthority(HasStateAuthority);
 
-            bool isSkillActive = _networkSkillActive;
-            if (isSkillActive)
-                _localSkillPresentationUntil = 0f; // The server confirmed; stop predicting.
+            bool isCastActive = combat.IsCastAnimationActive;
+            if (isCastActive)
+                combat.ClearPrediction(); // The server confirmed; stop predicting.
 
-            bool isPredictingSkill = IsPredictingSkill();
+            bool isPredictingSkill = combat.IsPredictingCast;
             ApplyNetworkAnimationState();
 
-            bool shouldPresentSkill = isSkillActive || isPredictingSkill;
-            bool newCast = isSkillActive && _renderedSkillSequence != _networkSkillSequence;
+            int castSequence = combat.CastSequence;
+            bool newCast = castSequence != _renderedCastSequence;
+            if (newCast)
+            {
+                // Casts without a cast animation (basic attack) only play their VFX.
+                SkillDefinition lastCast = combat.LastCastSkill;
+                if (lastCast != null && !lastCast.PlaysCastAnimation)
+                    animationController.PlaySkillVisualOnly(lastCast);
+            }
 
+            bool shouldPresentSkill = isCastActive || isPredictingSkill;
+            SkillDefinition presentedSkill = isCastActive ? combat.ActiveSkill : combat.PredictedSkill;
             if (shouldPresentSkill && !_renderedSkillActive)
             {
-                if (isSkillActive)
-                    animationController.BeginSkillPresentation();
+                if (isCastActive)
+                    animationController.BeginSkillPresentation(presentedSkill);
                 else
-                    animationController.TryPlaySkillAttack(IsBodyMoving());
+                    animationController.TryPlaySkillAttack(IsBodyMoving(), presentedSkill);
 
-                _presentingPrediction = !isSkillActive;
-                if (isSkillActive)
-                    _renderedSkillSequence = _networkSkillSequence;
+                _presentingPrediction = !isCastActive;
             }
-            else if (newCast)
+            else if (newCast && isCastActive)
             {
                 // The predicted cast was confirmed: keep the running VFX instead of restarting it.
                 // Otherwise this is a back-to-back authoritative cast and gets a fresh presentation.
                 if (!_presentingPrediction)
-                    animationController.BeginSkillPresentation();
+                    animationController.BeginSkillPresentation(presentedSkill);
 
                 _presentingPrediction = false;
-                _renderedSkillSequence = _networkSkillSequence;
             }
             else if (!shouldPresentSkill && _renderedSkillActive)
             {
@@ -211,69 +241,20 @@ namespace Network.Photon
                 _presentingPrediction = false;
             }
 
-            if (!shouldPresentSkill && Object.HasInputAuthority)
+            if (!shouldPresentSkill && Object.HasInputAuthority && (characterVitals == null || !characterVitals.IsDead))
             {
                 animationController.ApplyNetworkState(IsBodyMoving()
                     ? PlayerAnimationStateId.Run
                     : PlayerAnimationStateId.Idle);
             }
 
+            _renderedCastSequence = castSequence;
             _renderedSkillActive = shouldPresentSkill;
-        }
-
-        private bool IsPredictingSkill()
-        {
-            return Object.HasInputAuthority
-                && !_networkSkillActive
-                && Time.time < _localSkillPresentationUntil;
         }
 
         private bool IsBodyMoving()
         {
             return _moveVelocity.sqrMagnitude > MovingSqrThreshold;
-        }
-
-        /// <summary>
-        /// Starts a short predicted presentation only when the cast would pass the same checks the
-        /// server runs, so a rejected cast (cooldown, mana, death) never plays and then gets cut off.
-        /// </summary>
-        private void RequestLocalSkillPresentation()
-        {
-            if (HasStateAuthority || _networkSkillActive || Time.time < _localSkillPresentationUntil)
-                return;
-
-            SkillDefinition skill = skillCaster != null ? skillCaster.SkillDefinition : null;
-            if (skill == null
-                || (characterVitals != null
-                    && (characterVitals.IsDead || characterVitals.CurrentMana < skill.ManaCost))
-                || !_skillCooldown.ExpiredOrNotRunning(Runner))
-            {
-                return;
-            }
-
-            // Covers the round trip until the authoritative state arrives; if the server rejects
-            // the cast anyway the prediction ends quickly instead of running the full cast.
-            _localSkillPresentationUntil = Time.time + Mathf.Min(skill.CastDuration, PredictionWindowSeconds);
-        }
-
-        private void BeginSkillSimulation()
-        {
-            _networkSkillActive = true;
-            _networkSkillSequence++;
-            _skillDuration = TickTimer.CreateFromSeconds(Runner, skillCaster.SkillDefinition.CastDuration);
-
-            float cooldown = characterStats != null
-                ? CharacterStatRules.GetCooldownDuration(characterStats, skillCaster.SkillDefinition.Cooldown)
-                : skillCaster.SkillDefinition.Cooldown;
-            _skillCooldown = cooldown > 0f
-                ? TickTimer.CreateFromSeconds(Runner, cooldown)
-                : TickTimer.None;
-        }
-
-        private void EndSkillSimulation()
-        {
-            _networkSkillActive = false;
-            _skillDuration = TickTimer.None;
         }
 
         private void PublishAnimationState(PlayerAnimationStateId state)
@@ -290,17 +271,11 @@ namespace Network.Photon
             ApplyNetworkAnimationState();
         }
 
-        private void OnNetworkSkillStateChanged()
-        {
-            // Render consumes both networked skill state and sequence so that
-            // VFX starts exactly once per authoritative cast.
-        }
-
         private void ApplyNetworkAnimationState()
         {
             // While a cast is predicted locally the server still reports Run/Idle; applying that
             // would cancel the predicted skill animation and VFX mid-way.
-            if (IsPredictingSkill())
+            if (combat != null && combat.IsPredictingCast)
                 return;
 
             if (animationController == null
@@ -332,14 +307,10 @@ namespace Network.Photon
                 characterVitals = hasController
                     ? playerController.Vitals
                     : GetComponentInChildren<CharacterVitals>(true);
-            if (skillCaster == null)
-                skillCaster = hasController
-                    ? playerController.SkillCaster
-                    : GetComponentInChildren<CharacterSkillCaster>(true);
-            if (playerSprite == null)
-                playerSprite = hasController
-                    ? playerController.SpriteRenderer
-                    : GetComponentInChildren<SpriteRenderer>(true);
+            if (combat == null)
+                combat = hasController
+                    ? playerController.GetComponentInChildren<PlayerCombat>(true)
+                    : GetComponentInChildren<PlayerCombat>(true);
         }
     }
 }

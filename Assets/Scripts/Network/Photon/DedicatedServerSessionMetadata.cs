@@ -1,10 +1,10 @@
 using System;
-using UnityEngine;
 
 namespace Network.Photon
 {
     /// <summary>
     /// Represents the backend-owned metadata delivered to one allocated dedicated-server process.
+    /// Every secret here is scoped to this room/session only.
     /// </summary>
     [Serializable]
     public sealed class DedicatedServerSessionMetadata
@@ -14,8 +14,7 @@ namespace Network.Photon
         public string serverId;
         public string serverSessionId;
         public string backendBaseUrl;
-        public string serverTicket;
-        public string serverTicketSecret;
+        public string serverCallbackCredential;
         public DedicatedServerTicketSigningKey[] joinTicketSigningKeys;
         public int maxPlayers;
         public int emptyRoomTimeoutSeconds;
@@ -33,8 +32,7 @@ namespace Network.Photon
                 || string.IsNullOrWhiteSpace(serverId)
                 || string.IsNullOrWhiteSpace(serverSessionId)
                 || string.IsNullOrWhiteSpace(backendBaseUrl)
-                || string.IsNullOrWhiteSpace(serverTicket)
-                || string.IsNullOrWhiteSpace(serverTicketSecret)
+                || string.IsNullOrWhiteSpace(serverCallbackCredential)
                 || joinTicketSigningKeys == null
                 || joinTicketSigningKeys.Length == 0)
             {
@@ -59,33 +57,6 @@ namespace Network.Photon
 
             error = string.Empty;
             return true;
-        }
-
-        public static bool TryParse(string json, out DedicatedServerSessionMetadata metadata, out string error)
-        {
-            metadata = null;
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                error = "SessionCookie is empty.";
-                return false;
-            }
-
-            try
-            {
-                metadata = JsonUtility.FromJson<DedicatedServerSessionMetadata>(json);
-                if (metadata == null)
-                {
-                    error = "SessionCookie could not be parsed.";
-                    return false;
-                }
-
-                return metadata.IsValid(out error);
-            }
-            catch (ArgumentException)
-            {
-                error = "SessionCookie contains invalid JSON.";
-                return false;
-            }
         }
 
         private static bool IsRoomCode(string value)

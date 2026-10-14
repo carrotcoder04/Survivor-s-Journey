@@ -44,6 +44,8 @@
 ExportedObj/
 .consulo/
 *.csproj
+# Backend projects are hand-written, not Unity-generated.
+!Backend/**/*.csproj
 *.unityproj
 *.sln
 *.slnx

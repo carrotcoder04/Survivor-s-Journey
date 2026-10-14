@@ -44,7 +44,10 @@ namespace Network.Photon
             _gameplaySpawner = null;
             _suppressShutdownEvent = false;
             _consumedAdmissionNonces.Clear();
-            _connectedUserIds.Clear();
+            _admittedUsers.Clear();
+            _pendingAdmissions.Clear();
+            _matchEndReported = false;
+            MatchDirector.ClearObservedResult();
             _isStarting = true;
             _sessionId++;
             int currentSessionId = _sessionId;
@@ -97,7 +100,7 @@ namespace Network.Photon
                 {
                     GameMode = gameMode,
                     SessionName = roomCode,
-                    PlayerCount = LobbyManager.MaxPlayers,
+                    PlayerCount = gameMode == GameMode.Server ? _serverMaxPlayers : LobbyManager.MaxPlayers,
                     Scene = initialScene,
                     SceneManager = sceneManager,
                     ConnectionToken = gameMode == GameMode.Client ? connectionToken : null,
@@ -228,6 +231,7 @@ namespace Network.Photon
             if (!_lobbyCoordinator.Reconcile(out error))
                 return false;
 
+            SyncAdmittedUsersFromLobby();
             return true;
         }
     }

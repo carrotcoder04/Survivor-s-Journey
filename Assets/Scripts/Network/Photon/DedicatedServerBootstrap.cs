@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
@@ -7,46 +8,78 @@ namespace Network.Photon
 {
     /// <summary>
     /// Owns local server activation, Fusion startup, and backend lifecycle reporting.
+    /// It lives on its own DontDestroyOnLoad object: the NetworkRunner destroys its GameObject on
+    /// shutdown, and the final "ended" report plus Application.Quit must survive that.
     /// </summary>
     [DefaultExecutionOrder(-900)]
     [DisallowMultipleComponent]
     public sealed class DedicatedServerBootstrap : MonoBehaviour
     {
         private const int FusionReadyReportAttempts = 3;
+        private const float ShutdownQuitTimeoutSeconds = 5f;
 
-        [SerializeField] private FusionLauncher fusionLauncher;
-        [SerializeField] private string defaultSessionName = "541940";
         [SerializeField, Min(1)] private int defaultPort = 27015;
 
         private readonly DedicatedServerBackendClient _backendClient = new DedicatedServerBackendClient();
+        private FusionLauncher _fusionLauncher;
         private DedicatedServerLaunchOptions _launchOptions;
         private DedicatedServerSessionMetadata _sessionMetadata;
         private Coroutine _emptyRoomCoroutine;
+        private IReadOnlyList<string> _pendingPlayersSnapshot;
+        private bool _playersReportInFlight;
         private bool _hasStartedFusion;
         private bool _hasEverAcceptedClient;
         private bool _shutdownRequested;
 
+        public static DedicatedServerBootstrap Active { get; private set; }
+
+        /// <summary>
+        /// Creates the bootstrap on a dedicated object so it is not destroyed with the runner.
+        /// </summary>
+        public static DedicatedServerBootstrap CreateFor(FusionLauncher launcher)
+        {
+            if (Active != null)
+                return Active;
+
+            GameObject host = new GameObject(nameof(DedicatedServerBootstrap));
+            DontDestroyOnLoad(host);
+            DedicatedServerBootstrap bootstrap = host.AddComponent<DedicatedServerBootstrap>();
+            bootstrap.Bind(launcher);
+            return bootstrap;
+        }
+
         private void Awake()
         {
-            if (!DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+            // Older scene setups placed this component on FusionNetworkRoot, which the runner destroys
+            // on shutdown. That copy stays inert; FusionLauncher creates the standalone instance.
+            if (!DedicatedServerLaunchOptions.IsDedicatedServerProcess
+                || (Active != null && Active != this)
+                || GetComponent<FusionLauncher>() != null)
             {
                 enabled = false;
                 return;
             }
 
+            Active = this;
             DedicatedServerPresentationController.EnsureOn(gameObject);
-            fusionLauncher ??= GetComponent<FusionLauncher>();
             ushort fallbackPort = (ushort)Mathf.Clamp(defaultPort, 1, ushort.MaxValue);
-            _launchOptions = DedicatedServerLaunchOptions.Resolve(defaultSessionName, fallbackPort);
-            if (fusionLauncher != null)
-            {
-                fusionLauncher.SessionStarted += HandleFusionStarted;
-                fusionLauncher.SessionFailed += HandleFusionFailed;
-                fusionLauncher.SessionClosed += HandleFusionClosed;
-                fusionLauncher.AuthoritativeMatchStarted += HandleAuthoritativeMatchStarted;
-                fusionLauncher.ServerPlayerJoined += HandleServerPlayerJoined;
-                fusionLauncher.ServerBecameEmpty += HandleServerBecameEmpty;
-            }
+            _launchOptions = DedicatedServerLaunchOptions.Resolve(fallbackPort, LobbyManager.MaxPlayers);
+        }
+
+        private void Bind(FusionLauncher launcher)
+        {
+            if (!enabled || launcher == null || _fusionLauncher == launcher)
+                return;
+
+            _fusionLauncher = launcher;
+            _fusionLauncher.SessionStarted += HandleFusionStarted;
+            _fusionLauncher.SessionFailed += HandleFusionFailed;
+            _fusionLauncher.SessionClosed += HandleFusionClosed;
+            _fusionLauncher.AuthoritativeMatchStarted += HandleAuthoritativeMatchStarted;
+            _fusionLauncher.AuthoritativeMatchEnded += HandleAuthoritativeMatchEnded;
+            _fusionLauncher.ServerPlayerJoined += HandleServerPlayerJoined;
+            _fusionLauncher.ServerPlayersChanged += HandleServerPlayersChanged;
+            _fusionLauncher.ServerBecameEmpty += HandleServerBecameEmpty;
         }
 
         private void Start()
@@ -54,7 +87,7 @@ namespace Network.Photon
             if (!enabled)
                 return;
 
-            if (fusionLauncher == null)
+            if (_fusionLauncher == null)
             {
                 Debug.LogError("[SERVER] DedicatedServerBootstrap requires FusionLauncher.", this);
                 Application.Quit();
@@ -66,27 +99,31 @@ namespace Network.Photon
 
         private void OnDestroy()
         {
+            if (Active == this)
+                Active = null;
+
             if (_emptyRoomCoroutine != null)
                 StopCoroutine(_emptyRoomCoroutine);
 
-            if (fusionLauncher != null)
+            if (_fusionLauncher != null)
             {
-                fusionLauncher.SessionStarted -= HandleFusionStarted;
-                fusionLauncher.SessionFailed -= HandleFusionFailed;
-                fusionLauncher.SessionClosed -= HandleFusionClosed;
-                fusionLauncher.AuthoritativeMatchStarted -= HandleAuthoritativeMatchStarted;
-                fusionLauncher.ServerPlayerJoined -= HandleServerPlayerJoined;
-                fusionLauncher.ServerBecameEmpty -= HandleServerBecameEmpty;
+                _fusionLauncher.SessionStarted -= HandleFusionStarted;
+                _fusionLauncher.SessionFailed -= HandleFusionFailed;
+                _fusionLauncher.SessionClosed -= HandleFusionClosed;
+                _fusionLauncher.AuthoritativeMatchStarted -= HandleAuthoritativeMatchStarted;
+                _fusionLauncher.AuthoritativeMatchEnded -= HandleAuthoritativeMatchEnded;
+                _fusionLauncher.ServerPlayerJoined -= HandleServerPlayerJoined;
+                _fusionLauncher.ServerPlayersChanged -= HandleServerPlayersChanged;
+                _fusionLauncher.ServerBecameEmpty -= HandleServerBecameEmpty;
             }
-
         }
 
         /// <summary>
         /// Allows authoritative game-end code to close the room without depending on gameplay UI.
         /// </summary>
-        public void EndMatch(string reason)
+        public void EndMatch(string reason, MatchEndReport result = null)
         {
-            BeginEndedShutdown(string.IsNullOrWhiteSpace(reason) ? "GameFinished" : reason.Trim());
+            BeginEndedShutdown(string.IsNullOrWhiteSpace(reason) ? "GameFinished" : reason.Trim(), result);
         }
 
         private void StartLocalLifecycle()
@@ -95,14 +132,13 @@ namespace Network.Photon
             if (!_launchOptions.HasBackendMetadata)
             {
                 Debug.LogError(
-                    "[SERVER] Local dedicated server requires backend allocation arguments. Start it through the backend Local mode.",
+                    "[SERVER] Local dedicated server requires backend allocation arguments and secrets. Start it through the backend.",
                     this);
                 Application.Quit();
                 return;
             }
 
-            DedicatedServerSessionMetadata metadata = _launchOptions.ToLocalSessionMetadata();
-            StartAllocatedSession(metadata, _launchOptions.Port);
+            StartAllocatedSession(_launchOptions.ToLocalSessionMetadata(), _launchOptions.Port);
         }
 
         private void StartAllocatedSession(DedicatedServerSessionMetadata metadata, ushort port)
@@ -118,30 +154,20 @@ namespace Network.Photon
                 return;
             }
 
-            if (!DedicatedServerTicketValidator.IsValid(metadata, out error))
-            {
-                Debug.LogError($"[SERVER] Dedicated server ticket is invalid: {error}", this);
-                Application.Quit();
-                return;
-            }
-
-            Debug.Log("[SERVER] Server ticket valid.", this);
             _sessionMetadata = metadata;
             _hasStartedFusion = true;
             Debug.Log($"[SERVER] Booting ServerId={metadata.serverId} RoomId={metadata.roomCode}.");
             StartCoroutine(_backendClient.ReportFusionStarting(metadata));
-            if (!fusionLauncher.StartDedicatedServer(
+            if (!_fusionLauncher.StartDedicatedServer(
                     metadata.roomCode,
                     port,
                     metadata.photonRegion,
                     metadata.joinTicketSigningKeys,
                     metadata.serverSessionId,
-                    metadata.joinTicketLifetimeSeconds))
+                    metadata.joinTicketLifetimeSeconds,
+                    metadata.maxPlayers))
             {
-                StartCoroutine(ReportMetadataFailureThenQuit(
-                    metadata,
-                    "FusionStartRejected",
-                    fusionLauncher.LastError));
+                StartCoroutine(ReportFailureThenQuit("FusionStartRejected", _fusionLauncher.LastError));
                 return;
             }
 
@@ -154,9 +180,9 @@ namespace Network.Photon
                 return;
 
             Debug.Log($"[FUSION] Session {roomCode} started. Reporting FusionReady.");
-            _hasEverAcceptedClient = fusionLauncher != null
-                && fusionLauncher.LobbyManager != null
-                && fusionLauncher.LobbyManager.CountPlayers() > 0;
+            _hasEverAcceptedClient = _fusionLauncher != null
+                && _fusionLauncher.LobbyManager != null
+                && _fusionLauncher.LobbyManager.CountPlayers() > 0;
             StartCoroutine(ConfirmFusionReadyAndStartRoomTimer());
         }
 
@@ -165,7 +191,7 @@ namespace Network.Photon
             if (_sessionMetadata == null || _shutdownRequested)
                 return;
 
-            StartCoroutine(ReportMetadataFailureThenQuit(_sessionMetadata, "FusionStartFailed", message));
+            StartCoroutine(ReportFailureThenQuit("FusionStartFailed", message));
         }
 
         private void HandleFusionClosed(string message)
@@ -173,7 +199,7 @@ namespace Network.Photon
             if (_sessionMetadata == null || _shutdownRequested)
                 return;
 
-            StartCoroutine(ReportMetadataFailureThenQuit(_sessionMetadata, "FusionSessionClosed", message));
+            StartCoroutine(ReportFailureThenQuit("FusionSessionClosed", message));
         }
 
         private void HandleAuthoritativeMatchStarted()
@@ -182,6 +208,11 @@ namespace Network.Photon
                 return;
 
             StartCoroutine(_backendClient.ReportMatchStarted(_sessionMetadata));
+        }
+
+        private void HandleAuthoritativeMatchEnded(string reason, MatchEndReport report)
+        {
+            EndMatch(reason, report);
         }
 
         private void HandleServerPlayerJoined(PlayerRef _)
@@ -194,10 +225,37 @@ namespace Network.Photon
             }
         }
 
+        /// <summary>
+        /// Sends the latest admitted-user snapshot. Only one request is in flight; newer snapshots
+        /// replace older pending ones so the backend never applies an out-of-order list.
+        /// </summary>
+        private void HandleServerPlayersChanged(IReadOnlyList<string> userIds)
+        {
+            if (_sessionMetadata == null || _shutdownRequested)
+                return;
+
+            _pendingPlayersSnapshot = userIds;
+            if (!_playersReportInFlight)
+                StartCoroutine(SendPlayerSnapshots());
+        }
+
+        private IEnumerator SendPlayerSnapshots()
+        {
+            _playersReportInFlight = true;
+            while (_pendingPlayersSnapshot != null && !_shutdownRequested)
+            {
+                IReadOnlyList<string> snapshot = _pendingPlayersSnapshot;
+                _pendingPlayersSnapshot = null;
+                yield return _backendClient.ReportPlayers(_sessionMetadata, snapshot, null);
+            }
+
+            _playersReportInFlight = false;
+        }
+
         private void HandleServerBecameEmpty()
         {
             if (_hasEverAcceptedClient)
-                BeginEndedShutdown("AllPlayersLeft");
+                BeginEndedShutdown("AllPlayersLeft", null);
         }
 
         private void StartEmptyRoomTimer()
@@ -221,8 +279,7 @@ namespace Network.Photon
 
             if (!acknowledged)
             {
-                yield return ReportMetadataFailureThenQuit(
-                    _sessionMetadata,
+                yield return ReportFailureThenQuit(
                     "FusionReadyCallbackFailed",
                     "Backend did not acknowledge FusionReady after retries.");
                 yield break;
@@ -233,13 +290,13 @@ namespace Network.Photon
 
         private IEnumerator ShutdownIfRoomRemainsEmpty()
         {
-            yield return new WaitForSeconds(_sessionMetadata.emptyRoomTimeoutSeconds);
+            yield return new WaitForSecondsRealtime(_sessionMetadata.emptyRoomTimeoutSeconds);
             _emptyRoomCoroutine = null;
             if (!_hasEverAcceptedClient)
-                BeginEndedShutdown("EmptyRoomTimeout");
+                BeginEndedShutdown("EmptyRoomTimeout", null);
         }
 
-        private void BeginEndedShutdown(string reason)
+        private void BeginEndedShutdown(string reason, MatchEndReport result)
         {
             if (_shutdownRequested)
                 return;
@@ -251,29 +308,36 @@ namespace Network.Photon
                 return;
             }
 
-            StartCoroutine(ReportEndedThenQuit(_sessionMetadata, reason));
+            StartCoroutine(ReportEndedThenQuit(reason, result));
         }
 
-        private IEnumerator ReportEndedThenQuit(DedicatedServerSessionMetadata metadata, string reason)
+        private IEnumerator ReportEndedThenQuit(string reason, MatchEndReport result)
         {
-            yield return _backendClient.ReportEnded(metadata, reason);
-            fusionLauncher?.Shutdown();
-            yield return null;
-            Application.Quit();
+            Debug.Log($"[SERVER] Ending room {_sessionMetadata.roomCode}: {reason}.");
+            yield return _backendClient.ReportEnded(_sessionMetadata, reason, result);
+            yield return ShutdownFusionThenQuit();
         }
 
-        private IEnumerator ReportMetadataFailureThenQuit(
-            DedicatedServerSessionMetadata metadata,
-            string reason,
-            string message)
+        private IEnumerator ReportFailureThenQuit(string reason, string message)
         {
             if (_shutdownRequested)
                 yield break;
 
             _shutdownRequested = true;
-            yield return _backendClient.ReportFailed(metadata, reason, message ?? string.Empty);
-            fusionLauncher?.Shutdown();
-            yield return null;
+            Debug.LogError($"[SERVER] Room failed: {reason} {message}");
+            yield return _backendClient.ReportFailed(_sessionMetadata, reason, message ?? string.Empty);
+            yield return ShutdownFusionThenQuit();
+        }
+
+        private IEnumerator ShutdownFusionThenQuit()
+        {
+            if (_fusionLauncher != null)
+                _fusionLauncher.Shutdown();
+
+            float deadline = Time.realtimeSinceStartup + ShutdownQuitTimeoutSeconds;
+            while (_fusionLauncher != null && _fusionLauncher.IsRunning && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
             Application.Quit();
         }
     }

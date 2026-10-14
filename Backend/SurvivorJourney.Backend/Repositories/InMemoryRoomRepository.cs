@@ -10,6 +10,18 @@ public sealed class InMemoryRoomRepository : IRoomRepository
 {
     private readonly ConcurrentDictionary<string, Room> _rooms = new(StringComparer.Ordinal);
     private readonly object _updateGate = new();
+    private readonly TimeProvider _timeProvider;
+
+    public InMemoryRoomRepository()
+        : this(TimeProvider.System)
+    {
+    }
+
+    public InMemoryRoomRepository(TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _timeProvider = timeProvider;
+    }
 
     public Task<bool> TryAddAsync(Room room, CancellationToken cancellationToken)
     {
@@ -36,7 +48,7 @@ public sealed class InMemoryRoomRepository : IRoomRepository
 
             Room updated = existing.Clone();
             update(updated);
-            updated.UpdatedAt = DateTimeOffset.UtcNow;
+            updated.UpdatedAt = _timeProvider.GetUtcNow();
             updated.Version++;
             _rooms[roomCode] = updated;
             return Task.FromResult<Room?>(updated.Clone());

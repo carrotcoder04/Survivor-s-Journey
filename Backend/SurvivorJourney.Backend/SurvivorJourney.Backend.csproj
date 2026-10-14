@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SurvivorJourney.Backend</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SurvivorJourney.Backend.Tests" />
+  </ItemGroup>
+
+  <!--
+    Legacy PlayFab / MySQL / global server-ticket code. It is not registered in Program.cs,
+    references removed types and is out of scope for the local prototype. The files are kept
+    on disk only for history; delete them when convenient.
+  -->
+  <ItemGroup>
+    <Compile Remove="Infrastructure/**" />
+    <Compile Remove="Services/PlayFabServerAllocator.cs" />
+    <Compile Remove="Services/PlayFabSessionTicketAuthenticator.cs" />
+    <Compile Remove="Services/IPlayFabServerAllocator.cs" />
+    <Compile Remove="Configuration/PlayFabOptions.cs" />
+    <Compile Remove="Models/GameServerHostingMode.cs" />
+    <Compile Remove="Services/ServerTicketService.cs" />
+    <Compile Remove="Services/IServerTicketService.cs" />
+    <Compile Remove="Models/ServerTicketClaims.cs" />
+  </ItemGroup>
+
+</Project>

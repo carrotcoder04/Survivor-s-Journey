@@ -158,15 +158,52 @@ namespace Network.Photon
                 case 404:
                     return "Không tìm thấy phòng.";
                 case 409:
-                    return "Phòng chưa sẵn sàng để tham gia.";
+                    return GetConflictMessage(request.downloadHandler?.text);
                 case 429:
-                    return "Tạo phòng quá nhanh. Vui lòng thử lại.";
+                    return "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.";
                 case 502:
                 case 503:
                     return "Dedicated Server không thể được cấp. Vui lòng thử lại.";
                 default:
                     return "Không thể liên lạc backend phòng.";
             }
+        }
+
+        /// <summary>
+        /// The backend returns a ProblemDetails body with a stable "code" for every 409 join refusal.
+        /// </summary>
+        private static string GetConflictMessage(string responseBody)
+        {
+            string code = string.Empty;
+            if (!string.IsNullOrWhiteSpace(responseBody))
+            {
+                try
+                {
+                    code = JsonUtility.FromJson<ConflictPayload>(responseBody)?.code ?? string.Empty;
+                }
+                catch (ArgumentException)
+                {
+                    code = string.Empty;
+                }
+            }
+
+            switch (code)
+            {
+                case "RoomFull":
+                    return "Phòng đã đủ người.";
+                case "MatchStarted":
+                    return "Trận đấu đã bắt đầu, không thể tham gia.";
+                case "RoomClosed":
+                    return "Phòng đã kết thúc.";
+                default:
+                    return "Phòng chưa sẵn sàng để tham gia.";
+            }
+        }
+
+        [Serializable]
+        private sealed class ConflictPayload
+        {
+            public string code;
         }
 
         [Serializable]

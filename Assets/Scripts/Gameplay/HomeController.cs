@@ -23,7 +23,8 @@ namespace Gameplay
         [SerializeField] private ClientLauncher clientLauncher;
         [SerializeField] private RoomApiClient roomApiClient;
         [SerializeField] private string localPlayerName = "Player";
-        [SerializeField] private string preferredPhotonRegion = "asia";
+        [Tooltip("Leave empty to use the backend's GameServer:DefaultPhotonRegion (single source of truth).")]
+        [SerializeField] private string preferredPhotonRegion = string.Empty;
         [SerializeField, Min(1)] private int roomReadyTimeoutSeconds = 120;
 
         private bool _isConnecting;
@@ -57,6 +58,13 @@ namespace Gameplay
 
             roomPanel.Hide();
             _isInitialized = true;
+
+            // Set by FusionLauncher when a session ended and Home was reloaded with a fresh network root.
+            if (!string.IsNullOrWhiteSpace(FusionLauncher.PendingMenuMessage))
+            {
+                SetStatus(FusionLauncher.PendingMenuMessage);
+                FusionLauncher.PendingMenuMessage = null;
+            }
         }
 
         private void OnDestroy()
@@ -83,6 +91,24 @@ namespace Gameplay
                 clientLauncher.SessionClosed -= HandleSessionClosed;
                 clientLauncher.LobbyManagerAvailable -= HandleLobbyManagerAvailable;
             }
+        }
+
+        /// <summary>Room code currently shown in the input (filled after Create succeeds).</summary>
+        public string CurrentRoomCode => roomCodeInput != null ? roomCodeInput.text : string.Empty;
+        public string CurrentStatus => statusText != null ? statusText.text : string.Empty;
+
+        /// <summary>Same as pressing Create (used by the local smoke-test driver).</summary>
+        public void RequestCreateRoom()
+        {
+            CreateRoom();
+        }
+
+        /// <summary>Same as typing a code and pressing Join (used by the local smoke-test driver).</summary>
+        public void RequestJoinRoom(string roomCode)
+        {
+            if (roomCodeInput != null)
+                roomCodeInput.text = roomCode ?? string.Empty;
+            JoinRoomFromInput();
         }
 
         private bool ValidateUiReferences()

@@ -8,6 +8,8 @@ namespace SurvivorJourney.Backend.Services;
 
 /// <summary>
 /// HMAC-signs short-lived Fusion admission tickets without persisting a ticket per player.
+/// Each room gets its own signing key derived from the backend secret, so a compromised
+/// server process can only mint tickets for its own room/session.
 /// </summary>
 public sealed class RoomJoinTicketService : IRoomJoinTicketService
 {
@@ -58,15 +60,39 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
         _validationKeys = keys;
     }
 
-    public IReadOnlyList<JoinTicketSigningKey> GetServerValidationKeys()
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_activeKey.Secret);
+
+    public IReadOnlyList<JoinTicketSigningKey> GetServerValidationKeys(string roomCode, string serverSessionId)
     {
-        if (string.IsNullOrWhiteSpace(_activeKey.Secret))
+        EnsureConfigured();
+        // Index order must match the keyIndex byte written by Create(): 0 = active key.
+        return _validationKeys
+            .Select(key => new JoinTicketSigningKey
+            {
+                KeyId = key.KeyId,
+                Secret = DeriveRoomKey(key.Secret, roomCode, serverSessionId)
+            })
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Derives the per-room key handed to the dedicated server. The server uses it exactly like a
+    /// plain secret, so the Unity validator does not need to know about derivation.
+    /// </summary>
+    internal static string DeriveRoomKey(string backendSecret, string roomCode, string serverSessionId)
+    {
+        byte[] info = Encoding.UTF8.GetBytes("sj-join-ticket-room-key|" + roomCode + "|" + serverSessionId);
+        byte[] derived = HMACSHA256.HashData(Encoding.UTF8.GetBytes(backendSecret), info);
+        return Convert.ToBase64String(derived);
+    }
+
+    private void EnsureConfigured()
+    {
+        if (!IsConfigured)
         {
             throw new InvalidOperationException(
                 "ROOM_JOIN_TICKET_SECRET must be configured outside Development before rooms can be allocated.");
         }
-
-        return _validationKeys;
     }
 
     /// <summary>
@@ -81,7 +107,7 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
         if (lifetime <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(lifetime));
 
-        GetServerValidationKeys();
+        EnsureConfigured();
         byte[] user = Encoding.UTF8.GetBytes(claims.UserId);
         if (user.Length is 0 or > MaxUserBytes)
             throw new InvalidOperationException($"userId must be 1-{MaxUserBytes} UTF-8 bytes to fit a join ticket.");
@@ -100,7 +126,8 @@ public sealed class RoomJoinTicketService : IRoomJoinTicketService
         body.Write(name);
 
         byte[] bodyBytes = body.ToArray();
-        byte[] mac = ComputeMac(_activeKey.Secret, bodyBytes, claims.RoomCode, claims.ServerSessionId);
+        string roomKey = DeriveRoomKey(_activeKey.Secret, claims.RoomCode, claims.ServerSessionId);
+        byte[] mac = ComputeMac(roomKey, bodyBytes, claims.RoomCode, claims.ServerSessionId);
         return ToBase64Url([.. bodyBytes, .. mac]);
     }
 

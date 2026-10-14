@@ -1,0 +1,963 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Fusion;
+using Gameplay;
+using Gameplay.Data;
+using Gameplay.Progression;
+using Gameplay.Stats;
+using Gameplay.UI;
+using Network.Photon;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+/// <summary>
+/// Idempotent setup for the co-op vertical slice. It reuses existing assets only:
+/// - enemy / loot art prefabs under Assets/Clone get NetworkObject + gameplay components in place,
+/// - Hero 1 keeps Fire Blow (Resources/Skill1.asset) as Skill 1 and existing VFX prefabs for the rest,
+/// - the HUD is wired onto the existing Multiplayer scene and SkillButton prefabs.
+/// All numbers it writes are TEMPORARY balancing placeholders (see Documentation/ProjectStatus.md).
+/// Run from the menu or batchmode: -executeMethod GameplayVerticalSliceSetup.RunBatch
+/// </summary>
+public static class GameplayVerticalSliceSetup
+{
+    private const string DataRoot = "Assets/GameData";
+    private const string AvatarRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar";
+    private const string ItemRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/item";
+    private const string EffectRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/effects";
+    private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
+    private const string SkillButtonPrefabPath = "Assets/Prefabs/UI/SkillButton.prefab";
+    private const string BasicAttackButtonPrefabPath = "Assets/Prefabs/UI/BasicAttackButton.prefab";
+    private const string MultiplayerScenePath = "Assets/Scenes/Multiplayer.unity";
+    private const string HeadBarBackgroundSpriteGuid = "4dda2adaa7090fd4a8d9e754795ad450";
+    private const string HealthFillSpriteGuid = "002d82b13a395b8449007d0e3da1141a";
+    private const string ManaFillSpriteGuid = "ff39e33320a59194c91c2f9dff8c8001";
+
+    private static readonly List<string> Report = new List<string>();
+
+    [MenuItem("Tools/Gameplay/Setup Co-op Vertical Slice")]
+    public static void RunFromMenu()
+    {
+        Run();
+        EditorUtility.DisplayDialog("Vertical slice setup", string.Join("\n", Report.Take(40)), "OK");
+    }
+
+    public static void RunBatch()
+    {
+        // When run headless on a ParrelSync clone (the main Editor keeps the project locked), ParrelSync
+        // blocks saving prefabs/scenes. This batch run writes on purpose, so the block is lifted for the
+        // duration of the run only and the user's preference is restored afterwards.
+        const string parrelSyncBlockKey = "ParrelSync_DisableClonesAssetSaving";
+        bool hadKey = EditorPrefs.HasKey(parrelSyncBlockKey);
+        bool previous = EditorPrefs.GetBool(parrelSyncBlockKey, true);
+        EditorPrefs.SetBool(parrelSyncBlockKey, false);
+        try
+        {
+            Run();
+        }
+        finally
+        {
+            if (hadKey)
+                EditorPrefs.SetBool(parrelSyncBlockKey, previous);
+            else
+                EditorPrefs.DeleteKey(parrelSyncBlockKey);
+        }
+
+        EditorApplication.Exit(Report.Any(line => line.StartsWith("ERROR")) ? 1 : 0);
+    }
+
+    [MenuItem("Tools/Gameplay/Validate Match Config")]
+    public static void ValidateMatchConfig()
+    {
+        MatchConfig config = AssetDatabase.LoadAssetAtPath<MatchConfig>($"{DataRoot}/Match/MatchConfig_CoopRun.asset");
+        List<string> problems = new List<string>();
+        if (config == null)
+            problems.Add("MatchConfig_CoopRun.asset not found. Run Tools/Gameplay/Setup Co-op Vertical Slice.");
+        else
+            config.Validate(problems);
+
+        Debug.Log(problems.Count == 0 ? "[SETUP] MatchConfig is valid." : "[SETUP] MatchConfig problems:\n" + string.Join("\n", problems));
+    }
+
+    private static void Run()
+    {
+        Report.Clear();
+        EnsureFolder(DataRoot);
+        foreach (string folder in new[] { "Heroes", "Skills", "Enemies", "Rewards", "Match", "Stats" })
+            EnsureFolder($"{DataRoot}/{folder}");
+
+        HeroDefinition hero = SetupHero();
+        Dictionary<string, RewardTable> tables = SetupRewardTables();
+        Dictionary<string, NetworkObject> loot = SetupLootPrefabs();
+        List<EnemyDefinition> enemies = SetupEnemies(tables);
+        MatchConfig config = SetupMatchConfig(enemies, tables, loot);
+        SetupPlayerPrefab(hero);
+        SetupSkillButtonPrefab(SkillButtonPrefabPath, true);
+        SetupSkillButtonPrefab(BasicAttackButtonPrefabPath, false);
+        SetupMultiplayerScene(config);
+
+        AssetDatabase.SaveAssets();
+        List<string> problems = new List<string>();
+        if (!config.Validate(problems))
+            problems.ForEach(problem => Report.Add("ERROR config: " + problem));
+
+        Debug.Log("[SETUP] Vertical slice setup finished:\n" + string.Join("\n", Report));
+    }
+
+    // ------------------------------------------------------------------ hero & skills
+
+    private static HeroDefinition SetupHero()
+    {
+        SkillDefinition fireBlow = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Resources/Skill1.asset");
+        if (fireBlow == null)
+            Report.Add("ERROR Resources/Skill1.asset (Fire Blow) is missing.");
+        else
+            SetSkillFields(fireBlow, new Dictionary<string, object> { ["displayName"] = "Fire Blow" });
+
+        // Skill_Slash.asset already existed (unused); it becomes Skill 2. Its 5s cast was not usable.
+        SkillDefinition slash = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Skills/Skill_Slash.asset");
+        if (slash != null)
+        {
+            SetSkillFields(slash, new Dictionary<string, object>
+            {
+                ["displayName"] = "Slash",
+                ["castDuration"] = 0.6f,
+                ["manaCost"] = 15f,
+                ["cooldown"] = 3f,
+                ["baseDamage"] = 22f,
+                ["hitRadius"] = 0.55f,
+                ["targeting"] = (int)SkillTargeting.AllInRadius,
+                ["maxTargets"] = 4
+            });
+        }
+
+        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", $"{EffectRoot}/FireHit_Melee.prefab", new Dictionary<string, object>
+        {
+            ["displayName"] = "Đánh thường",
+            ["playsCastAnimation"] = false,
+            ["manaCost"] = 0f,
+            ["cooldown"] = 0f,
+            ["baseDamage"] = 0f,
+            ["castDuration"] = 0.2f,
+            ["hitRadius"] = 0.45f,
+            ["damageSource"] = (int)SkillDamageSource.AttackPower,
+            ["attackPowerMultiplier"] = 1f,
+            ["useAttackSpeedAsCooldown"] = true,
+            ["requiresTarget"] = true,
+            ["damageBonusPerLevel"] = 0f,
+            ["cooldownReductionPerLevel"] = 0f
+        });
+        SkillDefinition flameBurst = CreateOrLoadSkill("Hero1_FlameBurst", $"{EffectRoot}/BSlime_fireExplo_6x6.prefab", new Dictionary<string, object>
+        {
+            ["displayName"] = "Flame Burst",
+            ["manaCost"] = 30f,
+            ["cooldown"] = 6f,
+            ["baseDamage"] = 35f,
+            ["castDuration"] = 0.8f,
+            ["hitRadius"] = 0.9f,
+            ["targeting"] = (int)SkillTargeting.AllInRadius,
+            ["maxTargets"] = 8,
+            ["anchor"] = (int)SkillVisualAnchor.CharacterRoot
+        });
+        SkillDefinition ultimate = CreateOrLoadSkill("Hero1_Inferno", $"{EffectRoot}/BSlime_fireExplo_8x8.prefab", new Dictionary<string, object>
+        {
+            ["displayName"] = "Inferno",
+            ["manaCost"] = 60f,
+            ["cooldown"] = 18f,
+            ["baseDamage"] = 90f,
+            ["castDuration"] = 1.2f,
+            ["hitRadius"] = 1.4f,
+            ["targeting"] = (int)SkillTargeting.AllInRadius,
+            ["maxTargets"] = 0,
+            ["anchor"] = (int)SkillVisualAnchor.CharacterRoot
+        });
+
+        HeroDefinition hero = LoadOrCreate<HeroDefinition>($"{DataRoot}/Heroes/Hero1.asset");
+        SerializedObject serialized = new SerializedObject(hero);
+        serialized.FindProperty("heroName").stringValue = "Hero 1";
+        serialized.FindProperty("basicAttack").objectReferenceValue = basic;
+        SerializedProperty skills = serialized.FindProperty("skills");
+        skills.arraySize = HeroDefinition.SkillCount;
+        skills.GetArrayElementAtIndex(0).objectReferenceValue = fireBlow;
+        skills.GetArrayElementAtIndex(1).objectReferenceValue = slash;
+        skills.GetArrayElementAtIndex(2).objectReferenceValue = flameBurst;
+        skills.GetArrayElementAtIndex(3).objectReferenceValue = ultimate;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(hero);
+        Report.Add("Hero1: basic=FireHit_Melee VFX, S1=Fire Blow (Skill1.asset), S2=Skill_Slash.asset, S3=BSlime_fireExplo_6x6, S4=BSlime_fireExplo_8x8.");
+        return hero;
+    }
+
+    private static SkillDefinition CreateOrLoadSkill(string assetName, string visualPrefabPath, Dictionary<string, object> fields)
+    {
+        string path = $"{DataRoot}/Skills/{assetName}.asset";
+        bool existed = File.Exists(path);
+        SkillDefinition skill = LoadOrCreate<SkillDefinition>(path);
+        GameObject visual = AssetDatabase.LoadAssetAtPath<GameObject>(visualPrefabPath);
+        if (visual == null)
+            Report.Add($"ERROR VFX prefab not found: {visualPrefabPath}");
+
+        // Only write defaults on creation so designers' later tuning survives a re-run.
+        if (!existed)
+        {
+            fields = new Dictionary<string, object>(fields) { ["visualPrefab"] = visual };
+            SetSkillFields(skill, fields);
+        }
+
+        return skill;
+    }
+
+    private static void SetSkillFields(SkillDefinition skill, Dictionary<string, object> fields)
+    {
+        SerializedObject serialized = new SerializedObject(skill);
+        foreach (KeyValuePair<string, object> field in fields)
+            SetProperty(serialized, field.Key, field.Value);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(skill);
+    }
+
+    // ------------------------------------------------------------------ rewards
+
+    private static Dictionary<string, RewardTable> SetupRewardTables()
+    {
+        float[] gray = Tiers(1, 0, 0, 0, 0, 0);
+        float[] common = Tiers(1, 1, 0, 0, 0, 0);
+        float[] rare = Tiers(0, 0, 1, 1, 0, 0);
+        float[] high = Tiers(0, 0, 0, 1, 1, 0);
+        float[] top = Tiers(0, 0, 0, 0, 1, 1);
+
+        // Kind weights follow the design reference. Amounts and tier weights are placeholders.
+        Dictionary<string, RewardTable> tables = new Dictionary<string, RewardTable>
+        {
+            ["Normal"] = Table("Reward_Normal",
+                new RewardTableEntry(RewardKind.Gold, 70, 1, 3, gray),
+                new RewardTableEntry(RewardKind.Fragment, 25, 1, 1, common),
+                new RewardTableEntry(RewardKind.RareFragment, 5, 1, 1, rare)),
+            ["MiniBoss"] = Table("Reward_MiniBoss",
+                new RewardTableEntry(RewardKind.Gold, 40, 8, 15, gray),
+                new RewardTableEntry(RewardKind.Fragment, 40, 1, 2, Tiers(1, 1, 1, 0, 0, 0)),
+                new RewardTableEntry(RewardKind.RareFragment, 15, 1, 1, rare),
+                new RewardTableEntry(RewardKind.Equipment, 5, 1, 1, Tiers(0, 1, 1, 1, 0, 0))),
+            ["Boss"] = Table("Reward_Boss",
+                new RewardTableEntry(RewardKind.Gold, 25, 20, 40, gray),
+                new RewardTableEntry(RewardKind.RareFragment, 40, 1, 2, high),
+                new RewardTableEntry(RewardKind.Equipment, 25, 1, 1, Tiers(0, 0, 1, 1, 1, 0)),
+                new RewardTableEntry(RewardKind.BossEquipment, 10, 1, 1, top)),
+            ["MiniBossChest"] = Table("Reward_MiniBossChest",
+                new RewardTableEntry(RewardKind.Gold, 50, 10, 20, gray),
+                new RewardTableEntry(RewardKind.Fragment, 30, 2, 3, common),
+                new RewardTableEntry(RewardKind.RareFragment, 20, 1, 1, rare)),
+            // Guaranteed rare: no gold or common fragments in the final chest.
+            ["FinalBossChest"] = Table("Reward_FinalBossChest",
+                new RewardTableEntry(RewardKind.RareFragment, 50, 2, 3, top),
+                new RewardTableEntry(RewardKind.Equipment, 30, 1, 1, high),
+                new RewardTableEntry(RewardKind.BossEquipment, 20, 1, 1, top))
+        };
+        Report.Add("Reward tables: Normal 70/25/5, MiniBoss 40/40/15/5, Boss 25/40/25/10 + mini-boss chest + final chest (amounts/tiers TEMP).");
+        return tables;
+    }
+
+    private static RewardTable Table(string name, params RewardTableEntry[] entries)
+    {
+        RewardTable table = LoadOrCreate<RewardTable>($"{DataRoot}/Rewards/{name}.asset");
+        if (table.Entries.Count == 0)
+        {
+            table.SetEntries(entries);
+            EditorUtility.SetDirty(table);
+        }
+
+        return table;
+    }
+
+    private static float[] Tiers(params float[] weights) => weights;
+
+    // ------------------------------------------------------------------ loot prefabs
+
+    private static Dictionary<string, NetworkObject> SetupLootPrefabs()
+    {
+        Dictionary<string, NetworkObject> loot = new Dictionary<string, NetworkObject>
+        {
+            ["Gold"] = MakeNetworked($"{ItemRoot}/Drop_Gold.prefab", root => EnsureComponent<LootDrop>(root)),
+            ["Fragment"] = MakeNetworked($"{ItemRoot}/Drop_Elem.prefab", root => EnsureComponent<LootDrop>(root)),
+            ["Equipment"] = MakeNetworked($"{ItemRoot}/TreausureBox1.prefab", root => EnsureComponent<LootDrop>(root)),
+            ["Chest"] = MakeNetworked($"{ItemRoot}/TreausureBox2.prefab", root => EnsureComponent<LootDrop>(root)),
+            ["FinalChest"] = MakeNetworked($"{ItemRoot}/TreausureBox4.prefab", root => EnsureComponent<LootDrop>(root))
+        };
+        Report.Add("Loot prefabs (reused): Drop_Gold, Drop_Elem, TreausureBox1 (equipment), TreausureBox2 (mini-boss chest), TreausureBox4 (final chest).");
+        return loot;
+    }
+
+    // ------------------------------------------------------------------ enemies
+
+    private sealed class EnemySpec
+    {
+        public string Key;
+        public string DisplayName;
+        public string PrefabPath;
+        public EnemyTier Tier;
+        public float Health;
+        public float Attack;
+        public float Defense;
+        public float MoveSpeed;
+        public int Experience;
+        public float DropChance;
+        public string DropTable;
+        public string ChestTable;
+        public float AttackRange;
+        public float AttackInterval;
+        public float BodyRadius;
+    }
+
+    private static List<EnemyDefinition> SetupEnemies(Dictionary<string, RewardTable> tables)
+    {
+        // Prefabs chosen from the existing Clone avatar set; all values are TEMP placeholders.
+        EnemySpec[] specs =
+        {
+            new EnemySpec { Key = "Slime", DisplayName = "Slime", PrefabPath = $"{AvatarRoot}/w1/Slime_Green.prefab", Tier = EnemyTier.Normal, Health = 30, Attack = 6, Defense = 0, MoveSpeed = 0.55f, Experience = 10, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.12f, AttackInterval = 1.2f, BodyRadius = 0.1f },
+            new EnemySpec { Key = "GoblinShield", DisplayName = "Goblin Khiên", PrefabPath = $"{AvatarRoot}/w1/GoblinShields_Blue.prefab", Tier = EnemyTier.Normal, Health = 45, Attack = 8, Defense = 2, MoveSpeed = 0.6f, Experience = 12, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.14f, AttackInterval = 1.2f, BodyRadius = 0.11f },
+            new EnemySpec { Key = "SlimeSorcerer", DisplayName = "Slime Pháp Sư", PrefabPath = $"{AvatarRoot}/w1/SlimeSorcerer_Blue.prefab", Tier = EnemyTier.Normal, Health = 55, Attack = 10, Defense = 2, MoveSpeed = 0.62f, Experience = 14, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.3f, BodyRadius = 0.1f },
+            new EnemySpec { Key = "EliteSlime", DisplayName = "Slime Tinh Anh", PrefabPath = $"{AvatarRoot}/w1/Slime_Red.prefab", Tier = EnemyTier.Elite, Health = 120, Attack = 14, Defense = 4, MoveSpeed = 0.7f, Experience = 35, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.14f, AttackInterval = 1.0f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "EliteGoblin", DisplayName = "Goblin Tinh Anh", PrefabPath = $"{AvatarRoot}/w1/GoblinShields_Red.prefab", Tier = EnemyTier.Elite, Health = 150, Attack = 16, Defense = 6, MoveSpeed = 0.68f, Experience = 40, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.0f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "MiniBossLizard", DisplayName = "Thằn Lằn Vàng", PrefabPath = $"{AvatarRoot}/miniboss/Lizard_Yellow_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 700, Attack = 18, Defense = 6, MoveSpeed = 0.5f, Experience = 150, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.22f, AttackInterval = 1.4f, BodyRadius = 0.18f },
+            new EnemySpec { Key = "MiniBossGiant", DisplayName = "Người Khổng Lồ Xanh", PrefabPath = $"{AvatarRoot}/miniboss/Giant_Blue_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 1600, Attack = 26, Defense = 10, MoveSpeed = 0.48f, Experience = 250, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.25f, AttackInterval = 1.5f, BodyRadius = 0.2f },
+            new EnemySpec { Key = "BossWorld1", DisplayName = "Chúa Tể Rừng Xanh", PrefabPath = $"{AvatarRoot}/boss/World1_Boss.prefab", Tier = EnemyTier.Boss, Health = 2200, Attack = 24, Defense = 8, MoveSpeed = 0.45f, Experience = 400, DropChance = 1f, DropTable = "Boss", AttackRange = 0.3f, AttackInterval = 1.6f, BodyRadius = 0.28f },
+            new EnemySpec { Key = "BossFireSlime", DisplayName = "Vua Slime Lửa", PrefabPath = $"{AvatarRoot}/boss/FireSlimeBoss.prefab", Tier = EnemyTier.Boss, Health = 6000, Attack = 34, Defense = 12, MoveSpeed = 0.45f, Experience = 800, DropChance = 1f, DropTable = "Boss", AttackRange = 0.32f, AttackInterval = 1.5f, BodyRadius = 0.3f }
+        };
+
+        List<EnemyDefinition> definitions = new List<EnemyDefinition>();
+        foreach (EnemySpec spec in specs)
+        {
+            CharacterStatProfile profile = LoadOrCreate<CharacterStatProfile>($"{DataRoot}/Stats/Enemy_{spec.Key}.asset");
+            WriteStatProfile(profile, spec);
+
+            NetworkObject prefab = MakeNetworked(spec.PrefabPath, root =>
+            {
+                Rigidbody2D body = EnsureComponent<Rigidbody2D>(root);
+                body.bodyType = RigidbodyType2D.Kinematic;
+                body.gravityScale = 0f;
+                CharacterStats stats = EnsureComponent<CharacterStats>(root);
+                SetObjectField(stats, "profile", profile);
+                CharacterVitals vitals = EnsureComponent<CharacterVitals>(root);
+                SetObjectFields(vitals, new Dictionary<string, object>
+                {
+                    ["stats"] = stats,
+                    ["team"] = (int)CombatTeam.Enemies,
+                    ["regenerateMana"] = false
+                });
+                EnsureComponent<EnemyController>(root);
+            });
+            ReportAnimatorStates(spec.PrefabPath);
+
+            EnemyDefinition definition = LoadOrCreate<EnemyDefinition>($"{DataRoot}/Enemies/Enemy_{spec.Key}.asset");
+            SetObjectFields(definition, new Dictionary<string, object>
+            {
+                ["displayName"] = spec.DisplayName,
+                ["prefab"] = prefab,
+                ["tier"] = (int)spec.Tier,
+                ["experience"] = spec.Experience,
+                ["dropChance"] = spec.DropChance,
+                ["dropTable"] = spec.DropTable != null ? tables[spec.DropTable] : null,
+                ["chestTable"] = spec.ChestTable != null ? tables[spec.ChestTable] : null,
+                ["attackRange"] = spec.AttackRange,
+                ["attackInterval"] = spec.AttackInterval,
+                ["bodyRadius"] = spec.BodyRadius
+            });
+            definitions.Add(definition);
+        }
+
+        return definitions;
+    }
+
+    private static void WriteStatProfile(CharacterStatProfile profile, EnemySpec spec)
+    {
+        Dictionary<CharacterStatId, float> values = new Dictionary<CharacterStatId, float>
+        {
+            [CharacterStatId.MaxHealth] = spec.Health,
+            [CharacterStatId.MaxMana] = 0f,
+            [CharacterStatId.Attack] = spec.Attack,
+            [CharacterStatId.Defense] = spec.Defense,
+            [CharacterStatId.CritRate] = 0f,
+            [CharacterStatId.CritDamage] = 1.5f,
+            [CharacterStatId.AttackSpeed] = 1f,
+            [CharacterStatId.MoveSpeed] = spec.MoveSpeed,
+            [CharacterStatId.CooldownReduction] = 0f,
+            [CharacterStatId.SkillDamage] = 1f,
+            [CharacterStatId.ManaRegen] = 0f
+        };
+
+        SerializedObject serialized = new SerializedObject(profile);
+        SerializedProperty entries = serialized.FindProperty("entries");
+        entries.arraySize = values.Count;
+        int index = 0;
+        foreach (KeyValuePair<CharacterStatId, float> value in values)
+        {
+            SerializedProperty entry = entries.GetArrayElementAtIndex(index++);
+            entry.FindPropertyRelative("statId").enumValueIndex = (int)value.Key;
+            entry.FindPropertyRelative("baseValue").floatValue = value.Value;
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(profile);
+    }
+
+    private static void ReportAnimatorStates(string prefabPath)
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        Animator animator = prefab != null ? prefab.GetComponentInChildren<Animator>(true) : null;
+        AnimatorController controller = animator != null ? animator.runtimeAnimatorController as AnimatorController : null;
+        if (controller == null)
+        {
+            Report.Add($"WARN {Path.GetFileName(prefabPath)} has no AnimatorController.");
+            return;
+        }
+
+        HashSet<string> states = new HashSet<string>(controller.layers
+            .SelectMany(layer => layer.stateMachine.states)
+            .Select(state => state.state.name));
+        string[] wanted = { "Idle", "Run", "Normal_Attack1_Ready", "Normal_Attack1", "Skill_Attack1", "Death" };
+        string found = string.Join(",", wanted.Where(states.Contains));
+        string missing = string.Join(",", wanted.Where(name => !states.Contains(name)));
+        Report.Add($"{Path.GetFileName(prefabPath)} -> {controller.name}: uses [{found}]" + (missing.Length > 0 ? $" fallback for [{missing}]" : string.Empty));
+    }
+
+    // ------------------------------------------------------------------ match config
+
+    private static MatchConfig SetupMatchConfig(
+        List<EnemyDefinition> enemies,
+        Dictionary<string, RewardTable> tables,
+        Dictionary<string, NetworkObject> loot)
+    {
+        EnemyDefinition Get(string key) => enemies.First(enemy => enemy.name == $"Enemy_{key}");
+        string path = $"{DataRoot}/Match/MatchConfig_CoopRun.asset";
+        bool existed = File.Exists(path);
+        MatchConfig config = LoadOrCreate<MatchConfig>(path);
+        SerializedObject serialized = new SerializedObject(config);
+
+        SerializedProperty catalog = serialized.FindProperty("enemyCatalog");
+        catalog.arraySize = enemies.Count;
+        for (int index = 0; index < enemies.Count; index++)
+            catalog.GetArrayElementAtIndex(index).objectReferenceValue = enemies[index];
+
+        SetProperty(serialized, "goldDropPrefab", loot["Gold"]);
+        SetProperty(serialized, "fragmentDropPrefab", loot["Fragment"]);
+        SetProperty(serialized, "equipmentDropPrefab", loot["Equipment"]);
+        SetProperty(serialized, "chestPrefab", loot["Chest"]);
+        SetProperty(serialized, "finalChestPrefab", loot["FinalChest"]);
+        SetProperty(serialized, "finalBossChestTable", tables["FinalBossChest"]);
+
+        if (!existed || serialized.FindProperty("waves").arraySize != WavePlanRules.WaveCount)
+        {
+            List<(WaveKind kind, (string key, int count)[] spawns, float health, float damage)> plan = BuildWavePlan();
+            SerializedProperty waves = serialized.FindProperty("waves");
+            waves.arraySize = plan.Count;
+            for (int index = 0; index < plan.Count; index++)
+            {
+                SerializedProperty wave = waves.GetArrayElementAtIndex(index);
+                wave.FindPropertyRelative("kind").enumValueIndex = (int)plan[index].kind;
+                wave.FindPropertyRelative("spawnInterval").floatValue = index < 15 ? 0.6f : 0.45f;
+                wave.FindPropertyRelative("healthMultiplier").floatValue = plan[index].health;
+                wave.FindPropertyRelative("damageMultiplier").floatValue = plan[index].damage;
+                wave.FindPropertyRelative("completionExperience").intValue = 20 + 5 * (index + 1);
+                SerializedProperty spawns = wave.FindPropertyRelative("spawns");
+                spawns.arraySize = plan[index].spawns.Length;
+                for (int spawn = 0; spawn < plan[index].spawns.Length; spawn++)
+                {
+                    SerializedProperty entry = spawns.GetArrayElementAtIndex(spawn);
+                    entry.FindPropertyRelative("enemy").objectReferenceValue = Get(plan[index].spawns[spawn].key);
+                    entry.FindPropertyRelative("count").intValue = plan[index].spawns[spawn].count;
+                }
+            }
+
+            SerializedProperty boosts = serialized.FindProperty("statBoosts");
+            (string name, CharacterStatId stat, StatModifierOperation op, float value)[] boostPlan =
+            {
+                ("+15% Máu tối đa", CharacterStatId.MaxHealth, StatModifierOperation.AdditivePercent, 0.15f),
+                ("+15% Tấn công", CharacterStatId.Attack, StatModifierOperation.AdditivePercent, 0.15f),
+                ("+12% Sát thương kỹ năng", CharacterStatId.SkillDamage, StatModifierOperation.AdditivePercent, 0.12f),
+                ("+8% Tốc chạy", CharacterStatId.MoveSpeed, StatModifierOperation.AdditivePercent, 0.08f),
+                ("+5% Giảm hồi chiêu", CharacterStatId.CooldownReduction, StatModifierOperation.Flat, 0.05f),
+                ("+25% Hồi mana", CharacterStatId.ManaRegen, StatModifierOperation.AdditivePercent, 0.25f)
+            };
+            boosts.arraySize = boostPlan.Length;
+            for (int index = 0; index < boostPlan.Length; index++)
+            {
+                SerializedProperty boost = boosts.GetArrayElementAtIndex(index);
+                boost.FindPropertyRelative("displayName").stringValue = boostPlan[index].name;
+                boost.FindPropertyRelative("stat").enumValueIndex = (int)boostPlan[index].stat;
+                boost.FindPropertyRelative("operation").enumValueIndex = (int)boostPlan[index].op;
+                boost.FindPropertyRelative("valuePerPick").floatValue = boostPlan[index].value;
+            }
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(config);
+        Report.Add($"MatchConfig: {config.WaveCount} waves (TEMP counts/multipliers), {enemies.Count} enemy types.");
+        return config;
+    }
+
+    /// <summary>Waves 1-4 normal, 5 mini boss, 6-9 stronger, 10 boss, 11-14 stronger, 15 mini boss, 16-19 more + elites, 20 final boss.</summary>
+    private static List<(WaveKind, (string, int)[], float, float)> BuildWavePlan()
+    {
+        List<(WaveKind, (string, int)[], float, float)> plan = new List<(WaveKind, (string, int)[], float, float)>();
+        for (int wave = 1; wave <= WavePlanRules.WaveCount; wave++)
+        {
+            WaveKind kind = WavePlanRules.GetExpectedKind(wave);
+            float health = 1f + (wave - 1) * 0.1f;
+            float damage = 1f + (wave - 1) * 0.05f;
+            (string, int)[] spawns;
+            if (wave <= 4)
+                spawns = new[] { ("Slime", 4 + wave * 2) };
+            else if (wave == 5)
+                spawns = new[] { ("Slime", 6), ("MiniBossLizard", 1) };
+            else if (wave <= 9)
+                spawns = new[] { ("GoblinShield", 4 + (wave - 5) * 2), ("Slime", 4) };
+            else if (wave == 10)
+                spawns = new[] { ("GoblinShield", 6), ("BossWorld1", 1) };
+            else if (wave <= 14)
+                spawns = new[] { ("SlimeSorcerer", 6 + (wave - 10) * 2), ("GoblinShield", 4) };
+            else if (wave == 15)
+                spawns = new[] { ("SlimeSorcerer", 8), ("MiniBossGiant", 1) };
+            else if (wave <= 19)
+                spawns = new[] { ("SlimeSorcerer", 10 + (wave - 15) * 2), ("GoblinShield", 6), ("EliteSlime", wave - 14), ("EliteGoblin", wave - 15) };
+            else
+                spawns = new[] { ("EliteSlime", 3), ("EliteGoblin", 3), ("SlimeSorcerer", 8), ("BossFireSlime", 1) };
+
+            plan.Add((kind, spawns, health, damage));
+        }
+
+        return plan;
+    }
+
+    // ------------------------------------------------------------------ player prefab
+
+    private static void SetupPlayerPrefab(HeroDefinition hero)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(PlayerPrefabPath);
+        try
+        {
+            Transform skills = FindDeep(root.transform, "Skills") ?? root.transform;
+            Transform statsHost = FindDeep(root.transform, "Stats") ?? root.transform;
+            PlayerCombat combat = EnsureComponent<PlayerCombat>(skills.gameObject);
+            SetObjectField(combat, "hero", hero);
+            EnsureComponent<PlayerProgression>(statsHost.gameObject);
+
+            CharacterVitals vitals = root.GetComponentInChildren<CharacterVitals>(true);
+            if (vitals != null)
+                SetObjectFields(vitals, new Dictionary<string, object> { ["team"] = (int)CombatTeam.Players, ["regenerateMana"] = true });
+
+            Transform headBar = FindDeep(root.transform, "HeadBar");
+            if (headBar != null)
+            {
+                PlayerHeadBarView view = EnsureComponent<PlayerHeadBarView>(headBar.gameObject);
+                SetObjectFields(view, new Dictionary<string, object>
+                {
+                    ["vitals"] = vitals,
+                    ["healthFill"] = FindDeep(headBar, "HpBar")?.Find("Fill")?.GetComponent<Image>(),
+                    ["manaFill"] = FindDeep(headBar, "ManaBar")?.Find("Fill")?.GetComponent<Image>(),
+                    ["nameText"] = FindDeep(headBar, "Name")?.GetComponent<TMP_Text>(),
+                    ["levelText"] = FindDeep(headBar, "LevelText")?.GetComponent<TMP_Text>()
+                });
+            }
+            else
+            {
+                Report.Add("WARN Player prefab has no HeadBar.");
+            }
+
+            PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
+            Report.Add("Player.prefab: + PlayerCombat (Skills), PlayerProgression (Stats), PlayerHeadBarView (HeadBar).");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    private static void SetupSkillButtonPrefab(string path, bool isSkillButton)
+    {
+        GameObject root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            SkillButtonView view = EnsureComponent<SkillButtonView>(root);
+            SetObjectFields(view, new Dictionary<string, object>
+            {
+                ["combatSlot"] = isSkillButton ? 1 : 0,
+                ["button"] = root.GetComponent<Button>(),
+                ["icon"] = FindDeep(root.transform, isSkillButton ? "SkillIconPlaceholder" : "AttackIconPlaceholder")?.GetComponent<Image>(),
+                ["cooldownText"] = FindDeep(root.transform, "CooldownText")?.GetComponent<Text>(),
+                ["label"] = FindDeep(root.transform, isSkillButton ? "MaxLevelPips" : "AttackLabel")?.GetComponent<Text>(),
+                ["levelRing"] = FindDeep(root.transform, "SegmentedRing")?.GetComponent<SegmentedRingGraphic>(),
+                ["upgradeButton"] = FindDeep(root.transform, "UpgradeButton")?.GetComponent<Button>()
+            });
+
+            // The hard-coded "12" cooldown mockup text is replaced at runtime by the real cooldown.
+            Text cooldown = FindDeep(root.transform, "CooldownText")?.GetComponent<Text>();
+            if (cooldown != null)
+                cooldown.text = string.Empty;
+
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            Report.Add($"{Path.GetFileName(path)}: + SkillButtonView.");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    // ------------------------------------------------------------------ Multiplayer scene
+
+    private static void SetupMultiplayerScene(MatchConfig config)
+    {
+        Scene scene = EditorSceneManager.OpenScene(MultiplayerScenePath, OpenSceneMode.Single);
+        GameObject[] roots = scene.GetRootGameObjects();
+
+        GameObject directorObject = roots.FirstOrDefault(root => root.GetComponent<MatchDirector>() != null)
+            ?? new GameObject("MatchDirector");
+        NetworkObject networkObject = EnsureComponent<NetworkObject>(directorObject);
+        MatchDirector director = EnsureComponent<MatchDirector>(directorObject);
+        SetObjectField(director, "config", config);
+        int maxSortKey = roots
+            .Select(root => root.GetComponent<NetworkObject>())
+            .Where(no => no != null && no != networkObject)
+            .Select(no => new SerializedObject(no).FindProperty("SortKey")?.intValue ?? 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        SerializedObject networkObjectData = new SerializedObject(networkObject);
+        SerializedProperty sortKey = networkObjectData.FindProperty("SortKey");
+        if (sortKey != null && sortKey.intValue <= maxSortKey)
+        {
+            sortKey.intValue = maxSortKey + 1;
+            networkObjectData.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        GameObject hud = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+            .FirstOrDefault(transform => transform.name == "GameplayHUD")?.gameObject;
+        if (hud == null)
+        {
+            Report.Add("ERROR Multiplayer scene has no GameplayHUD.");
+        }
+        else
+        {
+            BuildHud(hud);
+            ConfigureSkillButtons(roots);
+        }
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        Report.Add("Multiplayer.unity: + MatchDirector scene NetworkObject, HUD panels wired to GameplayHudController.");
+    }
+
+    private static void ConfigureSkillButtons(GameObject[] roots)
+    {
+        List<SkillButtonView> views = roots.SelectMany(root => root.GetComponentsInChildren<SkillButtonView>(true)).ToList();
+        List<SkillButtonView> skills = views
+            .Where(view => view.name.StartsWith("SkillButton"))
+            .OrderBy(view => view.name)
+            .ToList();
+        for (int index = 0; index < skills.Count; index++)
+            SetObjectField(skills[index], "combatSlot", Mathf.Min(index + 1, 4));
+
+        foreach (SkillButtonView basic in views.Where(view => !view.name.StartsWith("SkillButton")))
+            SetObjectField(basic, "combatSlot", 0);
+
+        Report.Add($"HUD buttons: {skills.Count} skill buttons -> slots 1..{skills.Count}, basic attack -> slot 0.");
+    }
+
+    private static void BuildHud(GameObject hud)
+    {
+        Font font = AssetDatabase.LoadAssetAtPath<GameObject>(SkillButtonPrefabPath)?
+            .GetComponentInChildren<Text>(true)?.font;
+        Sprite background = LoadSprite(HeadBarBackgroundSpriteGuid);
+        Sprite healthFill = LoadSprite(HealthFillSpriteGuid);
+        Sprite manaFill = LoadSprite(ManaFillSpriteGuid);
+
+        GameplayHudController controller = EnsureComponent<GameplayHudController>(hud);
+        Transform root = Recreate(hud.transform, "SliceHud");
+        Stretch(root as RectTransform);
+
+        // Top bar: wave, phase, team level, EXP.
+        RectTransform top = Panel(root, "TopBar", new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(760f, 120f), null);
+        Text wave = Label(top, "Wave", font, 40, TextAnchor.UpperLeft, new Vector2(0f, 1f), new Vector2(20f, 0f), new Vector2(360f, 50f));
+        Text level = Label(top, "TeamLevel", font, 40, TextAnchor.UpperRight, new Vector2(1f, 1f), new Vector2(-20f, 0f), new Vector2(200f, 50f));
+        Image expFill = Bar(top, "ExpBar", background, healthFill, new Color(0.35f, 0.85f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -58f), new Vector2(720f, 18f));
+        Text exp = Label(top, "ExpText", font, 22, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -52f), new Vector2(720f, 30f));
+        Text phase = Label(top, "Phase", font, 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -88f), new Vector2(760f, 36f));
+
+        // Local HP/MP.
+        RectTransform vitals = Panel(root, "LocalVitals", new Vector2(0f, 0f), new Vector2(40f, 40f), new Vector2(460f, 90f), null);
+        Image hp = Bar(vitals, "HpBar", background, healthFill, Color.white, new Vector2(0f, 1f), new Vector2(0f, -10f), new Vector2(440f, 28f));
+        Text hpText = Label(vitals, "HpText", font, 22, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(8f, -8f), new Vector2(440f, 30f));
+        Image mp = Bar(vitals, "MpBar", background, manaFill, Color.white, new Vector2(0f, 1f), new Vector2(0f, -50f), new Vector2(440f, 20f));
+        Text mpText = Label(vitals, "MpText", font, 18, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(8f, -46f), new Vector2(440f, 26f));
+
+        // Boss bar.
+        RectTransform boss = Panel(root, "BossBar", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 70f), null);
+        Text bossName = Label(boss, "BossName", font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(900f, 36f));
+        Image bossFill = Bar(boss, "BossHp", background, healthFill, Color.white, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(880f, 24f));
+
+        // Level-up choice.
+        RectTransform levelUp = Panel(root, "LevelUpPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 460f), background, new Color(0f, 0f, 0f, 0.85f));
+        Text levelTitle = Label(levelUp, "Title", font, 56, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(960f, 70f));
+        Text levelStatus = Label(levelUp, "Status", font, 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -95f), new Vector2(960f, 40f));
+        Button[] optionButtons = new Button[PlayerProgression.MaxOffers];
+        Text[] optionLabels = new Text[PlayerProgression.MaxOffers];
+        for (int index = 0; index < optionButtons.Length; index++)
+        {
+            RectTransform option = Panel(levelUp, $"Option{index}", new Vector2(0.5f, 0f), new Vector2((index - 1) * 310f, 40f), new Vector2(290f, 220f), background, new Color(0.2f, 0.25f, 0.4f, 1f));
+            optionButtons[index] = option.gameObject.AddComponent<Button>();
+            optionLabels[index] = Label(option, "Label", font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(270f, 200f));
+        }
+
+        // Result.
+        RectTransform result = Panel(root, "ResultPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 520f), background, new Color(0f, 0f, 0f, 0.88f));
+        Text resultTitle = Label(result, "Title", font, 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(860f, 90f));
+        Text resultBody = Label(result, "Body", font, 30, TextAnchor.UpperCenter, new Vector2(0.5f, 1f), new Vector2(0f, -140f), new Vector2(860f, 360f));
+
+        SetObjectFields(controller, new Dictionary<string, object>
+        {
+            ["waveText"] = wave,
+            ["phaseText"] = phase,
+            ["teamLevelText"] = level,
+            ["experienceFill"] = expFill,
+            ["experienceText"] = exp,
+            ["healthFill"] = hp,
+            ["healthText"] = hpText,
+            ["manaFill"] = mp,
+            ["manaText"] = mpText,
+            ["bossRoot"] = boss.gameObject,
+            ["bossNameText"] = bossName,
+            ["bossHealthFill"] = bossFill,
+            ["levelUpRoot"] = levelUp.gameObject,
+            ["levelUpTitleText"] = levelTitle,
+            ["levelUpStatusText"] = levelStatus,
+            ["resultRoot"] = result.gameObject,
+            ["resultTitleText"] = resultTitle,
+            ["resultBodyText"] = resultBody
+        });
+        SerializedObject serialized = new SerializedObject(controller);
+        SerializedProperty buttons = serialized.FindProperty("levelUpOptionButtons");
+        SerializedProperty labels = serialized.FindProperty("levelUpOptionLabels");
+        buttons.arraySize = optionButtons.Length;
+        labels.arraySize = optionLabels.Length;
+        for (int index = 0; index < optionButtons.Length; index++)
+        {
+            buttons.GetArrayElementAtIndex(index).objectReferenceValue = optionButtons[index];
+            labels.GetArrayElementAtIndex(index).objectReferenceValue = optionLabels[index];
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        boss.gameObject.SetActive(false);
+        levelUp.gameObject.SetActive(false);
+        result.gameObject.SetActive(false);
+
+        // Mockup panels must not block clicks on the skill buttons.
+        foreach (Graphic graphic in new Graphic[] { wave, level, exp, phase, hpText, mpText, bossName })
+            graphic.raycastTarget = false;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static NetworkObject MakeNetworked(string prefabPath, System.Action<GameObject> configure)
+    {
+        if (!File.Exists(prefabPath))
+        {
+            Report.Add($"ERROR prefab not found: {prefabPath}");
+            return null;
+        }
+
+        GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            // Clone prefabs reference scripts that are not part of this project; they only spam warnings.
+            int removed = 0;
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                removed += GameObjectUtility.RemoveMonoBehavioursWithMissingScript(child.gameObject);
+
+            EnsureComponent<NetworkObject>(root);
+            if (root.GetComponent<LootDrop>() == null && !prefabPath.StartsWith(ItemRoot))
+                EnsureComponent<NetworkTransform>(root);
+            configure(root);
+            PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            if (removed > 0)
+                Report.Add($"{Path.GetFileName(prefabPath)}: removed {removed} missing-script component(s).");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
+
+        AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
+        GameObject saved = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+        NetworkObject networkObject = saved != null ? saved.GetComponent<NetworkObject>() : null;
+        if (networkObject == null)
+            Report.Add($"ERROR {Path.GetFileName(prefabPath)} has no NetworkObject after save.");
+        return networkObject;
+    }
+
+    private static T EnsureComponent<T>(GameObject target) where T : Component
+    {
+        T component = target.GetComponent<T>();
+        return component != null ? component : target.AddComponent<T>();
+    }
+
+    private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+    {
+        T asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset != null)
+            return asset;
+
+        asset = ScriptableObject.CreateInstance<T>();
+        AssetDatabase.CreateAsset(asset, path);
+        return asset;
+    }
+
+    private static void EnsureFolder(string path)
+    {
+        if (AssetDatabase.IsValidFolder(path))
+            return;
+
+        string parent = Path.GetDirectoryName(path)?.Replace('\\', '/');
+        if (!string.IsNullOrEmpty(parent) && !AssetDatabase.IsValidFolder(parent))
+            EnsureFolder(parent);
+        AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
+    }
+
+    private static void SetObjectField(Object target, string field, object value)
+    {
+        SetObjectFields(target, new Dictionary<string, object> { [field] = value });
+    }
+
+    private static void SetObjectFields(Object target, Dictionary<string, object> fields)
+    {
+        SerializedObject serialized = new SerializedObject(target);
+        foreach (KeyValuePair<string, object> field in fields)
+            SetProperty(serialized, field.Key, field.Value);
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(target);
+    }
+
+    private static void SetProperty(SerializedObject serialized, string name, object value)
+    {
+        SerializedProperty property = serialized.FindProperty(name);
+        if (property == null)
+        {
+            Report.Add($"WARN {serialized.targetObject.GetType().Name} has no serialized field '{name}'.");
+            return;
+        }
+
+        switch (property.propertyType)
+        {
+            case SerializedPropertyType.ObjectReference:
+                property.objectReferenceValue = value as Object;
+                break;
+            case SerializedPropertyType.Boolean:
+                property.boolValue = (bool)value;
+                break;
+            case SerializedPropertyType.Float:
+                property.floatValue = System.Convert.ToSingle(value);
+                break;
+            case SerializedPropertyType.Integer:
+                property.intValue = System.Convert.ToInt32(value);
+                break;
+            case SerializedPropertyType.Enum:
+                property.enumValueIndex = System.Convert.ToInt32(value);
+                break;
+            case SerializedPropertyType.String:
+                property.stringValue = (string)value;
+                break;
+            default:
+                Report.Add($"WARN unsupported property type for '{name}'.");
+                break;
+        }
+    }
+
+    private static Transform FindDeep(Transform root, string name)
+    {
+        if (root == null)
+            return null;
+
+        return root.GetComponentsInChildren<Transform>(true).FirstOrDefault(transform => transform.name == name);
+    }
+
+    private static Sprite LoadSprite(string guid)
+    {
+        string path = AssetDatabase.GUIDToAssetPath(guid);
+        return string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    private static Transform Recreate(Transform parent, string name)
+    {
+        Transform existing = parent.Find(name);
+        if (existing != null)
+            Object.DestroyImmediate(existing.gameObject);
+
+        GameObject created = new GameObject(name, typeof(RectTransform));
+        created.layer = parent.gameObject.layer;
+        created.transform.SetParent(parent, false);
+        created.transform.SetAsFirstSibling();
+        return created.transform;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Sprite sprite, Color? color = null)
+    {
+        GameObject panel = new GameObject(name, typeof(RectTransform));
+        panel.layer = parent.gameObject.layer;
+        RectTransform rect = panel.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = anchor;
+        rect.anchorMax = anchor;
+        rect.pivot = anchor;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        if (sprite != null)
+        {
+            Image image = panel.AddComponent<Image>();
+            image.sprite = sprite;
+            image.color = color ?? Color.white;
+        }
+
+        return rect;
+    }
+
+    private static Text Label(Transform parent, string name, Font font, int size, TextAnchor alignment, Vector2 anchor, Vector2 position, Vector2 box)
+    {
+        RectTransform rect = Panel(parent, name, anchor, position, box, null);
+        Text text = rect.gameObject.AddComponent<Text>();
+        text.font = font;
+        text.fontSize = size;
+        text.alignment = alignment;
+        text.color = Color.white;
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Overflow;
+        text.raycastTarget = false;
+        Outline outline = rect.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
+        return text;
+    }
+
+    private static Image Bar(Transform parent, string name, Sprite background, Sprite fill, Color fillColor, Vector2 anchor, Vector2 position, Vector2 size)
+    {
+        RectTransform frame = Panel(parent, name, anchor, position, size, background, new Color(0f, 0f, 0f, 0.6f));
+        RectTransform fillRect = Panel(frame, "Fill", new Vector2(0.5f, 0.5f), Vector2.zero, size - new Vector2(4f, 4f), fill, fillColor);
+        Image image = fillRect.GetComponent<Image>();
+        image.type = Image.Type.Filled;
+        image.fillMethod = Image.FillMethod.Horizontal;
+        image.fillOrigin = (int)Image.OriginHorizontal.Left;
+        image.fillAmount = 1f;
+        image.raycastTarget = false;
+        frame.GetComponent<Image>().raycastTarget = false;
+        return image;
+    }
+}

@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill1
   m_EditorClassIdentifier: 
+  displayName: Fire Blow
+  icon: {fileID: 0}
+  playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 648c18d00c423dd4c88a57705936c143, type: 3}
   anchor: 0
   space: 0
@@ -21,3 +24,17 @@ MonoBehaviour:
   manaCost: 20
   cooldown: 2
   baseDamage: 30
+  castDuration: 1
+  hitRadius: 1.25
+  targetLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  hitOffset: {x: 0, y: 0}
+  targeting: 0
+  maxTargets: 0
+  damageSource: 0
+  attackPowerMultiplier: 1
+  useAttackSpeedAsCooldown: 0
+  requiresTarget: 0
+  damageBonusPerLevel: 0.25
+  cooldownReductionPerLevel: 0.05

@@ -40,10 +40,6 @@ namespace Gameplay
         {
         }
 
-        public virtual void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
-        {
-        }
-
         public virtual void OnExit(IPlayerAnimationContext context)
         {
         }
@@ -94,23 +90,14 @@ namespace Gameplay
             return true;
         }
 
-        public void Tick()
-        {
-            CurrentState?.OnUpdate(_context, this);
-        }
     }
 
+    /// <summary>
+    /// States are selected by the networked simulation (PlayerMovement publishes the state and
+    /// PlayerAnimationController.ApplyNetworkState forces it); states only play their clip on enter.
+    /// </summary>
     public abstract class PlayerLocomotionAnimationState : PlayerAnimationState
     {
-        public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
-        {
-            var nextState = context.IsMoving
-                ? PlayerAnimationStateId.Run
-                : PlayerAnimationStateId.Idle;
-
-            if (nextState != Id)
-                stateMachine.TryChangeState(nextState);
-        }
     }
 
     public sealed class PlayerIdleAnimationState : PlayerLocomotionAnimationState
@@ -143,30 +130,6 @@ namespace Gameplay
         public override void OnEnter(IPlayerAnimationContext context)
         {
             context.PlayAnimation(Id);
-        }
-
-        public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
-        {
-            // The simulation owns skill duration. This state machine is only
-            // used to render the state received from that simulation.
-            if (!context.IsSkillAttackHeld)
-            {
-                stateMachine.TryChangeState(context.IsMoving
-                    ? PlayerAnimationStateId.Run
-                    : PlayerAnimationStateId.Idle, true);
-                return;
-            }
-
-            var nextSkillState = context.IsMoving
-                ? PlayerAnimationStateId.HeroSkillAttackMove
-                : PlayerAnimationStateId.HeroSkillAttackStand;
-
-            if (nextSkillState != Id)
-            {
-                stateMachine.TryChangeState(nextSkillState, true);
-                return;
-            }
-
         }
     }
 

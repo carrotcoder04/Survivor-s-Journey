@@ -90,7 +90,9 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 4242747254082833857}
   - {fileID: 5294093330037567225}
+  - {fileID: 3206180817199548605}
   - {fileID: 777000000000000004}
+  - {fileID: 8271192200634049933}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &4242747254082833857
 MonoBehaviour:
@@ -299,12 +301,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 1.5
   skillMoveSpeedMultiplier: 0.5
+  obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
   rb: {fileID: 5104907169252926623}
   animationController: {fileID: 777000000000000001}
   characterStats: {fileID: 777000000000000003}
   characterVitals: {fileID: 777000000000000004}
-  skillCaster: {fileID: 777000000000000005}
-  playerSprite: {fileID: 3084830170475972970}
+  combat: {fileID: 0}
   playerController: {fileID: 777000000000000006}
 --- !u!1 &870000000000000201
 GameObject:
@@ -435,6 +439,7 @@ GameObject:
   m_Component:
   - component: {fileID: 870000000000000402}
   - component: {fileID: 777000000000000003}
+  - component: {fileID: 3206180817199548605}
   m_Layer: 0
   m_Name: Stats
   m_TagString: Untagged
@@ -470,6 +475,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   profile: {fileID: 11400000, guid: 5346448e74f14b4d93df7e2ae70e4140, type: 2}
+--- !u!114 &3206180817199548605
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 870000000000000401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97ff19d50c299cc45be4dc3eba32f42f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  characterStats: {fileID: 0}
 --- !u!1 &870000000000000501
 GameObject:
   m_ObjectHideFlags: 0
@@ -515,6 +533,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stats: {fileID: 777000000000000003}
+  team: 0
+  regenerateMana: 1
 --- !u!1 &870000000000000601
 GameObject:
   m_ObjectHideFlags: 0
@@ -525,6 +545,7 @@ GameObject:
   m_Component:
   - component: {fileID: 870000000000000602}
   - component: {fileID: 777000000000000005}
+  - component: {fileID: 8271192200634049933}
   m_Layer: 0
   m_Name: Skills
   m_TagString: Untagged
@@ -565,6 +586,23 @@ MonoBehaviour:
   visualController: {fileID: 777000000000000002}
   hitOrigin: {fileID: 1646130971580375541}
   targetBufferCapacity: 16
+--- !u!114 &8271192200634049933
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 870000000000000601}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ea97380e0f72554091d80a0734fdc3c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  hero: {fileID: 11400000, guid: 1284a2be6902ef6409166890023ad059, type: 2}
+  skillCaster: {fileID: 0}
+  characterStats: {fileID: 0}
+  characterVitals: {fileID: 0}
+  progression: {fileID: 0}
 --- !u!1 &870000000000000701
 GameObject:
   m_ObjectHideFlags: 0
@@ -610,6 +648,7 @@ GameObject:
   m_Component:
   - component: {fileID: 890000000000000010}
   - component: {fileID: 890000000000000013}
+  - component: {fileID: 198861650588521307}
   m_Layer: 0
   m_Name: HeadBar
   m_TagString: Untagged
@@ -663,6 +702,23 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 10
   m_TargetDisplay: 0
+--- !u!114 &198861650588521307
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 880000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a7f056ce73a8d643bd64308a008a386, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  vitals: {fileID: 777000000000000004}
+  healthFill: {fileID: 890000000000000052}
+  manaFill: {fileID: 890000000000000082}
+  nameText: {fileID: 890000000000000022}
+  levelText: {fileID: 890000000000000122}
 --- !u!1 &880000000000000002
 GameObject:
   m_ObjectHideFlags: 0

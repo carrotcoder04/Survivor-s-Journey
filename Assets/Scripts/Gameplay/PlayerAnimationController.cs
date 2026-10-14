@@ -115,11 +115,20 @@ namespace Gameplay
         /// </summary>
         public bool TryPlaySkillAttack(bool whileMoving)
         {
+            return TryPlaySkillAttack(whileMoving, null);
+        }
+
+        /// <summary>
+        /// Predicted presentation of a cast. All four hero skills reuse the existing cast animations
+        /// (HeroSkillAttackStand/Move); each skill brings its own VFX through its SkillDefinition.
+        /// </summary>
+        public bool TryPlaySkillAttack(bool whileMoving, SkillDefinition skill)
+        {
             PlayerAnimationStateId state = whileMoving
                 ? PlayerAnimationStateId.HeroSkillAttackMove
                 : PlayerAnimationStateId.HeroSkillAttackStand;
             ApplyNetworkState(state);
-            BeginSkillPresentation();
+            BeginSkillPresentation(skill);
             return true;
         }
 
@@ -173,11 +182,29 @@ namespace Gameplay
 
         public void BeginSkillPresentation()
         {
+            BeginSkillPresentation(null);
+        }
+
+        public void BeginSkillPresentation(SkillDefinition skill)
+        {
             if (!IsSkillAttackState(CurrentState))
                 return;
 
             LockFacingForSkill();
-            _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
+            if (skill != null)
+                _skillVisualController?.Play(skill, IsFacingLeft);
+            else
+                _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
+        }
+
+        /// <summary>
+        /// Plays a skill's VFX without changing the body animation. Used by the basic attack: Hero 1 has
+        /// no basic-attack clip, so the body keeps its locomotion animation (temporary until art exists).
+        /// </summary>
+        public void PlaySkillVisualOnly(SkillDefinition skill)
+        {
+            if (skill != null)
+                _skillVisualController?.Play(skill, IsFacingLeft);
         }
 
         public void EndSkillPresentation()

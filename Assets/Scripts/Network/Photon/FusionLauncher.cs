@@ -38,7 +38,13 @@ namespace Network.Photon
         private int _serverJoinTicketLifetimeSeconds = 300;
         private DedicatedServerTicketSigningKey[] _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
         private readonly HashSet<string> _consumedAdmissionNonces = new HashSet<string>(StringComparer.Ordinal);
-        private readonly HashSet<string> _connectedUserIds = new HashSet<string>(StringComparer.Ordinal);
+        // Users admitted into a lobby slot, keyed by their Fusion player. Removed when the player leaves,
+        // so the same user can reconnect under the normal admission rules.
+        private readonly Dictionary<PlayerRef, string> _admittedUsers = new Dictionary<PlayerRef, string>();
+        // Users whose connect request was accepted but who have not joined yet (realtime expiry).
+        private readonly Dictionary<string, float> _pendingAdmissions = new Dictionary<string, float>(StringComparer.Ordinal);
+        private int _serverMaxPlayers = LobbyManager.MaxPlayers;
+        private bool _matchEndReported;
         private int _sessionId;
         private bool _callbacksRegistered;
         private bool _isStarting;
@@ -57,13 +63,21 @@ namespace Network.Photon
         public event Action<string> SessionClosed;
         public event Action<LobbyManager> LobbyManagerAvailable;
         public event Action AuthoritativeMatchStarted;
+        public event Action<string, MatchEndReport> AuthoritativeMatchEnded;
         public event Action<PlayerRef> ServerPlayerJoined;
+        public event Action<IReadOnlyList<string>> ServerPlayersChanged;
         public event Action ServerBecameEmpty;
+
+        /// <summary>
+        /// Message to show on the Home screen after a session ended and the menu was reloaded.
+        /// </summary>
+        public static string PendingMenuMessage { get; set; }
 
         public bool IsRunning => _activeRunner != null && _activeRunner.IsRunning;
         public bool IsDedicatedServerSession => _isDedicatedServerSession;
         public string LastError { get; private set; }
         public LobbyManager LobbyManager => _lobbyCoordinator.Manager;
+        public NetworkRunner ActiveRunner => _activeRunner;
 
         private void Awake()
         {
@@ -105,8 +119,10 @@ namespace Network.Photon
             string photonRegion,
             IReadOnlyList<DedicatedServerTicketSigningKey> ticketSigningKeys,
             string serverSessionId,
-            int joinTicketLifetimeSeconds)
+            int joinTicketLifetimeSeconds,
+            int maxPlayers)
         {
+            _serverMaxPlayers = Mathf.Clamp(maxPlayers, 1, LobbyManager.MaxPlayers);
             _serverTicketSigningKeys = ticketSigningKeys == null
                 ? Array.Empty<DedicatedServerTicketSigningKey>()
                 : new List<DedicatedServerTicketSigningKey>(ticketSigningKeys).ToArray();
@@ -139,17 +155,41 @@ namespace Network.Photon
                 out claims);
         }
 
+        /// <summary>
+        /// Server-side lookup of the backend user id behind a Fusion player (from the verified join ticket).
+        /// </summary>
+        public bool TryGetAdmittedUserId(PlayerRef player, out string userId)
+        {
+            return _admittedUsers.TryGetValue(player, out userId);
+        }
+
         public bool RequestMatchStart()
         {
             LastError = string.Empty;
 
-            if (!IsRunning || _activeRunner == null || _lobbyCoordinator.Manager == null)
+            LobbyManager manager = _lobbyCoordinator.Manager;
+            if (!IsRunning || _activeRunner == null || manager == null)
                 return FailStart("The lobby is not available.");
 
-            if (!_lobbyCoordinator.Manager.RequestStartMatch())
-                return FailStart("Only the current Room Leader can request the match start.");
+            LobbyStartBlocker blocker = manager.GetStartBlocker(_activeRunner.LocalPlayer);
+            if (blocker != LobbyStartBlocker.None)
+                return FailStart(LobbyManager.DescribeStartBlocker(blocker));
 
+            manager.RequestStartMatch();
             return true;
+        }
+
+        /// <summary>
+        /// Called once by authoritative gameplay (MatchDirector) when the result is final.
+        /// Repeated calls are ignored so the backend receives exactly one "ended" report.
+        /// </summary>
+        public void ReportAuthoritativeMatchEnded(string reason, MatchEndReport report)
+        {
+            if (!_isDedicatedServerSession || _matchEndReported)
+                return;
+
+            _matchEndReported = true;
+            AuthoritativeMatchEnded?.Invoke(reason, report);
         }
 
         private void HandleAuthoritativeMatchStarted(LobbyManager manager)
@@ -214,11 +254,9 @@ namespace Network.Photon
             if (GetComponent<ClientLauncher>() == null)
                 gameObject.AddComponent<ClientLauncher>();
 
-            if (DedicatedServerLaunchOptions.IsDedicatedServerProcess
-                && GetComponent<DedicatedServerBootstrap>() == null)
-            {
-                gameObject.AddComponent<DedicatedServerBootstrap>();
-            }
+            // The bootstrap must outlive this object (the runner destroys it on shutdown).
+            if (DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+                DedicatedServerBootstrap.CreateFor(this);
 
             if (!DedicatedServerLaunchOptions.IsDedicatedServerProcess
                 && GetComponent<LocalPlayerIdentityProvider>() == null)
