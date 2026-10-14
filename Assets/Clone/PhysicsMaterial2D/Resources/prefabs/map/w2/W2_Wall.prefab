@@ -1,0 +1,143 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1709254077376921
+GameObject:
+  serializedVersion: 6
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Component:
+  - component: {fileID: 4730242686860875}
+  - component: {fileID: 114724804207875695}
+  m_Layer: 0
+  m_Name: W2_Wall
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4730242686860875
+Transform:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &114724804207875695
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 578645bb2ad96a78309354c94cea059f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  isPrefab: 0
+  isNine: 0
+  isPath: 0
+  sceneItemValue: 0
+  replaceItem: {fileID: 114724804207875695, guid: 689ca07ed388bfe4eb5c15fe6ecfbdec, type: 2}
+  replaceEdgeUp: {fileID: 114724804207875695, guid: 4952968bd0f02244fbefbe4d1b07892c, type: 2}
+  replaceEdgeLeft: {fileID: 114724804207875695, guid: d04a736e4921e3347a673dff6a9524ce, type: 2}
+  replaceEdgeRight: {fileID: 114724804207875695, guid: c6afe25ad4106464eb67a318e579a35c, type: 2}
+  replaceEdgeSingleUp: {fileID: 114724804207875695, guid: a7b8c868e50a8e6408796e631c38377c, type: 2}
+  replaceEdgeLeftUp: {fileID: 114724804207875695, guid: c7bd6db0d704c5a4a87f1d824124cb50, type: 2}
+  replaceEdgeRightUp: {fileID: 114724804207875695, guid: 0a6436114cc2c4d41a11aaaef11730ce, type: 2}
+  replaceEdgeVer: {fileID: 114724804207875695, guid: a261b2b6480420e4aae7c8c4bf5e0cf9, type: 2}
+  sortLayer: 2
+  layer: 0
+  itemType: 1001
+  worldResource: 2
+  currList: []
+  normalList:
+  - sRate: 2000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 9c26b11e7b73aed42b30f933476531ef, type: 2}
+  - sRate: 3500
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 264efb5b8d09d6d43bb226dda37a874a, type: 2}
+  - sRate: 5000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 668a00ffe89ce6248af44cfceb2a740e, type: 2}
+  - sRate: 6000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 6f8970661adbaa042a840d040c1a7473, type: 2}
+  - sRate: 7500
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 88e1492fe4b9a2a48b8761bdf542eb73, type: 2}
+  - sRate: 8500
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 04700eee9f11a1d49af25584e7ea6677, type: 2}
+  - sRate: 9600
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: 17c0c99fbd005f348a6ab9d88a5784f3, type: 2}
+  - sRate: 10000
+    offsetX: 0
+    offsetY: 0
+    sprite: {fileID: 21300000, guid: afdc7bafc3bf5ca4c94db4f4b8ce1e1c, type: 2}
+  out_1: []
+  out_2: []
+  out_3: []
+  out_4: []
+  in_1: []
+  in_2: []
+  in_3: []
+  in_4: []
+  corner1_1: []
+  corner1_2: []
+  corner1_3: []
+  corner1_4: []
+  angle1_1: []
+  angle1_2: []
+  up: []
+  left: []
+  right: []
+  down: []
+  center: []
+  single: []
+  singleUp: []
+  singleDown: []
+  singleLeft: []
+  singleRight: []
+  pass1_1: []
+  pass1_2: []
+  pass2_1: []
+  pass2_2: []
+  pass2_3: []
+  pass2_4: []
+  pass3_1: []
+  pass3_2: []
+  pass3_3: []
+  pass3_4: []
+  pass4_1: []
+  pass4_2: []
+  pass4_3: []
+  pass4_4: []
+  pass4_5: []
+  pass4_6: []
+  pass4_7: []
+  pass4_8: []
+  pass5_1: []
+  pass5_2: []
+  pass5_3: []
+  pass5_4: []
+  passAll: []

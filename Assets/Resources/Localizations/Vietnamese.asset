@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26464d512b64c26b54ca0a46f05b6a8, type: 3}
+  m_Name: Vietnamese
+  m_EditorClassIdentifier: 
+  <Name>k__BackingField: "Ti\u1ebfng Vi\u1ec7t"
+  <Type>k__BackingField: 1
+  texts:
+  - <Key>k__BackingField: language.en
+    <Value>k__BackingField: English
+  - <Key>k__BackingField: language.vi
+    <Value>k__BackingField: "Ti\u1ebfng Vi\u1ec7t"
+  - <Key>k__BackingField: connect.connecting
+    <Value>k__BackingField: "\u0110ang k\u1ebft n\u1ed1i t\u1edbi server..."
+  - <Key>k__BackingField: connect.failed
+    <Value>k__BackingField: "Kh\u00f4ng k\u1ebft n\u1ed1i \u0111\u01b0\u1ee3c t\u1edbi server"
+  - <Key>k__BackingField: connect.reconnecting
+    <Value>k__BackingField: "M\u1ea5t k\u1ebft n\u1ed1i, \u0111ang th\u1eed l\u1ea1i (l\u1ea7n {0})..."
+  - <Key>k__BackingField: connect.lost
+    <Value>k__BackingField: "\u0110\u00e3 m\u1ea5t k\u1ebft n\u1ed1i t\u1edbi server"
+  - <Key>k__BackingField: connect.retry
+    <Value>k__BackingField: "Th\u1eed l\u1ea1i"
+  - <Key>k__BackingField: auth.login
+    <Value>k__BackingField: "\u0110\u0103ng nh\u1eadp"
+  - <Key>k__BackingField: auth.register
+    <Value>k__BackingField: "\u0110\u0103ng k\u00fd"
+  - <Key>k__BackingField: auth.username
+    <Value>k__BackingField: "T\u00ean \u0111\u0103ng nh\u1eadp"
+  - <Key>k__BackingField: auth.password
+    <Value>k__BackingField: "M\u1eadt kh\u1ea9u"
+  - <Key>k__BackingField: character.name
+    <Value>k__BackingField: "T\u00ean nh\u00e2n v\u1eadt"
+  - <Key>k__BackingField: character.create
+    <Value>k__BackingField: "T\u1ea1o nh\u00e2n v\u1eadt"
+  - <Key>k__BackingField: character.loading
+    <Value>k__BackingField: "\u0110ang t\u1ea3i nh\u00e2n v\u1eadt..."
+  <GId>k__BackingField: 0
