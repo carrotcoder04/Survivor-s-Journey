@@ -332,7 +332,7 @@ namespace Network.Editor
             EditorBuildSettings.scenes = scenes.ToArray();
         }
 
-        private static Transform CreateCanvas()
+        internal static Transform CreateCanvas()
         {
             var eventSystem = new GameObject("EventSystem");
             eventSystem.AddComponent<EventSystem>();
@@ -350,7 +350,7 @@ namespace Network.Editor
         }
 
         /// <summary>Nền màu phủ toàn màn hình, nằm dưới mọi UI khác.</summary>
-        private static void CreateBackground(Transform canvas)
+        internal static void CreateBackground(Transform canvas)
         {
             var go = new GameObject("Background", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(canvas, false);
@@ -391,7 +391,7 @@ namespace Network.Editor
             return rect;
         }
 
-        private static RectTransform CreateRow(string name, Transform parent, float height)
+        internal static RectTransform CreateRow(string name, Transform parent, float height)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
@@ -435,7 +435,7 @@ namespace Network.Editor
             return go.GetComponent<Toggle>();
         }
 
-        private static void Stretch(RectTransform rect)
+        internal static void Stretch(RectTransform rect)
         {
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
@@ -443,7 +443,7 @@ namespace Network.Editor
             rect.offsetMax = Vector2.zero;
         }
 
-        private static RectTransform CreateColumn(string name, Transform parent, DefaultControls.Resources resources,
+        internal static RectTransform CreateColumn(string name, Transform parent, DefaultControls.Resources resources,
             Vector2 size, bool withBackground = true)
         {
             var go = withBackground ? DefaultControls.CreatePanel(resources) : new GameObject(name, typeof(RectTransform));
@@ -472,7 +472,7 @@ namespace Network.Editor
             return rect;
         }
 
-        private static Text CreateText(string name, Transform parent, string value, int fontSize)
+        internal static Text CreateText(string name, Transform parent, string value, int fontSize)
         {
             var go = DefaultControls.CreateText(GetUiResources());
             go.name = name;
@@ -486,7 +486,7 @@ namespace Network.Editor
             return text;
         }
 
-        private static InputField CreateInput(Transform parent, DefaultControls.Resources resources, string name,
+        internal static InputField CreateInput(Transform parent, DefaultControls.Resources resources, string name,
             string placeholder, InputField.ContentType contentType)
         {
             var go = DefaultControls.CreateInputField(resources);
@@ -503,7 +503,7 @@ namespace Network.Editor
             return input;
         }
 
-        private static Button CreateButton(Transform parent, DefaultControls.Resources resources, string name, string label)
+        internal static Button CreateButton(Transform parent, DefaultControls.Resources resources, string name, string label)
         {
             var go = DefaultControls.CreateButton(resources);
             go.name = name;
@@ -515,7 +515,7 @@ namespace Network.Editor
             return go.GetComponent<Button>();
         }
 
-        private static DefaultControls.Resources GetUiResources()
+        internal static DefaultControls.Resources GetUiResources()
         {
             return new DefaultControls.Resources
             {

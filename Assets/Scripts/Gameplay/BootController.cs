@@ -1,6 +1,7 @@
 using Base;
 using Localizations;
 using Network.Messages;
+using Network.Photon;
 using Network.Session;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -22,6 +23,8 @@ namespace Gameplay
         [SerializeField] private Text statusText;
         [SerializeField] private Button retryButton;
         [SerializeField] private string authSceneName = "Auth";
+        [Tooltip("Dedicated Server không đăng nhập tài khoản: vào thẳng Home rồi chờ backend giao phòng.")]
+        [SerializeField] private string dedicatedServerSceneName = "Home";
         [Tooltip("Tốc độ thanh tiến trình chạy tới mục tiêu (phần/giây).")]
         [SerializeField, Min(0.1f)] private float progressSpeed = 1.5f;
 
@@ -139,7 +142,9 @@ namespace Gameplay
 
             retryButton.gameObject.SetActive(false);
             SetStatus(GetText(TextKeys.BootLoading));
-            sceneLoad = SceneManager.LoadSceneAsync(authSceneName);
+            sceneLoad = SceneManager.LoadSceneAsync(DedicatedServerLaunchOptions.IsDedicatedServerProcess
+                ? dedicatedServerSceneName
+                : authSceneName);
         }
 
         private void SetProgress(float value)

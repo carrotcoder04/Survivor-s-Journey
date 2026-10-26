@@ -1,4 +1,5 @@
 using System;
+using Data.Models;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.UI;
@@ -122,8 +123,10 @@ namespace Gameplay
 
                 if (_lobbyManager.TryGetPlayer(index, out LobbyPlayerData player))
                 {
-                    string stateSuffix = player.IsReady ? " [READY]" : " [NOT READY]";
-                    slot.ShowPlayer(player.NickName.ToString() + stateSuffix, false);
+                    string leaderPrefix = player.PlayerRef == _lobbyManager.RoomLeader ? "★ " : string.Empty;
+                    string state = player.IsReady ? "READY" : "NOT READY";
+                    string className = CharacterClassText.Get((CharacterClass)player.CharacterClass);
+                    slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), $"{className}\n{state}", false);
                 }
                 else
                 {

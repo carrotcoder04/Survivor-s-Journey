@@ -25,13 +25,16 @@ namespace Network.Photon
     public sealed class LobbyManager : NetworkBehaviour
     {
         public const int MaxPlayers = 4;
-        public const int MinimumPlayersToStart = 1;
 
         [Networked, Capacity(MaxPlayers)]
         public NetworkArray<LobbyPlayerData> Players => default;
 
         [Networked]
         public NetworkBool GameStarted { get; private set; }
+
+        /// <summary>Set by the dedicated server from the backend (Match:MinPlayersToStart, 1 when testing alone).</summary>
+        [Networked]
+        private int _minPlayersToStart { get; set; }
 
         [Networked, OnChangedRender(nameof(OnNetworkStateChanged))]
         public PlayerRef RoomLeader { get; private set; }
@@ -43,7 +46,7 @@ namespace Network.Photon
         public event Action<LobbyManager> MatchStarted;
         public event Action<LobbyStartBlocker> StartRejected;
 
-        public int RequiredPlayersToStart => MinimumPlayersToStart;
+        public int RequiredPlayersToStart => Mathf.Max(1, _minPlayersToStart);
 
         private void OnDestroy()
         {
@@ -57,7 +60,14 @@ namespace Network.Photon
             FusionLauncher.Active?.RegisterLobbyManager(this);
         }
 
-        public bool AssignSlot(PlayerRef player, string playerName, int characterId = 0)
+        /// <summary>Server only, right after spawn: room rules the backend sent with the room.</summary>
+        public void ConfigureRules(int minPlayersToStart)
+        {
+            if (HasStateAuthority)
+                _minPlayersToStart = Mathf.Clamp(minPlayersToStart, 1, MaxPlayers);
+        }
+
+        public bool AssignSlot(PlayerRef player, string playerName, int characterId, byte characterClass)
         {
             if (!HasStateAuthority || GameStarted)
                 return false;
@@ -76,7 +86,8 @@ namespace Network.Photon
                 IsOccupied = true,
                 IsReady = becomesRoomLeader,
                 NickName = NormalizePlayerName(playerName, player),
-                CharacterId = characterId
+                CharacterId = characterId,
+                CharacterClass = characterClass
             });
 
             if (becomesRoomLeader)
@@ -200,7 +211,7 @@ namespace Network.Photon
                 case LobbyStartBlocker.NotRoomLeader:
                     return "Chỉ chủ phòng mới có thể bắt đầu trận.";
                 case LobbyStartBlocker.NotEnoughPlayers:
-                    return $"Cần ít nhất {MinimumPlayersToStart} người chơi để bắt đầu.";
+                    return "Chưa đủ người chơi để bắt đầu.";
                 case LobbyStartBlocker.PlayersNotReady:
                     return "Chưa phải tất cả người chơi đều sẵn sàng.";
                 case LobbyStartBlocker.MatchAlreadyStarted:

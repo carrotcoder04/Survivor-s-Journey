@@ -1,5 +1,7 @@
 # Survivor's Journey — Tình trạng dự án
 
+> **Lưu ý (2026-10-26):** Room API ASP.NET (thư mục `Backend/`), X-Player-Id và PlayFab đã bị xoá. Phòng chơi giờ do SurvivalsJourneyServer quản lý qua TCP, xem README. Các mục về Room API bên dưới chỉ còn giá trị lịch sử.
+
 > Cập nhật: 2026-10-14 · Branch: `Nam-Dev` · Commit gốc: `e55d17e5 fix : server room` (+ thay đổi chưa commit của đợt ổn định hoá / vertical slice)
 >
 > Tài liệu này mô tả **code thực tế** sau đợt sửa: những gì chạy được, những gì đã kiểm thử, những gì vẫn là prototype.

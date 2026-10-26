@@ -227,6 +227,7 @@ namespace Network.Photon
                 return false;
             }
 
+            manager.ConfigureRules(_serverMinPlayers);
             RegisterLobbyManager(manager);
             if (!_lobbyCoordinator.Reconcile(out error))
                 return false;

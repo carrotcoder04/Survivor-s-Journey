@@ -24,7 +24,7 @@ namespace Network.Photon
                 _activeRunner = null;
                 _isStarting = false;
                 _serverSessionId = string.Empty;
-                _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
+                _serverTicketSecret = string.Empty;
                 _serverJoinTicketLifetimeSeconds = 300;
                 _consumedAdmissionNonces.Clear();
                 _admittedUsers.Clear();
@@ -36,12 +36,11 @@ namespace Network.Photon
                 _lobbyCoordinator.Clear();
                 _inputCollector.Reset();
                 _suppressShutdownEvent = false;
-                if (!_isDedicatedServerSession && !DedicatedServerLaunchOptions.IsDedicatedServerProcess)
-                {
-                    string fallback = _serverDisconnected ? "The dedicated server left the room." : "Left the room.";
-                    ReturnToMainMenu(ResolveClientEndMessage(string.IsNullOrWhiteSpace(LastError) ? fallback : LastError, true));
-                }
                 _isDedicatedServerSession = false;
+                // Clients and the dedicated server both reload Home: the dedicated server waits there, idle,
+                // for the next room the backend assigns.
+                string fallback = _serverDisconnected ? "The dedicated server left the room." : "Left the room.";
+                ReturnToMainMenu(ResolveClientEndMessage(string.IsNullOrWhiteSpace(LastError) ? fallback : LastError, true));
                 return;
             }
 
@@ -65,7 +64,6 @@ namespace Network.Photon
 
             bool wasStarting = _isStarting;
             bool wasClientSession = _isClientSession;
-            bool wasDedicatedServer = _isDedicatedServerSession;
             bool serverDisconnected = _serverDisconnected;
             bool suppressEvent = _suppressShutdownEvent;
 
@@ -76,7 +74,7 @@ namespace Network.Photon
             _isClientSession = false;
             _isDedicatedServerSession = false;
             _serverSessionId = string.Empty;
-            _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
+            _serverTicketSecret = string.Empty;
             _serverJoinTicketLifetimeSeconds = 300;
             _consumedAdmissionNonces.Clear();
             _admittedUsers.Clear();
@@ -104,12 +102,11 @@ namespace Network.Photon
 
             _suppressShutdownEvent = false;
 
-            // A client always goes back to a freshly loaded Home scene: the runner (and this
-            // FusionNetworkRoot) cannot be reused after shutdown, whether the player left on purpose
-            // (ShutdownReason.Ok), was kicked, or the server ended the match. The dedicated server
-            // never loads the menu; its bootstrap reports to the backend and quits.
-            if (!wasDedicatedServer && !DedicatedServerLaunchOptions.IsDedicatedServerProcess)
-                ReturnToMainMenu(message);
+            // Everyone goes back to a freshly loaded Home scene: the runner (and this FusionNetworkRoot)
+            // cannot be reused after shutdown, whether the player left on purpose (ShutdownReason.Ok),
+            // was kicked, or the server ended the match. The dedicated server has already reported the
+            // closed room through DedicatedServerBootstrap and waits in Home for the next one.
+            ReturnToMainMenu(message);
         }
 
         /// <summary>A client that saw the final result returns Home with that result instead of a network message.</summary>

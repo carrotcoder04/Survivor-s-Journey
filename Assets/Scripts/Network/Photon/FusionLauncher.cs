@@ -36,7 +36,8 @@ namespace Network.Photon
         private string _roomCode;
         private string _serverSessionId;
         private int _serverJoinTicketLifetimeSeconds = 300;
-        private DedicatedServerTicketSigningKey[] _serverTicketSigningKeys = Array.Empty<DedicatedServerTicketSigningKey>();
+        private string _serverTicketSecret = string.Empty;
+        private int _serverMinPlayers = 1;
         private readonly HashSet<string> _consumedAdmissionNonces = new HashSet<string>(StringComparer.Ordinal);
         // Users admitted into a lobby slot, keyed by their Fusion player. Removed when the player leaves,
         // so the same user can reconnect under the normal admission rules.
@@ -113,19 +114,23 @@ namespace Network.Photon
             _active = null;
         }
 
+        /// <summary>
+        /// Starts the authoritative room the backend assigned. serverSessionId is the backend MatchId;
+        /// ticketSecret verifies the join tickets the backend issues for this room only.
+        /// </summary>
         public bool StartDedicatedServer(
             string roomCode,
             ushort port,
             string photonRegion,
-            IReadOnlyList<DedicatedServerTicketSigningKey> ticketSigningKeys,
+            string ticketSecret,
             string serverSessionId,
             int joinTicketLifetimeSeconds,
-            int maxPlayers)
+            int maxPlayers,
+            int minPlayersToStart)
         {
             _serverMaxPlayers = Mathf.Clamp(maxPlayers, 1, LobbyManager.MaxPlayers);
-            _serverTicketSigningKeys = ticketSigningKeys == null
-                ? Array.Empty<DedicatedServerTicketSigningKey>()
-                : new List<DedicatedServerTicketSigningKey>(ticketSigningKeys).ToArray();
+            _serverMinPlayers = Mathf.Clamp(minPlayersToStart, 1, _serverMaxPlayers);
+            _serverTicketSecret = ticketSecret ?? string.Empty;
             _serverSessionId = serverSessionId ?? string.Empty;
             _serverJoinTicketLifetimeSeconds = Math.Max(30, joinTicketLifetimeSeconds);
             return StartSession(GameMode.Server, roomCode, string.Empty, port, photonRegion, null);
@@ -150,7 +155,7 @@ namespace Network.Photon
                 _activeRunner.GetPlayerConnectionToken(player),
                 _roomCode,
                 _serverSessionId,
-                _serverTicketSigningKeys,
+                _serverTicketSecret,
                 _serverJoinTicketLifetimeSeconds,
                 out claims);
         }
@@ -257,18 +262,6 @@ namespace Network.Photon
             // The bootstrap must outlive this object (the runner destroys it on shutdown).
             if (DedicatedServerLaunchOptions.IsDedicatedServerProcess)
                 DedicatedServerBootstrap.CreateFor(this);
-
-            if (!DedicatedServerLaunchOptions.IsDedicatedServerProcess
-                && GetComponent<LocalPlayerIdentityProvider>() == null)
-            {
-                gameObject.AddComponent<LocalPlayerIdentityProvider>();
-            }
-
-            if (!DedicatedServerLaunchOptions.IsDedicatedServerProcess
-                && GetComponent<RoomApiClient>() == null)
-            {
-                gameObject.AddComponent<RoomApiClient>();
-            }
         }
 
         public void RegisterGameplaySpawner(GamePlayerSpawner spawner)

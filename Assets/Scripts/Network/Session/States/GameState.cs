@@ -1,8 +1,11 @@
+using Network.Extensions.MemoryPack;
+using Network.Messages;
+
 namespace Network.Session.States
 {
     /// <summary>
-    /// Đã chọn nhân vật: dùng cho các request về dữ liệu bền (profile, kho đồ, kết quả trận...).
-    /// Gameplay trong trận do Photon Fusion lo, không đi qua kết nối này.
+    /// Đã chọn nhân vật: dùng cho các request về dữ liệu bền (profile, kho đồ, kết quả trận...)
+    /// và xin vào phòng chơi. Backend cấp vé, vào phòng thì dùng Photon Fusion (không đi qua kết nối này).
     /// Thêm request mới: thêm tag trong <see cref="MessageTag"/> (khớp server) rồi xử lý trong <see cref="Handle"/>.
     /// </summary>
     public class GameState : IClientState
@@ -18,12 +21,69 @@ namespace Network.Session.States
 
         public Client Client => client;
 
+        /// <summary>Đang chờ kết quả tạo/vào phòng, không gửi thêm request phòng.</summary>
+        public bool IsRoomBusy { get; private set; }
+
         public void OnEnter()
         {
         }
 
+        public bool ListRooms()
+        {
+            if (!client.IsConnected)
+            {
+                return false;
+            }
+
+            client.MemSend(MessageTag.ListRooms, new EmptyMessage());
+            return true;
+        }
+
+        public bool CreateRoom() => SendRoomRequest(MessageTag.CreateRoom, new EmptyMessage());
+
+        public bool QuickMatch() => SendRoomRequest(MessageTag.QuickMatch, new EmptyMessage());
+
+        public bool JoinRoom(string code)
+        {
+            return SendRoomRequest(MessageTag.JoinRoom, new JoinRoomRequest { Code = code?.Trim() ?? string.Empty });
+        }
+
+        private bool SendRoomRequest<T>(MessageTag tag, T request)
+        {
+            if (IsRoomBusy || !client.IsConnected)
+            {
+                return false;
+            }
+
+            IsRoomBusy = true;
+            client.MemSend(tag, request);
+            return true;
+        }
+
         public void Handle(Message<MessageTag> message)
         {
+            var manager = client.Manager;
+            switch (message.Tag)
+            {
+                case MessageTag.ListRooms:
+                {
+                    var result = message.Reader.MemRead<RoomListResult>() ?? new RoomListResult();
+                    manager.Invoke(() => manager.RaiseRoomList(result.Rooms ?? System.Array.Empty<RoomInfo>()));
+                    break;
+                }
+                case MessageTag.CreateRoom:
+                case MessageTag.JoinRoom:
+                case MessageTag.QuickMatch:
+                {
+                    var result = message.Reader.MemRead<RoomTicketResult>() ?? new RoomTicketResult();
+                    manager.Invoke(() =>
+                    {
+                        IsRoomBusy = false;
+                        manager.RaiseRoomTicket(result);
+                    });
+                    break;
+                }
+            }
         }
 
         public void OnLeave()

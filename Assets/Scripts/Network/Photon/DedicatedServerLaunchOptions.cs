@@ -1,214 +1,105 @@
 using System;
-using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 namespace Network.Photon
 {
     /// <summary>
-    /// Reads dedicated-server launch configuration once. Non-secret values come from the command line;
-    /// room-scoped secrets come from the process environment (set by the backend's local allocator) and
-    /// are removed from the environment after they are read.
+    /// Decides whether this process runs as a Dedicated Server and reads its settings.
+    /// A dedicated server logs in to SurvivalsJourneyServer with a shared secret, waits idle, and runs
+    /// the rooms the backend assigns to it (one at a time).
+    /// <list type="bullet">
+    /// <item>Build: UNITY_SERVER or the "-server" argument. Secret from "-serverSecret" or SJ_GAME_SERVER_SECRET.</item>
+    /// <item>Editor: menu Tools/Network/Run As Dedicated Server, or a ParrelSync clone whose argument contains "server".
+    /// Secret from Tools/Network/Dedicated Server Secret (defaults to the backend's development secret).</item>
+    /// </list>
     /// </summary>
-    public readonly struct DedicatedServerLaunchOptions
+    public static class DedicatedServerLaunchOptions
     {
-        public const string CallbackCredentialEnvironmentVariable = "SJ_SERVER_CALLBACK_CREDENTIAL";
-        public const string JoinTicketKeysEnvironmentVariable = "SJ_JOIN_TICKET_KEYS";
+        public const string SecretEnvironmentVariable = "SJ_GAME_SERVER_SECRET";
+        public const string DevelopmentSecret = "dev-server-secret";
+        public const ushort DefaultPort = 27015;
 
-        private static readonly Lazy<bool> IsDedicatedServerProcessCache = new Lazy<bool>(DetectDedicatedServerProcess);
-
-        public DedicatedServerLaunchOptions(
-            string sessionName,
-            ushort port,
-            string photonRegion,
-            string backendBaseUrl,
-            string serverId,
-            string serverCallbackCredential,
-            DedicatedServerTicketSigningKey[] joinTicketSigningKeys,
-            string serverSessionId,
-            int emptyRoomTimeoutSeconds,
-            int joinTicketLifetimeSeconds,
-            int maxPlayers)
-        {
-            SessionName = sessionName;
-            Port = port;
-            PhotonRegion = photonRegion;
-            BackendBaseUrl = backendBaseUrl;
-            ServerId = serverId;
-            ServerCallbackCredential = serverCallbackCredential;
-            JoinTicketSigningKeys = joinTicketSigningKeys;
-            ServerSessionId = serverSessionId;
-            EmptyRoomTimeoutSeconds = emptyRoomTimeoutSeconds;
-            JoinTicketLifetimeSeconds = joinTicketLifetimeSeconds;
-            MaxPlayers = maxPlayers;
-        }
-
-        public string SessionName { get; }
-        public ushort Port { get; }
-        public string PhotonRegion { get; }
-        public string BackendBaseUrl { get; }
-        public string ServerId { get; }
-        public string ServerCallbackCredential { get; }
-        public DedicatedServerTicketSigningKey[] JoinTicketSigningKeys { get; }
-        public string ServerSessionId { get; }
-        public int EmptyRoomTimeoutSeconds { get; }
-        public int JoinTicketLifetimeSeconds { get; }
-        public int MaxPlayers { get; }
-
-        public bool HasBackendMetadata => !string.IsNullOrWhiteSpace(SessionName)
-            && !string.IsNullOrWhiteSpace(BackendBaseUrl)
-            && !string.IsNullOrWhiteSpace(ServerId)
-            && !string.IsNullOrWhiteSpace(ServerCallbackCredential)
-            && JoinTicketSigningKeys != null
-            && JoinTicketSigningKeys.Length > 0
-            && !string.IsNullOrWhiteSpace(ServerSessionId);
+        private static bool? _isDedicatedServerProcess;
 
         /// <summary>
-        /// Cached for the lifetime of the process: command-line arguments never change, and this is
-        /// read from per-frame code (Render) on every peer.
+        /// Cached for the play session: it is read from per-frame code (Render) on every peer.
         /// </summary>
-        public static bool IsDedicatedServerProcess => IsDedicatedServerProcessCache.Value;
-
-        public static DedicatedServerLaunchOptions Resolve(ushort defaultPort, int defaultMaxPlayers)
+        public static bool IsDedicatedServerProcess
         {
-            string sessionName = string.Empty;
-            ushort port = defaultPort;
-            string photonRegion = string.Empty;
-            string backendBaseUrl = string.Empty;
-            string serverId = string.Empty;
-            string serverSessionId = string.Empty;
-            int emptyRoomTimeoutSeconds = 300;
-            int joinTicketLifetimeSeconds = 120;
-            int maxPlayers = defaultMaxPlayers;
-            string[] arguments = Environment.GetCommandLineArgs();
-
-            for (int index = 0; index + 1 < arguments.Length; index++)
+            get
             {
-                string name = arguments[index];
-                string value = arguments[index + 1];
-                if (Is(name, "-session"))
-                {
-                    sessionName = value;
-                    index++;
-                }
-                else if (Is(name, "-port"))
-                {
-                    if (ushort.TryParse(value, out ushort parsedPort) && parsedPort > 0)
-                        port = parsedPort;
-                    index++;
-                }
-                else if (Is(name, "-photonRegion"))
-                {
-                    photonRegion = value;
-                    index++;
-                }
-                else if (Is(name, "-backend"))
-                {
-                    backendBaseUrl = value;
-                    index++;
-                }
-                else if (Is(name, "-serverId"))
-                {
-                    serverId = value;
-                    index++;
-                }
-                else if (Is(name, "-serverSessionId"))
-                {
-                    serverSessionId = value;
-                    index++;
-                }
-                else if (Is(name, "-emptyRoomTimeoutSeconds"))
-                {
-                    if (int.TryParse(value, out int parsedTimeout) && parsedTimeout > 0)
-                        emptyRoomTimeoutSeconds = parsedTimeout;
-                    index++;
-                }
-                else if (Is(name, "-joinTicketLifetimeSeconds"))
-                {
-                    if (int.TryParse(value, out int parsedLifetime) && parsedLifetime > 0)
-                        joinTicketLifetimeSeconds = parsedLifetime;
-                    index++;
-                }
-                else if (Is(name, "-maxPlayers"))
-                {
-                    if (int.TryParse(value, out int parsedMaxPlayers) && parsedMaxPlayers > 0)
-                        maxPlayers = Mathf.Min(parsedMaxPlayers, defaultMaxPlayers);
-                    index++;
-                }
+                if (!_isDedicatedServerProcess.HasValue)
+                    _isDedicatedServerProcess = Detect();
+
+                return _isDedicatedServerProcess.Value;
             }
-
-            string callbackCredential = TakeEnvironmentSecret(CallbackCredentialEnvironmentVariable);
-            DedicatedServerTicketSigningKey[] joinKeys = ParseJoinTicketKeys(TakeEnvironmentSecret(JoinTicketKeysEnvironmentVariable));
-
-            return new DedicatedServerLaunchOptions(
-                sessionName,
-                port,
-                photonRegion,
-                backendBaseUrl,
-                serverId,
-                callbackCredential,
-                joinKeys,
-                serverSessionId,
-                emptyRoomTimeoutSeconds,
-                joinTicketLifetimeSeconds,
-                maxPlayers);
         }
 
-        public DedicatedServerSessionMetadata ToLocalSessionMetadata()
+        public static ushort Port
         {
-            return new DedicatedServerSessionMetadata
+            get
             {
-                roomCode = SessionName,
-                photonRegion = PhotonRegion,
-                serverId = ServerId,
-                serverSessionId = ServerSessionId,
-                backendBaseUrl = BackendBaseUrl,
-                serverCallbackCredential = ServerCallbackCredential,
-                joinTicketSigningKeys = JoinTicketSigningKeys,
-                maxPlayers = MaxPlayers,
-                emptyRoomTimeoutSeconds = EmptyRoomTimeoutSeconds,
-                joinTicketLifetimeSeconds = JoinTicketLifetimeSeconds
-            };
-        }
-
-        /// <summary>Format: "keyId:secret;keyId:secret" in ticket key-index order.</summary>
-        internal static DedicatedServerTicketSigningKey[] ParseJoinTicketKeys(string value)
-        {
-            List<DedicatedServerTicketSigningKey> keys = new List<DedicatedServerTicketSigningKey>();
-            if (string.IsNullOrWhiteSpace(value))
-                return keys.ToArray();
-
-            foreach (string pair in value.Split(';'))
-            {
-                int separator = pair.IndexOf(':');
-                if (separator <= 0 || separator == pair.Length - 1)
-                    continue;
-
-                keys.Add(new DedicatedServerTicketSigningKey
-                {
-                    keyId = pair.Substring(0, separator),
-                    secret = pair.Substring(separator + 1)
-                });
+                string value = GetArgument("-port");
+                return ushort.TryParse(value, out ushort port) && port > 0 ? port : DefaultPort;
             }
-
-            return keys.ToArray();
         }
 
-        private static string TakeEnvironmentSecret(string name)
+        public static string ServerName
         {
-            string value = Environment.GetEnvironmentVariable(name) ?? string.Empty;
-            // Child processes spawned later (crash handler, etc.) must not inherit room secrets.
-            Environment.SetEnvironmentVariable(name, null);
-            return value;
+            get
+            {
+                string value = GetArgument("-serverName");
+                return string.IsNullOrWhiteSpace(value) ? $"{Environment.MachineName}-{Application.productName}" : value;
+            }
         }
 
-        private static bool DetectDedicatedServerProcess()
+        public static string Secret
+        {
+            get
+            {
+#if UNITY_EDITOR
+                string editorSecret = UnityEditor.EditorPrefs.GetString(EditorSecretKey, string.Empty);
+                if (!string.IsNullOrEmpty(editorSecret))
+                    return editorSecret;
+#endif
+                string value = GetArgument("-serverSecret");
+                if (string.IsNullOrEmpty(value))
+                    value = Environment.GetEnvironmentVariable(SecretEnvironmentVariable);
+
+#if UNITY_EDITOR
+                if (string.IsNullOrEmpty(value))
+                    value = DevelopmentSecret;
+#endif
+                return value ?? string.Empty;
+            }
+        }
+
+#if UNITY_EDITOR
+        /// <summary>EditorPrefs are shared by every project on the machine, so keys include the project path.</summary>
+        public static string EditorModeKey => "Survivor.DedicatedServer.Enabled." + Application.dataPath;
+        public static string EditorSecretKey => "Survivor.DedicatedServer.Secret." + Application.dataPath;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetForPlayMode()
+        {
+            // Without domain reload the cached value would survive a toggle between two Play sessions.
+            _isDedicatedServerProcess = null;
+        }
+#endif
+
+        private static bool Detect()
         {
 #if UNITY_SERVER
             return true;
 #else
+#if UNITY_EDITOR
+            if (UnityEditor.EditorPrefs.GetBool(EditorModeKey, false) || IsParrelSyncServerClone())
+                return true;
+#endif
             foreach (string argument in Environment.GetCommandLineArgs())
             {
-                if (Is(argument, "-server"))
+                if (string.Equals(argument, "-server", StringComparison.OrdinalIgnoreCase))
                     return true;
             }
 
@@ -216,9 +107,30 @@ namespace Network.Photon
 #endif
         }
 
-        private static bool Is(string argument, string expected)
+#if UNITY_EDITOR
+        /// <summary>ParrelSync marks clones with ".clone" and stores the clone argument in ".parrelsyncarg".</summary>
+        private static bool IsParrelSyncServerClone()
         {
-            return string.Equals(argument, expected, StringComparison.OrdinalIgnoreCase);
+            string projectPath = Directory.GetParent(Application.dataPath)?.FullName;
+            if (string.IsNullOrEmpty(projectPath) || !File.Exists(Path.Combine(projectPath, ".clone")))
+                return false;
+
+            string argumentPath = Path.Combine(projectPath, ".parrelsyncarg");
+            return File.Exists(argumentPath)
+                && File.ReadAllText(argumentPath).IndexOf("server", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+#endif
+
+        private static string GetArgument(string name)
+        {
+            string[] arguments = Environment.GetCommandLineArgs();
+            for (int index = 0; index + 1 < arguments.Length; index++)
+            {
+                if (string.Equals(arguments[index], name, StringComparison.OrdinalIgnoreCase))
+                    return arguments[index + 1];
+            }
+
+            return string.Empty;
         }
     }
 }

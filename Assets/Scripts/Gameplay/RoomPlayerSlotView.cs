@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Gameplay
 {
     /// <summary>
-    /// Displays one player slot in the room lobby.
+    /// Displays one player slot in the room lobby: character name on one line, class and state on the other.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class RoomPlayerSlotView : MonoBehaviour
@@ -20,9 +20,9 @@ namespace Gameplay
             SetRemoveButtonVisible(false);
         }
 
-        public void ShowPlayer(string playerName, bool canRemove)
+        public void ShowPlayer(string playerName, string detail, bool canRemove)
         {
-            SetText(contentText, "P");
+            SetText(contentText, detail);
             SetText(playerNameText, playerName);
             SetRemoveButtonVisible(canRemove);
         }

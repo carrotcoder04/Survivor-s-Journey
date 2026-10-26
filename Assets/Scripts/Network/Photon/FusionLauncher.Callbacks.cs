@@ -244,7 +244,7 @@ namespace Network.Photon
                     token,
                     _roomCode,
                     _serverSessionId,
-                    _serverTicketSigningKeys,
+                    _serverTicketSecret,
                     _serverJoinTicketLifetimeSeconds,
                     out RoomJoinTicketClaims claims))
             {

@@ -189,6 +189,8 @@ namespace Network
             OnAuthResult = null;
             UserId = 0;
             ResetCharacterState(true);
+            ResetRoomEvents();
+            ResetGameServerEvents();
         }
 
         internal void Tick()

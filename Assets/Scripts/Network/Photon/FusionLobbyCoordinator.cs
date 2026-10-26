@@ -75,7 +75,8 @@ namespace Network.Photon
                 return false;
             }
 
-            if (Manager.AssignSlot(player, ResolvePlayerName(player)))
+            ResolvePlayer(player, out string name, out int characterId, out byte characterClass);
+            if (Manager.AssignSlot(player, name, characterId, characterClass))
             {
                 error = string.Empty;
                 return true;
@@ -104,15 +105,21 @@ namespace Network.Photon
             return true;
         }
 
-        private string ResolvePlayerName(PlayerRef player)
+        /// <summary>Name, CharacterId and class come from the join ticket the backend signed.</summary>
+        private static void ResolvePlayer(PlayerRef player, out string name, out int characterId, out byte characterClass)
         {
             if (FusionLauncher.Active != null
                 && FusionLauncher.Active.TryResolvePlayerAdmission(player, out RoomJoinTicketClaims claims))
             {
-                return claims.displayName;
+                name = claims.displayName;
+                int.TryParse(claims.userId, out characterId);
+                characterClass = claims.characterClass;
+                return;
             }
 
-            return $"Player {player}";
+            name = $"Player {player}";
+            characterId = 0;
+            characterClass = 0;
         }
     }
 }
