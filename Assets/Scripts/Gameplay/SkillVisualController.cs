@@ -129,6 +129,22 @@ namespace Gameplay
                 skillPosition.localRotation *= Quaternion.Euler(0f, 0f, 180f);
         }
 
+        /// <summary>
+        /// Orbits SkillPos around its parent toward <paramref name="aim"/> (authored facing right),
+        /// so an aimed skill's effect points where the player aims.
+        /// </summary>
+        public void SetAim(Vector2 aim)
+        {
+            if (!_hasSkillPositionBasePosition || skillPosition == null || aim.sqrMagnitude < 0.0001f)
+                return;
+
+            Quaternion rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
+            Vector3 basePosition = _skillPositionBaseLocalPosition;
+            basePosition.x = Mathf.Abs(basePosition.x);
+            skillPosition.localPosition = rotation * basePosition;
+            skillPosition.localRotation = rotation * _skillPositionBaseLocalRotation;
+        }
+
         private static Quaternion GetVisualLocalRotation(
             SkillDefinition definition,
             bool facingLeft,

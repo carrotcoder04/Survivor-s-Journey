@@ -10,6 +10,7 @@ namespace Network.Photon
     /// Authoritative basic attack + four-skill casting for one player.
     /// Combat slot 0 = basic attack, 1..4 = hero skills 1..4 (skill index = slot - 1).
     /// The server validates unlock state, cooldown (tick timers), mana, targets and damage;
+    /// channeled skills keep ticking while their button is held and start their cooldown on release.
     /// the input-authority client only predicts the presentation of skills it believes are castable.
     /// PlayerMovement drives <see cref="SimulateTick"/> so combat and movement run in a fixed order.
     /// </summary>
@@ -47,8 +48,19 @@ namespace Network.Photon
         [Networked]
         private int _castSequence { get; set; }
 
+        [Networked]
+        private NetworkBool _channeling { get; set; }
+
+        [Networked]
+        private TickTimer _channelTickTimer { get; set; }
+
+        /// <summary>Last aim (or horizontal facing when not aiming); used by aimable skills.</summary>
+        [Networked]
+        private Vector2 _aimDirection { get; set; }
+
         private float _predictionUntil;
         private int _predictedSlot = -1;
+        private Vector2 _localAim;
 
         public HeroDefinition Hero => hero;
         public bool IsCastAnimationActive => _castActive;
@@ -60,6 +72,11 @@ namespace Network.Photon
             && !_castActive
             && Time.time < _predictionUntil;
         public SkillDefinition PredictedSkill => GetSkill(_predictedSlot);
+
+        /// <summary>The local player uses its own latest input so aiming feels immediate.</summary>
+        public Vector2 AimDirection => Object != null && Object.HasInputAuthority && _localAim != Vector2.zero
+            ? _localAim
+            : _aimDirection;
 
         private void Awake()
         {
@@ -73,6 +90,7 @@ namespace Network.Photon
             {
                 _activeSlot = -1;
                 _lastCastSlot = -1;
+                _aimDirection = Vector2.right;
             }
         }
 
@@ -121,12 +139,20 @@ namespace Network.Photon
         /// One combat tick. Runs on the server (authoritative) and on the input-authority client
         /// (prediction only; it never applies damage or spends mana).
         /// </summary>
-        public void SimulateTick(NetworkPlayerInput input, bool gameplayAllowed)
+        public void SimulateTick(NetworkPlayerInput input, bool hasInput, bool gameplayAllowed)
         {
-            if (HasStateAuthority && _castActive && _castTimer.ExpiredOrNotRunning(Runner))
-                EndCast();
-
             bool isDead = characterVitals != null && characterVitals.IsDead;
+            if (hasInput)
+                TrackAim(input);
+
+            if (HasStateAuthority && _castActive)
+            {
+                if (_channeling)
+                    UpdateChannel(input, hasInput);
+                else if (_castTimer.ExpiredOrNotRunning(Runner))
+                    EndCast();
+            }
+
             if (!gameplayAllowed || isDead)
             {
                 if (HasStateAuthority && _castActive)
@@ -147,6 +173,26 @@ namespace Network.Photon
                 PredictCast(slot);
         }
 
+        /// <summary>
+        /// Explicit aim wins; otherwise the horizontal move direction becomes the default aim
+        /// (not while casting, so moving during a channel does not turn the flames).
+        /// </summary>
+        private void TrackAim(NetworkPlayerInput input)
+        {
+            Vector2 aim;
+            if (input.Aim.sqrMagnitude > 0.0001f)
+                aim = input.Aim.normalized;
+            else if (!_castActive && Mathf.Abs(input.Move.x) > 0.01f)
+                aim = new Vector2(Mathf.Sign(input.Move.x), 0f);
+            else
+                return;
+
+            if (HasStateAuthority)
+                _aimDirection = aim;
+            else if (Object.HasInputAuthority && Runner.IsForward)
+                _localAim = aim;
+        }
+
         /// <summary>Skills take priority over the basic attack when several buttons are held.</summary>
         private int SelectRequestedSlot(NetworkPlayerInput input)
         {
@@ -165,7 +211,7 @@ namespace Network.Photon
             return skill != null
                 && IsSlotUnlocked(slot)
                 && _cooldowns[slot].ExpiredOrNotRunning(Runner)
-                && (characterVitals == null || characterVitals.CurrentMana >= skill.ManaCost);
+                && (characterVitals == null || characterVitals.CurrentMana >= CharacterSkillCaster.GetManaCost(skill));
         }
 
         private void TryCastAuthoritative(int slot)
@@ -175,14 +221,26 @@ namespace Network.Photon
                 return;
 
             int level = Mathf.Max(1, GetSkillLevel(slot));
-            if (!skillCaster.TryCastAuthoritative(skill, level, Random.value, out _))
+            if (!skillCaster.TryCastAuthoritative(skill, level, Random.value, _aimDirection, out _))
                 return;
 
-            float cooldown = ResolveCooldown(skill, level);
-            _cooldowns.Set(slot, cooldown > 0f ? TickTimer.CreateFromSeconds(Runner, cooldown) : TickTimer.None);
-            _cooldownDurations.Set(slot, cooldown);
             _lastCastSlot = slot;
             _castSequence++;
+
+            if (skill.Channeled)
+            {
+                // The press itself is the first tick; the cooldown waits until the channel ends.
+                _channeling = true;
+                _castActive = true;
+                _activeSlot = slot;
+                _castTimer = skill.MaxChannelDuration > 0f
+                    ? TickTimer.CreateFromSeconds(Runner, skill.MaxChannelDuration)
+                    : TickTimer.None;
+                _channelTickTimer = TickTimer.CreateFromSeconds(Runner, skill.ChannelTickInterval);
+                return;
+            }
+
+            StartCooldown(slot);
 
             if (skill.PlaysCastAnimation)
             {
@@ -190,6 +248,47 @@ namespace Network.Photon
                 _activeSlot = slot;
                 _castTimer = TickTimer.CreateFromSeconds(Runner, skill.CastDuration);
             }
+        }
+
+        /// <summary>
+        /// Server only. Ends the channel on release, max duration or missing mana; otherwise applies
+        /// one damage tick (mana + damage per tick) every ChannelTickInterval.
+        /// A tick without input (dropped packet) keeps the channel instead of treating it as a release.
+        /// </summary>
+        private void UpdateChannel(NetworkPlayerInput input, bool hasInput)
+        {
+            bool released = hasInput && !input.Buttons.IsSet(_activeSlot);
+            bool timedOut = _castTimer.IsRunning && _castTimer.Expired(Runner);
+            if (released || timedOut)
+            {
+                EndCast();
+                return;
+            }
+
+            if (!_channelTickTimer.ExpiredOrNotRunning(Runner))
+                return;
+
+            SkillDefinition skill = GetSkill(_activeSlot);
+            int level = Mathf.Max(1, GetSkillLevel(_activeSlot));
+            if (skill == null || skillCaster == null
+                || !skillCaster.TryCastAuthoritative(skill, level, Random.value, _aimDirection, out _))
+            {
+                EndCast();
+                return;
+            }
+
+            _channelTickTimer = TickTimer.CreateFromSeconds(Runner, skill.ChannelTickInterval);
+        }
+
+        private void StartCooldown(int slot)
+        {
+            SkillDefinition skill = GetSkill(slot);
+            if (skill == null)
+                return;
+
+            float cooldown = ResolveCooldown(skill, Mathf.Max(1, GetSkillLevel(slot)));
+            _cooldowns.Set(slot, cooldown > 0f ? TickTimer.CreateFromSeconds(Runner, cooldown) : TickTimer.None);
+            _cooldownDurations.Set(slot, cooldown);
         }
 
         private float ResolveCooldown(SkillDefinition skill, int level)
@@ -216,6 +315,13 @@ namespace Network.Photon
 
         private void EndCast()
         {
+            if (_channeling)
+            {
+                _channeling = false;
+                _channelTickTimer = TickTimer.None;
+                StartCooldown(_activeSlot);
+            }
+
             _castActive = false;
             _activeSlot = -1;
             _castTimer = TickTimer.None;

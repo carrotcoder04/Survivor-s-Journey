@@ -76,6 +76,12 @@ namespace Gameplay.Data
         [Header("End of match")]
         [SerializeField, Min(2f)] private float resultScreenSeconds = 10f;
 
+        [Header("Testing (temporary)")]
+        [Tooltip("Every skill costs no mana. Turn off for real balancing.")]
+        [SerializeField] private bool freeSkillMana = true;
+
+        public bool FreeSkillMana => freeSkillMana;
+
         public IReadOnlyList<WaveDefinition> Waves => waves;
         public IReadOnlyList<EnemyDefinition> EnemyCatalog => enemyCatalog;
         public float FirstWaveDelaySeconds => firstWaveDelaySeconds;

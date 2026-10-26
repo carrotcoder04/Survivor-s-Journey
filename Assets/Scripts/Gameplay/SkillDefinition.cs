@@ -80,6 +80,20 @@ namespace Gameplay
         [Tooltip("Basic attack only fires when a target is inside the hit radius.")]
         [SerializeField] private bool requiresTarget;
 
+        [Header("Channel (hold to cast)")]
+        [Tooltip("Hold the button to keep casting. Mana Cost and Base Damage apply per tick; Cooldown starts on release.")]
+        [SerializeField] private bool channeled;
+        [Tooltip("Seconds between damage ticks while channeling. The first tick fires on press.")]
+        [SerializeField, Min(0.05f)] private float channelTickInterval = 0.25f;
+        [Tooltip("Maximum channel time in seconds. 0 = until released or out of mana.")]
+        [SerializeField, Min(0f)] private float maxChannelDuration;
+
+        [Header("Aim")]
+        [Tooltip("Aim by dragging from the skill button (or toward the mouse for the keyboard key). The VFX and hitbox turn with the aim.")]
+        [SerializeField] private bool aimable;
+        [Tooltip("Aimable only: distance from the skill pivot to the hit center along the aim direction.")]
+        [SerializeField, Min(0f)] private float aimHitDistance = 1f;
+
         [Header("Skill Level (1-4)")]
         [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
         [SerializeField, Min(0f)] private float damageBonusPerLevel = 0.25f;
@@ -95,6 +109,11 @@ namespace Gameplay
         public float AttackPowerMultiplier => Mathf.Max(0f, attackPowerMultiplier);
         public bool UseAttackSpeedAsCooldown => useAttackSpeedAsCooldown;
         public bool RequiresTarget => requiresTarget;
+        public bool Channeled => channeled;
+        public bool Aimable => aimable;
+        public float AimHitDistance => Mathf.Max(0f, aimHitDistance);
+        public float ChannelTickInterval => Mathf.Max(0.05f, channelTickInterval);
+        public float MaxChannelDuration => Mathf.Max(0f, maxChannelDuration);
         public GameObject VisualPrefab => visualPrefab;
         public SkillVisualAnchor Anchor => anchor;
         public SkillVisualSpace Space => space;

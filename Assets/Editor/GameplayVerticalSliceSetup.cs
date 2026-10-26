@@ -19,7 +19,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Idempotent setup for the co-op vertical slice. It reuses existing assets only:
 /// - enemy / loot art prefabs under Assets/Clone get NetworkObject + gameplay components in place,
-/// - Hero 1 keeps Fire Blow (Resources/Skill1.asset) as Skill 1 and existing VFX prefabs for the rest,
+/// - Hero 1 keeps Fire Blow (Resources/Skill 1.asset) as Skill 1 and existing VFX prefabs for the rest,
 /// - the HUD is wired onto the existing Multiplayer scene and SkillButton prefabs.
 /// All numbers it writes are TEMPORARY balancing placeholders (see Documentation/ProjectStatus.md).
 /// Run from the menu or batchmode: -executeMethod GameplayVerticalSliceSetup.RunBatch
@@ -113,9 +113,9 @@ public static class GameplayVerticalSliceSetup
 
     private static HeroDefinition SetupHero()
     {
-        SkillDefinition fireBlow = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Resources/Skill1.asset");
+        SkillDefinition fireBlow = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Resources/Skill 1.asset");
         if (fireBlow == null)
-            Report.Add("ERROR Resources/Skill1.asset (Fire Blow) is missing.");
+            Report.Add("ERROR Resources/Skill 1.asset (Fire Blow) is missing.");
         else
             SetSkillFields(fireBlow, new Dictionary<string, object> { ["displayName"] = "Fire Blow" });
 
@@ -189,7 +189,7 @@ public static class GameplayVerticalSliceSetup
         skills.GetArrayElementAtIndex(3).objectReferenceValue = ultimate;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(hero);
-        Report.Add("Hero1: basic=FireHit_Melee VFX, S1=Fire Blow (Skill1.asset), S2=Skill_Slash.asset, S3=BSlime_fireExplo_6x6, S4=BSlime_fireExplo_8x8.");
+        Report.Add("Hero1: basic=FireHit_Melee VFX, S1=Fire Blow (Skill 1.asset), S2=Skill_Slash.asset, S3=BSlime_fireExplo_6x6, S4=BSlime_fireExplo_8x8.");
         return hero;
     }
 

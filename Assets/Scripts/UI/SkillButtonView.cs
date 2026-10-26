@@ -1,17 +1,19 @@
 using Gameplay.Progression;
 using Network.Photon;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Gameplay.UI
 {
     /// <summary>
     /// Binds one existing SkillButton / BasicAttackButton prefab instance to the local player's
-    /// replicated combat state: unlock, level ring (1-4), mana cost and real cooldown. Clicking only
-    /// sends input; the "+" button only requests a level-up option the server already offered.
+    /// replicated combat state: unlock, level ring (1-4), mana cost and real cooldown. Pressing only
+    /// sends input (held while the pointer is down, for channeled skills); the "+" button only
+    /// requests a level-up option the server already offered.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class SkillButtonView : MonoBehaviour
+    public sealed class SkillButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
         [Tooltip("0 = basic attack, 1..4 = Skill 1..4")]
         [SerializeField, Range(0, 4)] private int combatSlot = 1;
@@ -23,10 +25,14 @@ namespace Gameplay.UI
         [SerializeField] private Button upgradeButton;
 
         private static readonly Color LockedTint = new Color(0.35f, 0.35f, 0.35f, 1f);
+        // Screen pixels the pointer must leave the button center before the drag counts as aiming.
+        private const float AimDeadZonePixels = 20f;
+
         private static readonly Color NoManaTint = new Color(0.45f, 0.55f, 1f, 1f);
 
         private int _renderedLevel = -1;
         private int _upgradeOptionIndex = -1;
+        private bool _held;
 
         public int CombatSlot => combatSlot;
 
@@ -40,7 +46,6 @@ namespace Gameplay.UI
         {
             if (button == null)
                 button = GetComponent<Button>();
-            button?.onClick.AddListener(HandleClicked);
             upgradeButton?.onClick.AddListener(HandleUpgradeClicked);
             if (upgradeButton != null)
                 upgradeButton.gameObject.SetActive(false);
@@ -48,7 +53,6 @@ namespace Gameplay.UI
 
         private void OnDestroy()
         {
-            button?.onClick.RemoveListener(HandleClicked);
             upgradeButton?.onClick.RemoveListener(HandleUpgradeClicked);
         }
 
@@ -73,7 +77,7 @@ namespace Gameplay.UI
                 if (skill != null && skill.Icon != null)
                     icon.sprite = skill.Icon;
                 bool hasMana = local.Controller.Vitals == null || skill == null
-                    || local.Controller.Vitals.CurrentMana >= skill.ManaCost;
+                    || local.Controller.Vitals.CurrentMana >= CharacterSkillCaster.GetManaCost(skill);
                 icon.color = !unlocked ? LockedTint : hasMana ? Color.white : NoManaTint;
             }
 
@@ -128,9 +132,45 @@ namespace Gameplay.UI
                 upgradeButton.gameObject.SetActive(visible);
         }
 
-        private void HandleClicked()
+        public void OnPointerDown(PointerEventData eventData)
         {
-            FusionInputCollector.PressFromUi((PlayerInputButton)combatSlot);
+            if (button != null && !button.IsInteractable())
+                return;
+
+            SetHeld(true);
+        }
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            SetHeld(false);
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_held)
+                return;
+
+            Vector2 center = RectTransformUtility.WorldToScreenPoint(eventData.pressEventCamera, transform.position);
+            Vector2 offset = eventData.position - center;
+            FusionInputCollector.SetUiAim(offset.sqrMagnitude > AimDeadZonePixels * AimDeadZonePixels
+                ? offset
+                : Vector2.zero);
+        }
+
+        private void OnDisable()
+        {
+            SetHeld(false);
+        }
+
+        private void SetHeld(bool held)
+        {
+            if (_held == held)
+                return;
+
+            _held = held;
+            FusionInputCollector.SetUiHeld((PlayerInputButton)combatSlot, held);
+            if (!held)
+                FusionInputCollector.SetUiAim(Vector2.zero);
         }
 
         private void HandleUpgradeClicked()

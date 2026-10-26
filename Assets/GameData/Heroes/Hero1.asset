@@ -15,7 +15,7 @@ MonoBehaviour:
   heroName: Hero 1
   basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
   skills:
-  - {fileID: 11400000, guid: e03dc4478bb75ca449697012bef93392, type: 2}
+  - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
   - {fileID: 11400000, guid: b7e2d1c48a6f4e3d9c1b5a7f0e2d8c6b, type: 2}
   - {fileID: 11400000, guid: d2073bde881713a4eaa5c284d285b446, type: 2}
   - {fileID: 11400000, guid: 46c272f0e0363ac488339fa191d7d353, type: 2}

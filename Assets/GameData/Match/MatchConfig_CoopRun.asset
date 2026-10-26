@@ -287,3 +287,4 @@ MonoBehaviour:
   pickupRadius: 0.3
   dropLifetimeSeconds: 90
   resultScreenSeconds: 10
+  freeSkillMana: 1

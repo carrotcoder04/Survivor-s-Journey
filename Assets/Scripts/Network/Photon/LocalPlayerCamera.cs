@@ -10,10 +10,15 @@ namespace Network.Photon
     /// </summary>
     public static class LocalPlayerCamera
     {
+        /// <summary>The local player's root, used for mouse aiming.</summary>
+        public static Transform Target { get; private set; }
+
         public static void Follow(Transform target)
         {
             if (target == null)
                 return;
+
+            Target = target;
 
             CinemachineVirtualCamera virtualCamera = Object.FindFirstObjectByType<CinemachineVirtualCamera>();
             if (virtualCamera != null)

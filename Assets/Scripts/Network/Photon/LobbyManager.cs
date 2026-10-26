@@ -25,7 +25,7 @@ namespace Network.Photon
     public sealed class LobbyManager : NetworkBehaviour
     {
         public const int MaxPlayers = 4;
-        public const int MinimumPlayersToStart = 2;
+        public const int MinimumPlayersToStart = 1;
 
         [Networked, Capacity(MaxPlayers)]
         public NetworkArray<LobbyPlayerData> Players => default;

@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Skill1
+  m_Name: Skill 1
   m_EditorClassIdentifier: 
   displayName: Fire Blow
   icon: {fileID: 0}
@@ -21,9 +21,9 @@ MonoBehaviour:
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 1
-  manaCost: 20
+  manaCost: 5
   cooldown: 2
-  baseDamage: 30
+  baseDamage: 10
   castDuration: 1
   hitRadius: 1.25
   targetLayers:
@@ -36,5 +36,10 @@ MonoBehaviour:
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
   requiresTarget: 0
+  channeled: 1
+  channelTickInterval: 0.25
+  maxChannelDuration: 0
+  aimable: 1
+  aimHitDistance: 1
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

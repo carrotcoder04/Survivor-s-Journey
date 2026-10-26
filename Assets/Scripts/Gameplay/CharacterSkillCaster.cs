@@ -40,6 +40,15 @@ namespace Gameplay
             EnsureTargetBuffer();
         }
 
+        /// <summary>Mana actually charged for <paramref name="skill"/> (zero while MatchConfig.FreeSkillMana is on).</summary>
+        public static float GetManaCost(SkillDefinition skill)
+        {
+            if (skill == null || (MatchDirector.Config != null && MatchDirector.Config.FreeSkillMana))
+                return 0f;
+
+            return skill.ManaCost;
+        }
+
         public bool TryCastAuthoritative(float criticalRoll, out SkillCastResult result)
         {
             return TryCastAuthoritative(skillDefinition, 1, criticalRoll, out result);
@@ -55,6 +64,17 @@ namespace Gameplay
             float criticalRoll,
             out SkillCastResult result)
         {
+            return TryCastAuthoritative(skill, skillLevel, criticalRoll, Vector2.zero, out result);
+        }
+
+        /// <param name="aim">Aim direction for aimable skills; zero uses the skill's default hit center.</param>
+        public bool TryCastAuthoritative(
+            SkillDefinition skill,
+            int skillLevel,
+            float criticalRoll,
+            Vector2 aim,
+            out SkillCastResult result)
+        {
             CacheReferences();
             EnsureTargetBuffer();
             result = default;
@@ -65,11 +85,11 @@ namespace Gameplay
             if (skill == null || stats == null || vitals == null || vitals.IsDead)
                 return false;
 
-            ResolveTargets(skill);
+            ResolveTargets(skill, aim);
             if (skill.RequiresTarget && _targets.Count == 0)
                 return false;
 
-            if (!vitals.TrySpendMana(skill.ManaCost))
+            if (!vitals.TrySpendMana(GetManaCost(skill)))
                 return false;
 
             CharacterVitals firstTarget = null;
@@ -99,7 +119,7 @@ namespace Gameplay
             CacheReferences();
             EnsureTargetBuffer();
             return skill != null && SkillTargetResolver.ResolveClosest(
-                GetHitCenter(skill),
+                GetHitCenter(skill, Vector2.zero),
                 skill.HitRadius,
                 skill.TargetLayers.value,
                 transform.root,
@@ -129,10 +149,10 @@ namespace Gameplay
             return new DamageResult(damage.Amount * multiplier, damage.IsCritical);
         }
 
-        private void ResolveTargets(SkillDefinition skill)
+        private void ResolveTargets(SkillDefinition skill, Vector2 aim)
         {
             _targets.Clear();
-            Vector2 center = GetHitCenter(skill);
+            Vector2 center = GetHitCenter(skill, aim);
             if (skill.Targeting == SkillTargeting.AllInRadius)
             {
                 SkillTargetResolver.ResolveAll(
@@ -158,12 +178,22 @@ namespace Gameplay
                 _targets.Add(closest);
         }
 
-        private Vector2 GetHitCenter(SkillDefinition skill)
+        private Vector2 GetHitCenter(SkillDefinition skill, Vector2 aim)
         {
+            Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
+            if (skill.Aimable && aim.sqrMagnitude > 0.0001f)
+            {
+                // SkillPos orbits its parent with the aim, so the parent is the stable pivot.
+                Transform pivot = skillPosition != null && skillPosition.parent != null
+                    ? skillPosition.parent
+                    : transform;
+                return (Vector2)pivot.position + aim.normalized * skill.AimHitDistance + skill.HitOffset;
+            }
+
             Transform origin = hitOrigin != null
                 ? hitOrigin
-                : _playerController != null && _playerController.SkillPosition != null
-                    ? _playerController.SkillPosition
+                : skillPosition != null
+                    ? skillPosition
                     : transform;
 
             return origin.position + (Vector3)skill.HitOffset;

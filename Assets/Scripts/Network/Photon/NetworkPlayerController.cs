@@ -22,6 +22,8 @@ namespace Network.Photon
     public struct NetworkPlayerInput : INetworkInput
     {
         public Vector2 Move;
+        /// <summary>Normalized skill aim direction, or zero when the player is not aiming.</summary>
+        public Vector2 Aim;
         public NetworkButtons Buttons;
     }
 

@@ -15,7 +15,7 @@ MonoBehaviour:
   displayName: 
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 0}
+  visualPrefab: {fileID: 1709254077376921, guid: 3734bf4d69c2fad4b867b11584543801, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}

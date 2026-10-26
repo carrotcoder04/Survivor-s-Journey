@@ -425,7 +425,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f81d0a4c9e6b4d8aaf1f2c7b3e5d9012, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  skillDefinition: {fileID: 11400000, guid: e03dc4478bb75ca449697012bef93392, type: 2}
+  skillDefinition: {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
   skillPosition: {fileID: 1646130971580375541}
   effectContainer: {fileID: 1646130971580375541}
   initialPoolSize: 1
@@ -580,7 +580,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b7524b18d524d71babc59708c87b108, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  skillDefinition: {fileID: 11400000, guid: e03dc4478bb75ca449697012bef93392, type: 2}
+  skillDefinition: {fileID: 11400000, guid: d2073bde881713a4eaa5c284d285b446, type: 2}
   stats: {fileID: 777000000000000003}
   vitals: {fileID: 777000000000000004}
   visualController: {fileID: 777000000000000002}
@@ -599,10 +599,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hero: {fileID: 11400000, guid: 1284a2be6902ef6409166890023ad059, type: 2}
-  skillCaster: {fileID: 0}
-  characterStats: {fileID: 0}
-  characterVitals: {fileID: 0}
-  progression: {fileID: 0}
+  skillCaster: {fileID: 777000000000000005}
+  characterStats: {fileID: 777000000000000003}
+  characterVitals: {fileID: 777000000000000004}
+  progression: {fileID: 3206180817199548605}
 --- !u!1 &870000000000000701
 GameObject:
   m_ObjectHideFlags: 0

@@ -85,14 +85,14 @@ namespace Network.Photon
             if ((!HasStateAuthority && !Object.HasInputAuthority) || rb == null || Runner == null)
                 return;
 
-            TryGetPlayerInput(out NetworkPlayerInput playerInput);
+            bool hasInput = TryGetPlayerInput(out NetworkPlayerInput playerInput);
             bool gameplayAllowed = MatchDirector.IsGameplayRunning;
             Vector2 input = gameplayAllowed ? Vector2.ClampMagnitude(playerInput.Move, 1f) : Vector2.zero;
 
             if (animationController != null)
                 animationController.SetMovementInput(input);
 
-            combat?.SimulateTick(playerInput, gameplayAllowed);
+            combat?.SimulateTick(playerInput, hasInput, gameplayAllowed);
 
             if (characterVitals != null && characterVitals.IsDead)
             {
@@ -217,6 +217,9 @@ namespace Network.Photon
 
             bool shouldPresentSkill = isCastActive || isPredictingSkill;
             SkillDefinition presentedSkill = isCastActive ? combat.ActiveSkill : combat.PredictedSkill;
+            animationController.SetSkillAim(shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable
+                ? combat.AimDirection
+                : Vector2.zero);
             if (shouldPresentSkill && !_renderedSkillActive)
             {
                 if (isCastActive)

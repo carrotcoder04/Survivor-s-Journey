@@ -42,6 +42,7 @@ namespace Gameplay
         private bool _isStateAuthority = true;
         private bool _isSkillFacingLocked;
         private bool _skillFacingFlipX;
+        private Vector2 _skillAim;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
@@ -104,8 +105,12 @@ namespace Gameplay
                 visualVelocity = _movementInput;
 
             IsMoving = visualVelocity.sqrMagnitude > movementThreshold * movementThreshold;
+            ApplyAimFacing();
             UpdateFacing(visualVelocity);
-            _skillVisualController?.SetFacing(IsFacingLeft);
+            if (_skillAim != Vector2.zero)
+                _skillVisualController?.SetAim(_skillAim);
+            else
+                _skillVisualController?.SetFacing(IsFacingLeft);
             _lastPosition = transform.position;
         }
 
@@ -130,6 +135,13 @@ namespace Gameplay
             ApplyNetworkState(state);
             BeginSkillPresentation(skill);
             return true;
+        }
+
+        /// <summary>Aim of the skill being presented; zero when the skill is not aimed.</summary>
+        public void SetSkillAim(Vector2 aim)
+        {
+            _skillAim = aim;
+            ApplyAimFacing();
         }
 
         public void SetSkillAttackHeld(bool isHeld)
@@ -274,6 +286,17 @@ namespace Gameplay
         {
             _skillFacingFlipX = spriteRenderer != null && spriteRenderer.flipX;
             _isSkillFacingLocked = true;
+            ApplyAimFacing();
+        }
+
+        /// <summary>While an aimed skill is active the body faces the aim side.</summary>
+        private void ApplyAimFacing()
+        {
+            if (!_isSkillFacingLocked || Mathf.Abs(_skillAim.x) <= 0.01f)
+                return;
+
+            bool aimLeft = _skillAim.x < 0f;
+            _skillFacingFlipX = aimLeft ? flipXWhenMovingLeft : !flipXWhenMovingLeft;
         }
 
         private Vector2 GetVisualVelocity()
