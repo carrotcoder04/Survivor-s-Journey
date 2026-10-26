@@ -12,10 +12,11 @@ using UnityEngine.UI;
 namespace Network.Editor
 {
     /// <summary>
-    /// Menu: Tools > Network > Setup Services &amp; Login Scene
+    /// Menu: Tools > Network > Setup Services &amp; Boot/Auth Scenes
     /// Tạo (hoặc cập nhật) các asset GameServices, NetworkManager, ServerEnvironment, LanguageManager, Language,
-    /// dựng scene Login và đặt nó đầu tiên trong Build Settings. Chạy lại nhiều lần được: asset có sẵn chỉ được bổ sung,
-    /// riêng scene Login được dựng lại.
+    /// dựng scene Boot (kết nối) và Auth (đăng nhập, đăng ký, tạo nhân vật), đặt chúng đầu tiên trong Build Settings.
+    /// Chạy lại nhiều lần được: asset có sẵn chỉ được bổ sung key còn thiếu (kể cả sau khi tải lại bản dịch
+    /// từ Google Sheet), riêng hai scene được dựng lại.
     /// </summary>
     public static class NetworkServicesSetup
     {
@@ -26,8 +27,17 @@ namespace Network.Editor
         private const string DevEnvironmentPath = ServicesFolder + "/ServerEnvironment_Dev.asset";
         private const string ReleaseEnvironmentPath = ServicesFolder + "/ServerEnvironment_Release.asset";
         private const string LanguageManagerPath = LocalizationsFolder + "/LanguageManager.asset";
-        private const string LoginScenePath = "Assets/Scenes/Login.unity";
+        private const string BootScenePath = "Assets/Scenes/Boot.unity";
+        private const string AuthScenePath = "Assets/Scenes/Auth.unity";
+        // Scene cũ gộp kết nối + đăng nhập, đã tách thành Boot và Auth.
+        private const string LegacyLoginScenePath = "Assets/Scenes/Login.unity";
+        private const string BackgroundSpritePath = "Assets/Clone/Sprite/LoginBg.asset";
+        private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.6f);
+        private static readonly Color BackgroundColor = new Color(0.08f, 0.09f, 0.12f, 1f);
         private const string LanguagePrefsKey = "Survivor.Language";
+        // Khớp giới hạn của server (AuthState).
+        private const int MaxUsernameLength = 20;
+        private const int MaxPasswordLength = 64;
         private const string DefaultHost = "127.0.0.1";
         private const int DefaultPort = 6787;
 
@@ -44,9 +54,24 @@ namespace Network.Editor
             { TextKeys.AuthRegister, "Đăng ký" },
             { TextKeys.AuthUsername, "Tên đăng nhập" },
             { TextKeys.AuthPassword, "Mật khẩu" },
+            { TextKeys.AuthConfirmPassword, "Nhập lại mật khẩu" },
+            { TextKeys.AuthPasswordMismatch, "Mật khẩu nhập lại không khớp" },
+            { TextKeys.AuthInvalidUsername, "Tên đăng nhập phải dài 4-20 ký tự, chỉ gồm chữ thường, số và dấu _" },
+            { TextKeys.AuthInvalidPassword, "Mật khẩu phải dài từ {0} đến {1} ký tự" },
+            { TextKeys.AuthRemember, "Ghi nhớ tên đăng nhập" },
+            { TextKeys.AuthShowPassword, "Hiện" },
+            { TextKeys.AuthHidePassword, "Ẩn" },
+            { TextKeys.AuthProcessing, "Đang xử lý..." },
+            { TextKeys.BootLoading, "Đang tải..." },
             { TextKeys.CharacterName, "Tên nhân vật" },
             { TextKeys.CharacterCreate, "Tạo nhân vật" },
             { TextKeys.CharacterLoading, "Đang tải nhân vật..." },
+            { TextKeys.CharacterInvalidName, "Tên nhân vật phải dài 3-16 ký tự, chỉ gồm chữ, số và dấu _" },
+            { TextKeys.CharacterClassTitle, "Chọn hệ" },
+            { TextKeys.ClassWarrior, "Chiến binh" },
+            { TextKeys.ClassMage, "Pháp sư" },
+            { TextKeys.ClassArcher, "Xạ thủ" },
+            { TextKeys.ClassAssassin, "Sát thủ" },
         };
 
         private static readonly Dictionary<string, string> English = new Dictionary<string, string>
@@ -62,12 +87,27 @@ namespace Network.Editor
             { TextKeys.AuthRegister, "Register" },
             { TextKeys.AuthUsername, "Username" },
             { TextKeys.AuthPassword, "Password" },
+            { TextKeys.AuthConfirmPassword, "Confirm password" },
+            { TextKeys.AuthPasswordMismatch, "Passwords do not match" },
+            { TextKeys.AuthInvalidUsername, "Username must be 4-20 characters: lowercase letters, digits and _" },
+            { TextKeys.AuthInvalidPassword, "Password must be {0} to {1} characters long" },
+            { TextKeys.AuthRemember, "Remember username" },
+            { TextKeys.AuthShowPassword, "Show" },
+            { TextKeys.AuthHidePassword, "Hide" },
+            { TextKeys.AuthProcessing, "Processing..." },
+            { TextKeys.BootLoading, "Loading..." },
             { TextKeys.CharacterName, "Character name" },
             { TextKeys.CharacterCreate, "Create character" },
             { TextKeys.CharacterLoading, "Loading character..." },
+            { TextKeys.CharacterInvalidName, "Character name must be 3-16 characters: letters, digits and _ only" },
+            { TextKeys.CharacterClassTitle, "Choose a class" },
+            { TextKeys.ClassWarrior, "Warrior" },
+            { TextKeys.ClassMage, "Mage" },
+            { TextKeys.ClassArcher, "Archer" },
+            { TextKeys.ClassAssassin, "Assassin" },
         };
 
-        [MenuItem("Tools/Network/Setup Services & Login Scene")]
+        [MenuItem("Tools/Network/Setup Services & Boot/Auth Scenes")]
         public static void Setup()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -86,8 +126,9 @@ namespace Network.Editor
             CreateGameServices(languageManager, networkManager);
 
             AssetDatabase.SaveAssets();
-            CreateLoginScene();
-            AddLoginSceneFirst();
+            CreateBootScene();
+            CreateAuthScene();
+            AddScenesFirst(BootScenePath, AuthScenePath);
             Debug.Log("[NetworkServicesSetup] Xong. Địa chỉ server sửa ở " + DevEnvironmentPath + " / " + ReleaseEnvironmentPath);
         }
 
@@ -170,10 +211,129 @@ namespace Network.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void CreateLoginScene()
+        private static void CreateBootScene()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var canvas = CreateCanvas();
+            var resources = GetUiResources();
+            CreateBackground(canvas);
 
+            var root = CreateColumn("Boot", canvas, resources, new Vector2(900, 560));
+            root.GetComponent<Image>().color = Color.clear;
+            CreateBanner(root);
+            var title = CreateText("Title", root, "Survivor's Journey", 64);
+            title.GetComponent<LayoutElement>().preferredHeight = 100;
+            var progressFill = CreateProgressBar(root);
+            var status = CreateText("Status", root, Vietnamese[TextKeys.ConnectConnecting], 30);
+            status.GetComponent<LayoutElement>().preferredHeight = 90;
+            var retryButton = CreateButton(root, resources, "RetryButton", Vietnamese[TextKeys.ConnectRetry]);
+
+            var controller = new GameObject("BootController").AddComponent<BootController>();
+            var so = new SerializedObject(controller);
+            so.FindProperty("progressFill").objectReferenceValue = progressFill;
+            so.FindProperty("statusText").objectReferenceValue = status;
+            so.FindProperty("retryButton").objectReferenceValue = retryButton;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, BootScenePath);
+        }
+
+        private static void CreateAuthScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var canvas = CreateCanvas();
+            var resources = GetUiResources();
+            CreateBackground(canvas);
+
+            var root = CreateColumn("Auth", canvas, resources, new Vector2(720, 860));
+            var title = CreateText("Title", root, "Survivor's Journey", 52);
+            title.GetComponent<LayoutElement>().preferredHeight = 90;
+
+            var tabs = CreateRow("Tabs", root, 70);
+            var loginTab = CreateButton(tabs, resources, "LoginTab", Vietnamese[TextKeys.AuthLogin]);
+            var registerTab = CreateButton(tabs, resources, "RegisterTab", Vietnamese[TextKeys.AuthRegister]);
+
+            var loginPanel = CreateColumn("LoginPanel", root, resources, Vector2.zero, withBackground: false);
+            var loginUsername = CreateInput(loginPanel, resources, "Username", Vietnamese[TextKeys.AuthUsername], InputField.ContentType.Standard);
+            loginUsername.characterLimit = MaxUsernameLength;
+            var (loginPassword, loginShow) = CreatePasswordRow(loginPanel, resources, "Password", Vietnamese[TextKeys.AuthPassword]);
+            var remember = CreateToggle(loginPanel, resources, "Remember", Vietnamese[TextKeys.AuthRemember]);
+            var loginButton = CreateButton(loginPanel, resources, "LoginButton", Vietnamese[TextKeys.AuthLogin]);
+
+            var registerPanel = CreateColumn("RegisterPanel", root, resources, Vector2.zero, withBackground: false);
+            var registerUsername = CreateInput(registerPanel, resources, "Username", Vietnamese[TextKeys.AuthUsername], InputField.ContentType.Standard);
+            registerUsername.characterLimit = MaxUsernameLength;
+            var (registerPassword, registerShow) = CreatePasswordRow(registerPanel, resources, "Password", Vietnamese[TextKeys.AuthPassword]);
+            var registerConfirm = CreateInput(registerPanel, resources, "ConfirmPassword", Vietnamese[TextKeys.AuthConfirmPassword], InputField.ContentType.Password);
+            registerConfirm.characterLimit = MaxPasswordLength;
+            var registerButton = CreateButton(registerPanel, resources, "RegisterButton", Vietnamese[TextKeys.AuthRegister]);
+            registerPanel.gameObject.SetActive(false);
+
+            var characterPanel = CreateColumn("CharacterPanel", root, resources, Vector2.zero, withBackground: false);
+            var characterTitle = CreateText("Title", characterPanel, Vietnamese[TextKeys.CharacterCreate], 36);
+            characterTitle.GetComponent<LayoutElement>().preferredHeight = 60;
+            var characterName = CreateInput(characterPanel, resources, "CharacterName", Vietnamese[TextKeys.CharacterName], InputField.ContentType.Standard);
+            characterName.characterLimit = 16;
+            var classTitle = CreateText("ClassTitle", characterPanel, Vietnamese[TextKeys.CharacterClassTitle], 28);
+            classTitle.GetComponent<LayoutElement>().preferredHeight = 40;
+            var classRow = CreateRow("Classes", characterPanel, 70);
+            // Theo đúng thứ tự enum CharacterClass.
+            var classButtons = new[]
+            {
+                CreateButton(classRow, resources, "Warrior", Vietnamese[TextKeys.ClassWarrior]),
+                CreateButton(classRow, resources, "Mage", Vietnamese[TextKeys.ClassMage]),
+                CreateButton(classRow, resources, "Archer", Vietnamese[TextKeys.ClassArcher]),
+                CreateButton(classRow, resources, "Assassin", Vietnamese[TextKeys.ClassAssassin]),
+            };
+            var createButton = CreateButton(characterPanel, resources, "CreateCharacterButton", Vietnamese[TextKeys.CharacterCreate]);
+            characterPanel.gameObject.SetActive(false);
+
+            var status = CreateText("Status", root, string.Empty, 26);
+            status.GetComponent<LayoutElement>().preferredHeight = 110;
+
+            var controller = new GameObject("AuthController").AddComponent<AuthController>();
+            var so = new SerializedObject(controller);
+            so.FindProperty("loginTabButton").objectReferenceValue = loginTab;
+            so.FindProperty("registerTabButton").objectReferenceValue = registerTab;
+            so.FindProperty("loginPanel").objectReferenceValue = loginPanel.gameObject;
+            so.FindProperty("loginUsernameInput").objectReferenceValue = loginUsername;
+            so.FindProperty("loginPasswordInput").objectReferenceValue = loginPassword;
+            so.FindProperty("loginShowPasswordButton").objectReferenceValue = loginShow;
+            so.FindProperty("rememberToggle").objectReferenceValue = remember;
+            so.FindProperty("loginButton").objectReferenceValue = loginButton;
+            so.FindProperty("registerPanel").objectReferenceValue = registerPanel.gameObject;
+            so.FindProperty("registerUsernameInput").objectReferenceValue = registerUsername;
+            so.FindProperty("registerPasswordInput").objectReferenceValue = registerPassword;
+            so.FindProperty("registerConfirmInput").objectReferenceValue = registerConfirm;
+            so.FindProperty("registerShowPasswordButton").objectReferenceValue = registerShow;
+            so.FindProperty("registerButton").objectReferenceValue = registerButton;
+            so.FindProperty("characterPanel").objectReferenceValue = characterPanel.gameObject;
+            so.FindProperty("characterNameInput").objectReferenceValue = characterName;
+            so.FindProperty("createCharacterButton").objectReferenceValue = createButton;
+            var classButtonsProperty = so.FindProperty("classButtons");
+            classButtonsProperty.arraySize = classButtons.Length;
+            for (int i = 0; i < classButtons.Length; i++)
+                classButtonsProperty.GetArrayElementAtIndex(i).objectReferenceValue = classButtons[i];
+            so.FindProperty("tabsRoot").objectReferenceValue = tabs.gameObject;
+            so.FindProperty("statusText").objectReferenceValue = status;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            EditorSceneManager.SaveScene(scene, AuthScenePath);
+        }
+
+        /// <summary>Đặt các scene lên đầu Build Settings theo thứ tự truyền vào, bỏ scene Login cũ.</summary>
+        private static void AddScenesFirst(params string[] paths)
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            scenes.RemoveAll(s => s.path == LegacyLoginScenePath || System.Array.IndexOf(paths, s.path) >= 0);
+            for (int i = 0; i < paths.Length; i++)
+                scenes.Insert(i, new EditorBuildSettingsScene(paths[i], true));
+
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+
+        private static Transform CreateCanvas()
+        {
             var eventSystem = new GameObject("EventSystem");
             eventSystem.AddComponent<EventSystem>();
             eventSystem.AddComponent<StandaloneInputModule>();
@@ -186,52 +346,101 @@ namespace Network.Editor
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             canvasObject.AddComponent<GraphicRaycaster>();
-
-            var resources = GetUiResources();
-            var root = CreateColumn("Login", canvasObject.transform, resources, new Vector2(640, 720));
-
-            var title = CreateText("Title", root, "Survivor's Journey", 56);
-            title.GetComponent<LayoutElement>().preferredHeight = 100;
-
-            var authPanel = CreateColumn("AuthPanel", root, resources, Vector2.zero, withBackground: false);
-            var username = CreateInput(authPanel, resources, TextKeys.AuthUsername, Vietnamese[TextKeys.AuthUsername], InputField.ContentType.Standard);
-            var password = CreateInput(authPanel, resources, TextKeys.AuthPassword, Vietnamese[TextKeys.AuthPassword], InputField.ContentType.Password);
-            var loginButton = CreateButton(authPanel, resources, "LoginButton", Vietnamese[TextKeys.AuthLogin]);
-            var registerButton = CreateButton(authPanel, resources, "RegisterButton", Vietnamese[TextKeys.AuthRegister]);
-
-            var characterPanel = CreateColumn("CharacterPanel", root, resources, Vector2.zero, withBackground: false);
-            var characterName = CreateInput(characterPanel, resources, TextKeys.CharacterName, Vietnamese[TextKeys.CharacterName], InputField.ContentType.Standard);
-            var createButton = CreateButton(characterPanel, resources, "CreateCharacterButton", Vietnamese[TextKeys.CharacterCreate]);
-            characterPanel.gameObject.SetActive(false);
-
-            var status = CreateText("Status", root, string.Empty, 28);
-            status.GetComponent<LayoutElement>().preferredHeight = 120;
-            var retryButton = CreateButton(root, resources, "RetryButton", Vietnamese[TextKeys.ConnectRetry]);
-            retryButton.gameObject.SetActive(false);
-
-            var controller = new GameObject("LoginController").AddComponent<LoginController>();
-            var so = new SerializedObject(controller);
-            so.FindProperty("authPanel").objectReferenceValue = authPanel.gameObject;
-            so.FindProperty("usernameInput").objectReferenceValue = username;
-            so.FindProperty("passwordInput").objectReferenceValue = password;
-            so.FindProperty("loginButton").objectReferenceValue = loginButton;
-            so.FindProperty("registerButton").objectReferenceValue = registerButton;
-            so.FindProperty("characterPanel").objectReferenceValue = characterPanel.gameObject;
-            so.FindProperty("characterNameInput").objectReferenceValue = characterName;
-            so.FindProperty("createCharacterButton").objectReferenceValue = createButton;
-            so.FindProperty("statusText").objectReferenceValue = status;
-            so.FindProperty("retryButton").objectReferenceValue = retryButton;
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            EditorSceneManager.SaveScene(scene, LoginScenePath);
+            return canvasObject.transform;
         }
 
-        private static void AddLoginSceneFirst()
+        /// <summary>Nền màu phủ toàn màn hình, nằm dưới mọi UI khác.</summary>
+        private static void CreateBackground(Transform canvas)
         {
-            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            scenes.RemoveAll(s => s.path == LoginScenePath);
-            scenes.Insert(0, new EditorBuildSettingsScene(LoginScenePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            var go = new GameObject("Background", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(canvas, false);
+            Stretch((RectTransform)go.transform);
+            go.GetComponent<Image>().color = BackgroundColor;
+            go.transform.SetAsFirstSibling();
+        }
+
+        /// <summary>Ảnh LoginBg làm banner trên tiêu đề, giữ tỉ lệ ảnh.</summary>
+        private static void CreateBanner(Transform parent)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(BackgroundSpritePath);
+            if (sprite == null)
+                return;
+
+            var go = new GameObject("Banner", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            go.GetComponent<LayoutElement>().preferredHeight = 200;
+        }
+
+        /// <summary>Thanh tiến trình: Fill co giãn theo anchorMax.x (BootController đặt giá trị 0..1).</summary>
+        private static RectTransform CreateProgressBar(Transform parent)
+        {
+            var bar = new GameObject("ProgressBar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            bar.transform.SetParent(parent, false);
+            bar.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.15f);
+            bar.GetComponent<LayoutElement>().preferredHeight = 24;
+
+            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fill.transform.SetParent(bar.transform, false);
+            fill.GetComponent<Image>().color = new Color(1f, 0.75f, 0.2f);
+            var rect = (RectTransform)fill.transform;
+            Stretch(rect);
+            rect.anchorMax = new Vector2(0f, 1f);
+            return rect;
+        }
+
+        private static RectTransform CreateRow(string name, Transform parent, float height)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<LayoutElement>().preferredHeight = height;
+            var layout = go.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 16;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = true;
+            return (RectTransform)go.transform;
+        }
+
+        /// <summary>Ô mật khẩu kèm nút Hiện/Ẩn bên phải.</summary>
+        private static (InputField, Button) CreatePasswordRow(Transform parent, DefaultControls.Resources resources,
+            string name, string placeholder)
+        {
+            var row = CreateRow(name + "Row", parent, 70);
+            var input = CreateInput(row, resources, name, placeholder, InputField.ContentType.Password);
+            input.characterLimit = MaxPasswordLength;
+            input.GetComponent<LayoutElement>().flexibleWidth = 1;
+            var show = CreateButton(row, resources, "ShowPassword", Vietnamese[TextKeys.AuthShowPassword]);
+            var showLayout = show.GetComponent<LayoutElement>();
+            showLayout.preferredWidth = 120;
+            showLayout.flexibleWidth = 0;
+            row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            return (input, show);
+        }
+
+        private static Toggle CreateToggle(Transform parent, DefaultControls.Resources resources, string name, string label)
+        {
+            var go = DefaultControls.CreateToggle(resources);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.AddComponent<LayoutElement>().preferredHeight = 40;
+            var text = go.GetComponentInChildren<Text>();
+            text.text = label;
+            text.fontSize = 26;
+            text.color = Color.white;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            return go.GetComponent<Toggle>();
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         private static RectTransform CreateColumn(string name, Transform parent, DefaultControls.Resources resources,
@@ -245,7 +454,7 @@ namespace Network.Editor
             {
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
                 rect.sizeDelta = size;
-                go.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f);
+                go.GetComponent<Image>().color = PanelColor;
             }
             else
             {

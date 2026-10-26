@@ -18,13 +18,13 @@ MonoBehaviour:
   - <Key>k__BackingField: language.en
     <Value>k__BackingField: English
   - <Key>k__BackingField: language.vi
-    <Value>k__BackingField: "Ti\u1ebfng Vi\u1ec7t"
+    <Value>k__BackingField: "Ti\u1EBFng Vi\u1EC7t"
   - <Key>k__BackingField: connect.connecting
     <Value>k__BackingField: Connecting to server...
   - <Key>k__BackingField: connect.failed
     <Value>k__BackingField: Cannot connect to server
   - <Key>k__BackingField: connect.reconnecting
-    <Value>k__BackingField: "Connection lost, retrying (attempt {0})..."
+    <Value>k__BackingField: Connection lost, retrying (attempt {0})...
   - <Key>k__BackingField: connect.lost
     <Value>k__BackingField: Disconnected from server
   - <Key>k__BackingField: connect.retry
@@ -43,4 +43,36 @@ MonoBehaviour:
     <Value>k__BackingField: Create character
   - <Key>k__BackingField: character.loading
     <Value>k__BackingField: Loading character...
+  - <Key>k__BackingField: auth.confirm_password
+    <Value>k__BackingField: Confirm password
+  - <Key>k__BackingField: auth.password_mismatch
+    <Value>k__BackingField: Passwords do not match
+  - <Key>k__BackingField: auth.invalid_username
+    <Value>k__BackingField: 'Username must be 4-20 characters: lowercase letters,
+      digits and _'
+  - <Key>k__BackingField: auth.invalid_password
+    <Value>k__BackingField: Password must be {0} to {1} characters long
+  - <Key>k__BackingField: auth.remember
+    <Value>k__BackingField: Remember username
+  - <Key>k__BackingField: auth.show_password
+    <Value>k__BackingField: Show
+  - <Key>k__BackingField: auth.hide_password
+    <Value>k__BackingField: Hide
+  - <Key>k__BackingField: auth.processing
+    <Value>k__BackingField: Processing...
+  - <Key>k__BackingField: boot.loading
+    <Value>k__BackingField: Loading...
+  - <Key>k__BackingField: character.invalid_name
+    <Value>k__BackingField: 'Character name must be 3-16 characters: letters, digits
+      and _ only'
+  - <Key>k__BackingField: character.class
+    <Value>k__BackingField: Choose a class
+  - <Key>k__BackingField: class.warrior
+    <Value>k__BackingField: Warrior
+  - <Key>k__BackingField: class.mage
+    <Value>k__BackingField: Mage
+  - <Key>k__BackingField: class.archer
+    <Value>k__BackingField: Archer
+  - <Key>k__BackingField: class.assassin
+    <Value>k__BackingField: Assassin
   <GId>k__BackingField: 0

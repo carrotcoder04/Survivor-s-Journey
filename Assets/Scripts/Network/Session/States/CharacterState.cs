@@ -1,3 +1,4 @@
+using Data.Models;
 using Network.Extensions.MemoryPack;
 using Network.Messages;
 
@@ -37,7 +38,7 @@ namespace Network.Session.States
             return true;
         }
 
-        public bool CreateCharacter(string name)
+        public bool CreateCharacter(string name, CharacterClass characterClass)
         {
             if (!CanSend())
             {
@@ -47,6 +48,7 @@ namespace Network.Session.States
             client.MemSend(MessageTag.CreateCharacter, new CreateCharacterRequest
             {
                 Name = name?.Trim() ?? string.Empty,
+                Class = characterClass,
             });
             return true;
         }

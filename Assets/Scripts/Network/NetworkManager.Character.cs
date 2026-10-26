@@ -28,9 +28,9 @@ namespace Network
             return IsReady && Client.State is CharacterState state && state.GetCharacter();
         }
 
-        public bool CreateCharacter(string name)
+        public bool CreateCharacter(string name, CharacterClass characterClass)
         {
-            return IsReady && Client.State is CharacterState state && state.CreateCharacter(name);
+            return IsReady && Client.State is CharacterState state && state.CreateCharacter(name, characterClass);
         }
 
         public bool EnterGame()
