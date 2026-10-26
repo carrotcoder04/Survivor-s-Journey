@@ -58,8 +58,13 @@ namespace Network.Photon
         [Networked]
         private Vector2 _aimDirection { get; set; }
 
+        /// <summary>Release-to-cast slot whose button is held to aim, or -1.</summary>
+        [Networked]
+        private int _aimingSlot { get; set; }
+
         private float _predictionUntil;
         private int _predictedSlot = -1;
+        private int _predictedAimSlot = -1;
         private Vector2 _localAim;
 
         public HeroDefinition Hero => hero;
@@ -72,6 +77,12 @@ namespace Network.Photon
             && !_castActive
             && Time.time < _predictionUntil;
         public SkillDefinition PredictedSkill => GetSkill(_predictedSlot);
+
+        /// <summary>Server-confirmed aiming of a release-to-cast skill (slows movement).</summary>
+        public bool IsAiming => _aimingSlot >= 0;
+
+        /// <summary>Skill whose aim indicator should show; the local player shows it before the server confirms.</summary>
+        public SkillDefinition AimingSkill => IsAiming ? GetSkill(_aimingSlot) : GetSkill(_predictedAimSlot);
 
         /// <summary>The local player uses its own latest input so aiming feels immediate.</summary>
         public Vector2 AimDirection => Object != null && Object.HasInputAuthority && _localAim != Vector2.zero
@@ -90,6 +101,7 @@ namespace Network.Photon
             {
                 _activeSlot = -1;
                 _lastCastSlot = -1;
+                _aimingSlot = -1;
                 _aimDirection = Vector2.right;
             }
         }
@@ -145,6 +157,12 @@ namespace Network.Photon
             if (hasInput)
                 TrackAim(input);
 
+            if (HasStateAuthority)
+                skillCaster?.TickProjectilesAuthoritative(Runner.DeltaTime);
+
+            if (_predictedAimSlot >= 0 && hasInput && !input.Buttons.IsSet(_predictedAimSlot))
+                _predictedAimSlot = -1;
+
             if (HasStateAuthority && _castActive)
             {
                 if (_channeling)
@@ -157,20 +175,56 @@ namespace Network.Photon
             {
                 if (HasStateAuthority && _castActive)
                     EndCast();
+                if (HasStateAuthority)
+                    _aimingSlot = -1;
+                _predictedAimSlot = -1;
                 return;
             }
 
             if (_castActive)
                 return;
 
+            if (IsAiming)
+            {
+                if (HasStateAuthority)
+                    UpdateAim(input, hasInput);
+                return;
+            }
+
             int slot = SelectRequestedSlot(input);
             if (slot < 0)
                 return;
 
+            bool releaseToCast = GetSkill(slot).ReleaseToCast;
             if (HasStateAuthority)
-                TryCastAuthoritative(slot);
+            {
+                if (releaseToCast)
+                    _aimingSlot = slot;
+                else
+                    TryCastAuthoritative(slot);
+            }
             else if (Object.HasInputAuthority && Runner.IsForward)
-                PredictCast(slot);
+            {
+                if (releaseToCast)
+                    _predictedAimSlot = slot;
+                else
+                    PredictCast(slot);
+            }
+        }
+
+        /// <summary>
+        /// Server only. Casts the aimed skill when its button is released, toward the last aim.
+        /// A tick without input (dropped packet) keeps aiming instead of treating it as a release.
+        /// </summary>
+        private void UpdateAim(NetworkPlayerInput input, bool hasInput)
+        {
+            if (!hasInput || input.Buttons.IsSet(_aimingSlot))
+                return;
+
+            int slot = _aimingSlot;
+            _aimingSlot = -1;
+            if (CanAttemptCast(slot))
+                TryCastAuthoritative(slot);
         }
 
         /// <summary>
@@ -182,7 +236,7 @@ namespace Network.Photon
             Vector2 aim;
             if (input.Aim.sqrMagnitude > 0.0001f)
                 aim = input.Aim.normalized;
-            else if (!_castActive && Mathf.Abs(input.Move.x) > 0.01f)
+            else if (!_castActive && !IsAiming && Mathf.Abs(input.Move.x) > 0.01f)
                 aim = new Vector2(Mathf.Sign(input.Move.x), 0f);
             else
                 return;
@@ -221,7 +275,12 @@ namespace Network.Photon
                 return;
 
             int level = Mathf.Max(1, GetSkillLevel(slot));
-            if (!skillCaster.TryCastAuthoritative(skill, level, Random.value, _aimDirection, out _))
+            bool cast = skill.IsProjectile
+                ? skillCaster.TryLaunchProjectileAuthoritative(skill, level, _aimDirection)
+                : skill.IsChain
+                    ? skillCaster.TryLaunchChainAuthoritative(skill, level, _aimDirection)
+                    : skillCaster.TryCastAuthoritative(skill, level, Random.value, _aimDirection, out _);
+            if (!cast)
                 return;
 
             _lastCastSlot = slot;

@@ -1,0 +1,171 @@
+using Gameplay.Data;
+using Network.Photon;
+using UnityEngine;
+
+namespace Gameplay.Preview
+{
+    /// <summary>
+    /// Offline, client-only skill preview for the SkillPreview scene: spawns the Player prefab without
+    /// a NetworkRunner and drives the same animation/VFX entry points PlayerMovement.Render uses,
+    /// so visuals (orbit, aim indicator, projectiles) can be tuned without building the server.
+    /// No damage, mana or cooldowns: those live on the dedicated server.
+    /// Keys: WASD move, J basic, 1 / Q / E / R skills, mouse aims while a skill key is held.
+    /// </summary>
+    public sealed class SkillVisualPreview : MonoBehaviour
+    {
+        private static readonly KeyCode[][] SlotKeys =
+        {
+            new[] { KeyCode.J },
+            new[] { KeyCode.Alpha1 },
+            new[] { KeyCode.Q, KeyCode.Alpha2 },
+            new[] { KeyCode.E, KeyCode.Alpha3 },
+            new[] { KeyCode.R, KeyCode.Alpha4 }
+        };
+
+        [SerializeField] private GameObject playerPrefab;
+        [SerializeField] private HeroDefinition hero;
+        [SerializeField, Min(0f)] private float moveSpeed = 3f;
+        [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
+
+        private Transform _player;
+        private PlayerAnimationController _animation;
+        private SkillVisualController _visuals;
+        private Camera _camera;
+
+        private int _activeSlot = -1;
+        private float _activeUntil;
+        private int _aimingSlot = -1;
+
+        private void Start()
+        {
+            _camera = Camera.main;
+            if (playerPrefab == null || hero == null)
+            {
+                Debug.LogError("[SkillPreview] Assign Player Prefab and Hero.", this);
+                enabled = false;
+                return;
+            }
+
+            GameObject instance = Instantiate(playerPrefab, transform.position, Quaternion.identity);
+            _player = instance.transform;
+            var controller = instance.GetComponentInChildren<PlayerController>(true);
+            _animation = controller != null ? controller.Animation : instance.GetComponentInChildren<PlayerAnimationController>(true);
+            _visuals = controller != null ? controller.SkillVisuals : instance.GetComponentInChildren<SkillVisualController>(true);
+        }
+
+        private void Update()
+        {
+            if (_animation == null || _visuals == null)
+                return;
+
+            Vector2 move = Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);
+            bool slowed = _activeSlot >= 0 || _aimingSlot >= 0;
+            _player.position += (Vector3)(move * moveSpeed * (slowed ? skillMoveSpeedMultiplier : 1f) * Time.deltaTime);
+            _animation.SetMovementInput(move);
+
+            Vector2 aim = GetMouseAim();
+            UpdateAiming(aim, move);
+            UpdateActiveSkill(aim);
+            if (_activeSlot < 0 && _aimingSlot < 0)
+                TryStartSkill(aim, move);
+
+            if (_activeSlot < 0 && _aimingSlot < 0)
+                _animation.ApplyNetworkState(move.sqrMagnitude > 0.01f ? PlayerAnimationStateId.Run : PlayerAnimationStateId.Idle);
+
+            if (_camera != null)
+                _camera.transform.position = new Vector3(_player.position.x, _player.position.y, _camera.transform.position.z);
+        }
+
+        private void TryStartSkill(Vector2 aim, Vector2 move)
+        {
+            for (int slot = SlotKeys.Length - 1; slot >= 0; slot--)
+            {
+                SkillDefinition skill = hero.GetSkillForSlot(slot);
+                if (skill == null || !IsHeld(slot))
+                    continue;
+
+                if (skill.ReleaseToCast)
+                    _aimingSlot = slot;
+                else
+                    Cast(slot, skill, aim, move);
+                return;
+            }
+        }
+
+        private void UpdateAiming(Vector2 aim, Vector2 move)
+        {
+            if (_aimingSlot < 0)
+                return;
+
+            SkillDefinition skill = hero.GetSkillForSlot(_aimingSlot);
+            if (IsHeld(_aimingSlot))
+            {
+                // Same attack pose as holding a channeled skill; the body faces the aim.
+                _animation.SetSkillAim(aim);
+                _animation.ApplyNetworkState(move.sqrMagnitude > 0.01f
+                    ? PlayerAnimationStateId.HeroSkillAttackMove
+                    : PlayerAnimationStateId.HeroSkillAttackStand);
+                _visuals.ShowAimIndicator(skill, aim);
+                return;
+            }
+
+            _visuals.HideAimIndicator();
+            int slot = _aimingSlot;
+            _aimingSlot = -1;
+            Cast(slot, skill, aim, move);
+        }
+
+        private void Cast(int slot, SkillDefinition skill, Vector2 aim, Vector2 move)
+        {
+            if (!skill.PlaysCastAnimation)
+            {
+                _animation.PlaySkillVisualOnly(skill);
+                return;
+            }
+
+            _activeSlot = slot;
+            _activeUntil = skill.Channeled ? float.PositiveInfinity : Time.time + skill.CastDuration;
+            _animation.SetSkillAim(skill.Aimable ? aim : Vector2.zero);
+            _animation.TryPlaySkillAttack(move.sqrMagnitude > 0.01f, skill);
+        }
+
+        private void UpdateActiveSkill(Vector2 aim)
+        {
+            if (_activeSlot < 0)
+                return;
+
+            SkillDefinition skill = hero.GetSkillForSlot(_activeSlot);
+            bool finished = skill.Channeled ? !IsHeld(_activeSlot) : Time.time >= _activeUntil;
+            if (finished)
+            {
+                _activeSlot = -1;
+                _animation.SetSkillAim(Vector2.zero);
+                _animation.EndSkillPresentation();
+                return;
+            }
+
+            if (skill.Aimable && skill.Channeled)
+                _animation.SetSkillAim(aim);
+        }
+
+        private Vector2 GetMouseAim()
+        {
+            if (_camera == null)
+                return Vector2.zero;
+
+            Vector2 offset = (Vector2)Input.mousePosition - (Vector2)_camera.WorldToScreenPoint(_player.position);
+            return offset.sqrMagnitude > 1f ? offset.normalized : Vector2.zero;
+        }
+
+        private static bool IsHeld(int slot)
+        {
+            foreach (KeyCode key in SlotKeys[slot])
+            {
+                if (Input.GetKey(key))
+                    return true;
+            }
+
+            return false;
+        }
+    }
+}

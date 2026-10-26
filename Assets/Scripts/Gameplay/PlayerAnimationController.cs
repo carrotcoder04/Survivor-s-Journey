@@ -142,6 +142,9 @@ namespace Gameplay
         {
             _skillAim = aim;
             ApplyAimFacing();
+            // Apply now (not only in LateUpdate) so a projectile launched this frame uses the new aim.
+            if (aim != Vector2.zero)
+                _skillVisualController?.SetAim(aim);
         }
 
         public void SetSkillAttackHeld(bool isHeld)

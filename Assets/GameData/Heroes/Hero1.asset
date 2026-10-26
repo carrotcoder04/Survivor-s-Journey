@@ -16,6 +16,6 @@ MonoBehaviour:
   basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
   skills:
   - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
-  - {fileID: 11400000, guid: b7e2d1c48a6f4e3d9c1b5a7f0e2d8c6b, type: 2}
-  - {fileID: 11400000, guid: d2073bde881713a4eaa5c284d285b446, type: 2}
-  - {fileID: 11400000, guid: 46c272f0e0363ac488339fa191d7d353, type: 2}
+  - {fileID: 11400000, guid: 0a2b5709a775c7843b16b572c670de9a, type: 2}
+  - {fileID: 11400000, guid: 0d5828d50fc57ef43a9e4e6d87d919f1, type: 2}
+  - {fileID: 11400000, guid: a3d1e446bea31fe49b7c2f9b406b07f8, type: 2}

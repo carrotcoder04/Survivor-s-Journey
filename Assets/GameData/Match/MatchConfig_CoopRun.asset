@@ -288,3 +288,5 @@ MonoBehaviour:
   dropLifetimeSeconds: 90
   resultScreenSeconds: 10
   freeSkillMana: 1
+  disableEnemies: 1
+  unlockAllSkills: 1

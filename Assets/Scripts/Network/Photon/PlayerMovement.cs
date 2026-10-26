@@ -175,13 +175,15 @@ namespace Network.Photon
             float speed = characterStats != null
                 ? CharacterStatRules.GetMoveSpeed(characterStats)
                 : moveSpeed;
-            return combat != null && combat.IsCastAnimationActive ? speed * skillMoveSpeedMultiplier : speed;
+            bool slowed = combat != null && (combat.IsCastAnimationActive || combat.IsAiming);
+            return slowed ? speed * skillMoveSpeedMultiplier : speed;
         }
 
         private PlayerAnimationStateId ResolveLocomotionState(Vector2 input)
         {
             bool isMoving = input.sqrMagnitude > MovingSqrThreshold;
-            if (combat != null && combat.IsCastAnimationActive)
+            // Aiming a release-to-cast skill uses the attack pose too, like holding a channeled skill.
+            if (combat != null && (combat.IsCastAnimationActive || combat.IsAiming))
             {
                 return isMoving
                     ? PlayerAnimationStateId.HeroSkillAttackMove
@@ -216,10 +218,10 @@ namespace Network.Photon
             }
 
             bool shouldPresentSkill = isCastActive || isPredictingSkill;
+            bool isAiming = !shouldPresentSkill && combat.AimingSkill != null;
             SkillDefinition presentedSkill = isCastActive ? combat.ActiveSkill : combat.PredictedSkill;
-            animationController.SetSkillAim(shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable
-                ? combat.AimDirection
-                : Vector2.zero);
+            bool aimsBody = isAiming || (shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable);
+            animationController.SetSkillAim(aimsBody ? combat.AimDirection : Vector2.zero);
             if (shouldPresentSkill && !_renderedSkillActive)
             {
                 if (isCastActive)
@@ -246,13 +248,38 @@ namespace Network.Photon
 
             if (!shouldPresentSkill && Object.HasInputAuthority && (characterVitals == null || !characterVitals.IsDead))
             {
-                animationController.ApplyNetworkState(IsBodyMoving()
-                    ? PlayerAnimationStateId.Run
-                    : PlayerAnimationStateId.Idle);
+                // The local player enters the aim pose at once, before the server confirms aiming.
+                if (isAiming)
+                {
+                    animationController.ApplyNetworkState(IsBodyMoving()
+                        ? PlayerAnimationStateId.HeroSkillAttackMove
+                        : PlayerAnimationStateId.HeroSkillAttackStand);
+                }
+                else
+                {
+                    animationController.ApplyNetworkState(IsBodyMoving()
+                        ? PlayerAnimationStateId.Run
+                        : PlayerAnimationStateId.Idle);
+                }
             }
+
+            UpdateAimIndicator();
 
             _renderedCastSequence = castSequence;
             _renderedSkillActive = shouldPresentSkill;
+        }
+
+        private void UpdateAimIndicator()
+        {
+            SkillVisualController visuals = playerController != null ? playerController.SkillVisuals : null;
+            if (visuals == null)
+                return;
+
+            SkillDefinition aimingSkill = combat.AimingSkill;
+            if (aimingSkill != null)
+                visuals.ShowAimIndicator(aimingSkill, combat.AimDirection);
+            else
+                visuals.HideAimIndicator();
         }
 
         private bool IsBodyMoving()

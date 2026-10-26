@@ -141,8 +141,12 @@ namespace Network.Photon
 
         private void HandlePlayerSpawned(PlayerProgression player)
         {
-            if (player != null && config != null)
-                player.BindStatBoosts(config.StatBoosts);
+            if (player == null || config == null)
+                return;
+
+            player.BindStatBoosts(config.StatBoosts);
+            if (config.UnlockAllSkills)
+                player.UnlockAllSkills();
         }
 
         public override void FixedUpdateNetwork()
@@ -159,7 +163,7 @@ namespace Network.Photon
                     break;
                 case MatchPhase.Countdown:
                 case MatchPhase.Intermission:
-                    if (_phaseTimer.ExpiredOrNotRunning(Runner))
+                    if (!config.DisableEnemies && _phaseTimer.ExpiredOrNotRunning(Runner))
                         StartWave(WaveNumber + 1);
                     break;
                 case MatchPhase.WaveActive:

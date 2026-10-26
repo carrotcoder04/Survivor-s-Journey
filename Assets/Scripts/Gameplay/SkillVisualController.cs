@@ -16,11 +16,24 @@ namespace Gameplay
         [SerializeField] private Transform effectContainer;
         [SerializeField, Min(1)] private int initialPoolSize = 1;
 
+        [Header("Aim orbit (SkillPos parent space)")]
+        [Tooltip("Off: center = (0, SkillPos.y), radius = |SkillPos.x|, so the authored right-facing pose is angle 0.")]
+        [SerializeField] private bool useCustomOrbit;
+        [SerializeField] private Vector2 orbitCenter;
+        [SerializeField, Min(0f)] private float orbitRadius = 0.17f;
+
         private readonly Dictionary<SkillDefinition, List<PooledVisual>> _pool = new();
+        private readonly List<FlyingVisual> _projectiles = new();
+        private readonly List<PendingChain> _chains = new();
+        private readonly Dictionary<GameObject, GameObject> _aimIndicators = new();
         private PooledVisual _activeVisual;
+        private GameObject _shownAimIndicator;
         private Vector3 _skillPositionBaseLocalPosition;
         private Quaternion _skillPositionBaseLocalRotation;
         private bool _hasSkillPositionBasePosition;
+        private Vector2 _orbitCenter;
+        private float _orbitRadius;
+        private float _orbitAngle;
 
         public SkillDefinition ConfiguredSkill => skillDefinition;
 
@@ -42,11 +55,11 @@ namespace Gameplay
             if (skillPosition != null)
             {
                 // Author SkillPos for the character's default/right-facing direction.
-                // Its X coordinate and rotation are updated at runtime when the
-                // character faces left, so the complete effect pivot changes direction.
+                // At runtime it only travels around the orbit circle (never mirrored).
                 _skillPositionBaseLocalPosition = skillPosition.localPosition;
                 _skillPositionBaseLocalRotation = skillPosition.localRotation;
                 _hasSkillPositionBasePosition = true;
+                ResolveOrbit(_skillPositionBaseLocalPosition, out _orbitCenter, out _orbitRadius);
             }
 
             if (effectContainer == null)
@@ -57,6 +70,29 @@ namespace Gameplay
             }
 
             WarmPool();
+        }
+
+        private void Update()
+        {
+            UpdateChains();
+
+            for (int index = _projectiles.Count - 1; index >= 0; index--)
+            {
+                FlyingVisual projectile = _projectiles[index];
+                if (projectile.Visual.GameObject == null)
+                {
+                    _projectiles.RemoveAt(index);
+                    continue;
+                }
+
+                if (Time.time >= projectile.EndTime)
+                {
+                    StopProjectile(index);
+                    continue;
+                }
+
+                projectile.Visual.GameObject.transform.position += projectile.Velocity * Time.deltaTime;
+            }
         }
 
         private void OnDisable()
@@ -78,6 +114,13 @@ namespace Gameplay
         {
             if (definition == null || definition.VisualPrefab == null)
                 return false;
+
+            // Projectiles fly on their own and keep the current aim, so they neither stop the
+            // active visual nor reset SkillPos to the facing pose.
+            if (definition.IsProjectile)
+                return PlayProjectile(definition, facingLeft);
+            if (definition.IsChain)
+                return PlayChain(definition);
 
             StopSkillVisual();
             SetFacing(facingLeft);
@@ -111,38 +154,206 @@ namespace Gameplay
             return true;
         }
 
+        private bool PlayProjectile(SkillDefinition definition, bool facingLeft)
+        {
+            Vector3 worldPosition;
+            Quaternion worldRotation;
+            Vector3 forward;
+            if (definition.Anchor == SkillVisualAnchor.SkillPosition && CanOrbit)
+            {
+                float radius = definition.OrbitRadius > 0f ? definition.OrbitRadius : _orbitRadius;
+                GetOrbitPose(_orbitAngle, radius, out worldPosition, out Quaternion turn);
+                worldRotation = turn * _skillPositionBaseLocalRotation * Quaternion.Euler(definition.LocalEulerAngles);
+                worldPosition += worldRotation * definition.LocalPosition;
+                forward = turn * Vector3.right;
+            }
+            else
+            {
+                worldPosition = transform.TransformPoint(definition.LocalPosition);
+                worldRotation = transform.rotation * GetVisualLocalRotation(definition, facingLeft, false);
+                forward = facingLeft ? Vector3.left : Vector3.right;
+            }
+
+            PooledVisual visual = GetAvailableVisual(definition);
+            Transform visualTransform = visual.GameObject.transform;
+            visualTransform.SetParent(null, true);
+            visualTransform.SetPositionAndRotation(worldPosition, worldRotation);
+            visual.Play();
+
+            _projectiles.Add(new FlyingVisual(
+                visual,
+                forward * definition.ProjectileSpeed,
+                Time.time + definition.ProjectileLifetime));
+            return true;
+        }
+
         /// <summary>
-        /// Moves and rotates SkillPos around the character root so its authored
-        /// offset and the effect direction follow the character's facing.
+        /// Starts a chain of explosions along the current aim. Positions are fixed in the world at cast
+        /// time (they do not follow the player); each explosion stops itself when its particles finish.
         /// </summary>
+        private bool PlayChain(SkillDefinition definition)
+        {
+            if (!CanOrbit)
+                return false;
+
+            GetOrbitPose(_orbitAngle, 0f, out Vector3 origin, out Quaternion turn);
+            _chains.Add(new PendingChain(definition, origin, turn, Time.time));
+            UpdateChains();
+            return true;
+        }
+
+        private void UpdateChains()
+        {
+            for (int index = _chains.Count - 1; index >= 0; index--)
+            {
+                PendingChain chain = _chains[index];
+                SkillDefinition skill = chain.Skill;
+                while (chain.Detonated < skill.ChainCount
+                    && Time.time >= chain.StartTime + chain.Detonated * skill.ChainInterval)
+                {
+                    // Only the position follows the aim: explosions keep the prefab's authored orientation
+                    // (plus Local Euler Angles) so every direction looks the same.
+                    float distance = skill.ChainStartRadius + chain.Detonated * skill.ChainSpacing;
+                    Quaternion rotation = Quaternion.Euler(skill.LocalEulerAngles);
+                    Vector3 position = chain.Origin + chain.Turn * Vector3.right * distance + skill.LocalPosition;
+
+                    PooledVisual visual = GetAvailableVisual(skill);
+                    visual.GameObject.transform.SetParent(null, true);
+                    visual.GameObject.transform.SetPositionAndRotation(position, rotation);
+                    visual.Play();
+                    _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + visual.Lifetime));
+                    chain.Detonated++;
+                }
+
+                if (chain.Detonated >= skill.ChainCount)
+                    _chains.RemoveAt(index);
+            }
+        }
+
+        /// <summary>
+        /// Shows <paramref name="skill"/>'s aim indicator on the shared orbit circle (at the skill's
+        /// own indicator radius), turned toward <paramref name="aim"/>. Zero aim keeps the current angle.
+        /// </summary>
+        public void ShowAimIndicator(SkillDefinition skill, Vector2 aim)
+        {
+            GameObject prefab = skill != null ? skill.AimIndicatorPrefab : null;
+            if (prefab == null || !CanOrbit)
+            {
+                HideAimIndicator();
+                return;
+            }
+
+            if (!_aimIndicators.TryGetValue(prefab, out GameObject indicator) || indicator == null)
+            {
+                indicator = Instantiate(prefab, effectContainer, false);
+                indicator.name = $"{prefab.name}_AimIndicator";
+                _aimIndicators[prefab] = indicator;
+            }
+
+            if (_shownAimIndicator != indicator)
+            {
+                HideAimIndicator();
+                _shownAimIndicator = indicator;
+                indicator.SetActive(true);
+            }
+
+            float angle = aim.sqrMagnitude > 0.0001f ? Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg : _orbitAngle;
+            GetOrbitPose(angle, skill.AimIndicatorRadius, out Vector3 position, out Quaternion turn);
+            indicator.transform.SetPositionAndRotation(position, turn * Quaternion.Euler(skill.AimIndicatorEulerAngles));
+        }
+
+        public void HideAimIndicator()
+        {
+            if (_shownAimIndicator != null)
+                _shownAimIndicator.SetActive(false);
+            _shownAimIndicator = null;
+        }
+
+        private bool CanOrbit => _hasSkillPositionBasePosition && skillPosition != null && skillPosition.parent != null;
+
+        /// <summary>World pose on the orbit circle: position at <paramref name="radius"/> and the turn for <paramref name="angle"/>.</summary>
+        private void GetOrbitPose(float angle, float radius, out Vector3 position, out Quaternion turn)
+        {
+            Transform space = skillPosition.parent;
+            Quaternion localTurn = Quaternion.Euler(0f, 0f, angle);
+            Vector3 local = _orbitCenter + (Vector2)(localTurn * Vector3.right) * radius;
+            local.z = _skillPositionBaseLocalPosition.z;
+            position = space.TransformPoint(local);
+            turn = space.rotation * localTurn;
+        }
+
+        /// <summary>Facing right = angle 0 on the orbit, facing left = angle 180.</summary>
         public void SetFacing(bool facingLeft)
         {
             if (!_hasSkillPositionBasePosition || skillPosition == null)
                 return;
 
-            var localPosition = _skillPositionBaseLocalPosition;
-            localPosition.x = Mathf.Abs(localPosition.x) * (facingLeft ? -1f : 1f);
-            skillPosition.localPosition = localPosition;
-
-            skillPosition.localRotation = _skillPositionBaseLocalRotation;
-            if (facingLeft)
-                skillPosition.localRotation *= Quaternion.Euler(0f, 0f, 180f);
+            ApplyOrbitAngle(facingLeft ? 180f : 0f);
         }
 
         /// <summary>
-        /// Orbits SkillPos around its parent toward <paramref name="aim"/> (authored facing right),
-        /// so an aimed skill's effect points where the player aims.
+        /// Moves SkillPos around the orbit circle toward <paramref name="aim"/> and turns it by the
+        /// same angle, so the effect rotates smoothly through every direction with no flip.
         /// </summary>
         public void SetAim(Vector2 aim)
         {
             if (!_hasSkillPositionBasePosition || skillPosition == null || aim.sqrMagnitude < 0.0001f)
                 return;
 
-            Quaternion rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
-            Vector3 basePosition = _skillPositionBaseLocalPosition;
-            basePosition.x = Mathf.Abs(basePosition.x);
-            skillPosition.localPosition = rotation * basePosition;
-            skillPosition.localRotation = rotation * _skillPositionBaseLocalRotation;
+            ApplyOrbitAngle(Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
+        }
+
+        private void ApplyOrbitAngle(float angle)
+        {
+            _orbitAngle = angle;
+            Quaternion turn = Quaternion.Euler(0f, 0f, angle);
+            Vector3 localPosition = _orbitCenter + (Vector2)(turn * Vector3.right) * _orbitRadius;
+            localPosition.z = _skillPositionBaseLocalPosition.z;
+
+            skillPosition.localPosition = localPosition;
+            skillPosition.localRotation = turn * _skillPositionBaseLocalRotation;
+        }
+
+        private void ResolveOrbit(Vector3 baseLocalPosition, out Vector2 center, out float radius)
+        {
+            if (useCustomOrbit)
+            {
+                center = orbitCenter;
+                radius = orbitRadius;
+                return;
+            }
+
+            center = new Vector2(0f, baseLocalPosition.y);
+            radius = Mathf.Abs(baseLocalPosition.x);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Transform target = skillPosition;
+            if (target == null)
+            {
+                var playerController = GetComponentInParent<PlayerController>();
+                target = playerController != null ? playerController.SkillPosition : transform.Find("SkillPos");
+            }
+
+            if (target == null || target.parent == null)
+                return;
+
+            Vector3 basePosition = _hasSkillPositionBasePosition ? _skillPositionBaseLocalPosition : target.localPosition;
+            ResolveOrbit(basePosition, out Vector2 center, out float radius);
+
+            Transform space = target.parent;
+            Gizmos.color = Color.yellow;
+            Vector3 previous = space.TransformPoint(center + Vector2.right * radius);
+            for (int step = 1; step <= 48; step++)
+            {
+                float angle = step * Mathf.PI * 2f / 48f;
+                Vector3 next = space.TransformPoint(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+                Gizmos.DrawLine(previous, next);
+                previous = next;
+            }
+
+            Gizmos.DrawWireSphere(space.TransformPoint(center), 0.02f);
         }
 
         private static Quaternion GetVisualLocalRotation(
@@ -168,10 +379,30 @@ namespace Gameplay
             _activeVisual = null;
         }
 
+        private void StopProjectile(int index)
+        {
+            PooledVisual visual = _projectiles[index].Visual;
+            _projectiles.RemoveAt(index);
+            visual.Stop();
+            if (effectContainer != null && visual.GameObject != null)
+                visual.GameObject.transform.SetParent(effectContainer, false);
+        }
+
         private void StopAllSkillVisuals()
         {
             if (_activeVisual != null)
                 StopSkillVisual();
+
+            _chains.Clear();
+            for (int index = _projectiles.Count - 1; index >= 0; index--)
+            {
+                if (_projectiles[index].Visual.GameObject != null)
+                    StopProjectile(index);
+                else
+                    _projectiles.RemoveAt(index);
+            }
+
+            HideAimIndicator();
 
             foreach (var visuals in _pool.Values)
             {
@@ -238,6 +469,38 @@ namespace Gameplay
             return new PooledVisual(instance);
         }
 
+        private sealed class PendingChain
+        {
+            public readonly SkillDefinition Skill;
+            public readonly Vector3 Origin;
+            public readonly Quaternion Turn;
+            public readonly float StartTime;
+            public int Detonated;
+
+            public PendingChain(SkillDefinition skill, Vector3 origin, Quaternion turn, float startTime)
+            {
+                Skill = skill;
+                Origin = origin;
+                Turn = turn;
+                StartTime = startTime;
+            }
+        }
+
+        /// <summary>A detached visual that moves at Velocity (zero = stays put) until EndTime.</summary>
+        private readonly struct FlyingVisual
+        {
+            public readonly PooledVisual Visual;
+            public readonly Vector3 Velocity;
+            public readonly float EndTime;
+
+            public FlyingVisual(PooledVisual visual, Vector3 velocity, float endTime)
+            {
+                Visual = visual;
+                Velocity = velocity;
+                EndTime = endTime;
+            }
+        }
+
         private sealed class PooledVisual
         {
             private readonly ParticleSystem[] _particleSystems;
@@ -245,11 +508,30 @@ namespace Gameplay
 
             public GameObject GameObject { get; }
 
+            /// <summary>Seconds until every non-looping particle has finished (1s if any system loops).</summary>
+            public float Lifetime { get; }
+
             public PooledVisual(GameObject gameObject)
             {
                 GameObject = gameObject;
                 _particleSystems = gameObject.GetComponentsInChildren<ParticleSystem>(true);
                 _initialLocalScale = gameObject.transform.localScale;
+                Lifetime = ResolveLifetime(_particleSystems);
+            }
+
+            private static float ResolveLifetime(ParticleSystem[] particleSystems)
+            {
+                float lifetime = 0f;
+                foreach (var particleSystem in particleSystems)
+                {
+                    ParticleSystem.MainModule main = particleSystem.main;
+                    if (main.loop)
+                        return 1f;
+
+                    lifetime = Mathf.Max(lifetime, main.startDelay.constantMax + main.duration + main.startLifetime.constantMax);
+                }
+
+                return lifetime > 0f ? lifetime : 1f;
             }
 
             public void Play()

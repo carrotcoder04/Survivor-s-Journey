@@ -23,6 +23,8 @@ namespace Gameplay
         [SerializeField, Min(1)] private int targetBufferCapacity = 16;
 
         private readonly List<CharacterVitals> _targets = new List<CharacterVitals>();
+        private readonly List<Projectile> _projectiles = new List<Projectile>();
+        private readonly List<Chain> _chains = new List<Chain>();
         private Collider2D[] _targetBuffer;
         private PlayerController _playerController;
         private NetworkObject _networkObject;
@@ -109,6 +111,187 @@ namespace Gameplay
 
             result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
+        }
+
+        /// <summary>
+        /// Spends mana and launches a piercing projectile along <paramref name="aim"/> from the shared
+        /// orbit (pivot + aim x Orbit Radius). Damage happens in <see cref="TickProjectilesAuthoritative"/>.
+        /// </summary>
+        public bool TryLaunchProjectileAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
+        {
+            CacheReferences();
+            EnsureTargetBuffer();
+
+            if (_networkObject != null && !_networkObject.HasStateAuthority)
+                return false;
+
+            if (skill == null || !skill.IsProjectile || stats == null || vitals == null || vitals.IsDead)
+                return false;
+
+            if (!vitals.TrySpendMana(GetManaCost(skill)))
+                return false;
+
+            Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+            var projectile = new Projectile
+            {
+                Skill = skill,
+                LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                Position = GetOrbitPivot() + direction * skill.OrbitRadius,
+                Direction = direction,
+                DistanceLeft = skill.ProjectileRange
+            };
+            _projectiles.Add(projectile);
+            HitAlongPath(projectile);
+            return true;
+        }
+
+        /// <summary>
+        /// Spends mana and starts a chain of Chain Count explosions along <paramref name="aim"/>, one every
+        /// Chain Interval. Positions are fixed at cast time; each explosion damages everything in Hit Radius.
+        /// </summary>
+        public bool TryLaunchChainAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
+        {
+            CacheReferences();
+            EnsureTargetBuffer();
+
+            if (_networkObject != null && !_networkObject.HasStateAuthority)
+                return false;
+
+            if (skill == null || !skill.IsChain || stats == null || vitals == null || vitals.IsDead)
+                return false;
+
+            if (!vitals.TrySpendMana(GetManaCost(skill)))
+                return false;
+
+            _chains.Add(new Chain
+            {
+                Skill = skill,
+                LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                Origin = GetOrbitPivot(),
+                Direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right
+            });
+            TickChains(0f);
+            return true;
+        }
+
+        /// <summary>Server: advances projectiles and explosion chains by one simulation step.</summary>
+        public void TickProjectilesAuthoritative(float deltaTime)
+        {
+            TickChains(deltaTime);
+
+            for (int index = _projectiles.Count - 1; index >= 0; index--)
+            {
+                Projectile projectile = _projectiles[index];
+                float step = Mathf.Min(projectile.Skill.ProjectileSpeed * deltaTime, projectile.DistanceLeft);
+                projectile.Position += projectile.Direction * step;
+                projectile.DistanceLeft -= step;
+
+                bool spent = HitAlongPath(projectile);
+                if (spent || projectile.DistanceLeft <= 0f)
+                    _projectiles.RemoveAt(index);
+            }
+        }
+
+        private void TickChains(float deltaTime)
+        {
+            for (int index = _chains.Count - 1; index >= 0; index--)
+            {
+                Chain chain = _chains[index];
+                SkillDefinition skill = chain.Skill;
+                chain.Elapsed += deltaTime;
+                while (chain.Detonated < skill.ChainCount && chain.Elapsed >= chain.Detonated * skill.ChainInterval)
+                {
+                    float distance = skill.ChainStartRadius + chain.Detonated * skill.ChainSpacing;
+                    Detonate(skill, chain.Origin + chain.Direction * distance, chain.LevelMultiplier);
+                    chain.Detonated++;
+                }
+
+                if (chain.Detonated >= skill.ChainCount)
+                    _chains.RemoveAt(index);
+            }
+        }
+
+        private void Detonate(SkillDefinition skill, Vector2 center, float levelMultiplier)
+        {
+            SkillTargetResolver.ResolveAll(
+                center,
+                skill.HitRadius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer,
+                _targets,
+                skill.MaxTargets);
+
+            for (int index = 0; index < _targets.Count; index++)
+            {
+                CharacterVitals target = _targets[index];
+                target.ApplyDamage(CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
+            }
+        }
+
+        /// <summary>World position the skill orbit is measured from (SkillPos's parent).</summary>
+        private Vector2 GetOrbitPivot()
+        {
+            Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
+            Transform pivot = skillPosition != null && skillPosition.parent != null ? skillPosition.parent : transform;
+            return pivot.position;
+        }
+
+        /// <returns>True once the projectile reached Max Targets (0 = pierces without limit).</returns>
+        private bool HitAlongPath(Projectile projectile)
+        {
+            SkillDefinition skill = projectile.Skill;
+            SkillTargetResolver.ResolveAll(
+                projectile.Position,
+                skill.HitRadius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer,
+                _targets,
+                0);
+
+            for (int index = 0; index < _targets.Count; index++)
+            {
+                CharacterVitals target = _targets[index];
+                if (projectile.Hit.Contains(target))
+                    continue;
+
+                DamageResult damage = CalculateDamage(skill, target, Random.value, projectile.LevelMultiplier);
+                target.ApplyDamage(damage.Amount);
+                projectile.Hit.Add(target);
+                if (skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets)
+                    return true;
+            }
+
+            return false;
+        }
+
+        private void OnDisable()
+        {
+            _projectiles.Clear();
+            _chains.Clear();
+        }
+
+        private sealed class Chain
+        {
+            public SkillDefinition Skill;
+            public float LevelMultiplier;
+            public Vector2 Origin;
+            public Vector2 Direction;
+            public float Elapsed;
+            public int Detonated;
+        }
+
+        private sealed class Projectile
+        {
+            public SkillDefinition Skill;
+            public float LevelMultiplier;
+            public Vector2 Position;
+            public Vector2 Direction;
+            public float DistanceLeft;
+            public readonly HashSet<CharacterVitals> Hit = new HashSet<CharacterVitals>();
         }
 
         /// <summary>
