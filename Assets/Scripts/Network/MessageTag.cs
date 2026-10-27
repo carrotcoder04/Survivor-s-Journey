@@ -1,7 +1,7 @@
 namespace Network
 {
     /// <summary>Phải khớp SurvivalsJourneyServer.Network.MessageTag bên server.</summary>
-    public enum MessageTag : ushort
+    public enum MessageTag
     {
         /// <summary>Request và response dùng chung tag này.</summary>
         Ping = 10,

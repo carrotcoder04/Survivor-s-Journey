@@ -22,7 +22,10 @@ namespace Gameplay
         private const int MinPasswordLength = 6;
         private const int MaxPasswordLength = 64;
         private static readonly Regex UsernamePattern = new Regex("^[a-z0-9_]{4,20}$");
-        private static readonly Regex CharacterNamePattern = new Regex(@"^[\p{L}\p{N}_]{3,16}$");
+        private static readonly Regex CharacterNamePattern = new Regex(@"^[\p{L}\p{N}_]+(?: [\p{L}\p{N}_]+)*$");
+        private static readonly Regex Whitespace = new Regex(@"\s+");
+        private const int MinCharacterNameLength = 3;
+        private const int MaxCharacterNameLength = 20;
 
         private const string UsernamePrefsKey = "Survivor.Auth.Username";
         private const string RememberPrefsKey = "Survivor.Auth.Remember";
@@ -196,8 +199,10 @@ namespace Gameplay
 
         private void CreateCharacter()
         {
-            var name = characterNameInput.text.Trim();
-            if (!CharacterNamePattern.IsMatch(name))
+            // Giống server: chuẩn hoá Unicode, bỏ dấu cách thừa; tên có thể là tiếng Việt có dấu và có dấu cách giữa các từ.
+            var name = Whitespace.Replace(characterNameInput.text.Normalize(System.Text.NormalizationForm.FormC).Trim(), " ");
+            if (name.Length < MinCharacterNameLength || name.Length > MaxCharacterNameLength
+                || !CharacterNamePattern.IsMatch(name))
             {
                 SetStatus(GetText(TextKeys.CharacterInvalidName));
                 return;

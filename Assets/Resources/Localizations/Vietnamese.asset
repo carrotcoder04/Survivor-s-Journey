@@ -67,8 +67,7 @@ MonoBehaviour:
   - <Key>k__BackingField: boot.loading
     <Value>k__BackingField: "\u0110ang t\u1EA3i..."
   - <Key>k__BackingField: character.invalid_name
-    <Value>k__BackingField: "T\xEAn nh\xE2n v\u1EADt ph\u1EA3i d\xE0i 3-16 k\xFD
-      t\u1EF1, ch\u1EC9 g\u1ED3m ch\u1EEF, s\u1ED1 v\xE0 d\u1EA5u _"
+    <Value>k__BackingField: "T\xEAn nh\xE2n v\u1EADt ph\u1EA3i d\xE0i 3-20 k\xFD t\u1EF1, ch\u1EC9 g\u1ED3m ch\u1EEF (c\xF3 d\u1EA5u), s\u1ED1, d\u1EA5u _ v\xE0 d\u1EA5u c\xE1ch gi\u1EEFa c\xE1c t\u1EEB"
   - <Key>k__BackingField: character.class
     <Value>k__BackingField: "Ch\u1ECDn h\u1EC7"
   - <Key>k__BackingField: class.warrior

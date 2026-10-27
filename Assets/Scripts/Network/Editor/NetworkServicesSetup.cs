@@ -66,7 +66,7 @@ namespace Network.Editor
             { TextKeys.CharacterName, "Tên nhân vật" },
             { TextKeys.CharacterCreate, "Tạo nhân vật" },
             { TextKeys.CharacterLoading, "Đang tải nhân vật..." },
-            { TextKeys.CharacterInvalidName, "Tên nhân vật phải dài 3-16 ký tự, chỉ gồm chữ, số và dấu _" },
+            { TextKeys.CharacterInvalidName, "Tên nhân vật phải dài 3-20 ký tự, chỉ gồm chữ (có dấu), số, dấu _ và dấu cách giữa các từ" },
             { TextKeys.CharacterClassTitle, "Chọn hệ" },
             { TextKeys.ClassWarrior, "Chiến binh" },
             { TextKeys.ClassMage, "Pháp sư" },
@@ -99,7 +99,7 @@ namespace Network.Editor
             { TextKeys.CharacterName, "Character name" },
             { TextKeys.CharacterCreate, "Create character" },
             { TextKeys.CharacterLoading, "Loading character..." },
-            { TextKeys.CharacterInvalidName, "Character name must be 3-16 characters: letters, digits and _ only" },
+            { TextKeys.CharacterInvalidName, "Character name must be 3-20 characters: letters (accents allowed), digits, _ and single spaces between words" },
             { TextKeys.CharacterClassTitle, "Choose a class" },
             { TextKeys.ClassWarrior, "Warrior" },
             { TextKeys.ClassMage, "Mage" },
@@ -273,7 +273,7 @@ namespace Network.Editor
             var characterTitle = CreateText("Title", characterPanel, Vietnamese[TextKeys.CharacterCreate], 36);
             characterTitle.GetComponent<LayoutElement>().preferredHeight = 60;
             var characterName = CreateInput(characterPanel, resources, "CharacterName", Vietnamese[TextKeys.CharacterName], InputField.ContentType.Standard);
-            characterName.characterLimit = 16;
+            characterName.characterLimit = 20;
             var classTitle = CreateText("ClassTitle", characterPanel, Vietnamese[TextKeys.CharacterClassTitle], 28);
             classTitle.GetComponent<LayoutElement>().preferredHeight = 40;
             var classRow = CreateRow("Classes", characterPanel, 70);

@@ -63,8 +63,8 @@ MonoBehaviour:
   - <Key>k__BackingField: boot.loading
     <Value>k__BackingField: Loading...
   - <Key>k__BackingField: character.invalid_name
-    <Value>k__BackingField: 'Character name must be 3-16 characters: letters, digits
-      and _ only'
+    <Value>k__BackingField: 'Character name must be 3-20 characters: letters (accents
+      allowed), digits, _ and single spaces between words'
   - <Key>k__BackingField: character.class
     <Value>k__BackingField: Choose a class
   - <Key>k__BackingField: class.warrior
