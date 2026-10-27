@@ -1,12 +1,9 @@
 fileFormatVersion: 2
 guid: bdc9d82e86f54d448984fef6a3425fa9
-timeCreated: 1790359438
-licenseType: Free
+labels:
+- FusionPrefab
 PrefabImporter:
   externalObjects: {}
-  addedObjectFileIDs:
-  isPrefabVariant: 0
-  variantParentGUID: 00000000000000000000000000000000
-  userData:
-  assetBundleName:
-  assetBundleVariant:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

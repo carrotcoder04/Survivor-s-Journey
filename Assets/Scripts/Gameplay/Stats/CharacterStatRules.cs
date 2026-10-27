@@ -57,6 +57,11 @@ namespace Gameplay.Stats
             return ReadNonNegative(stats, CharacterStatId.SkillDamage);
         }
 
+        public static float GetManaRegen(ICharacterStatReader stats)
+        {
+            return ReadNonNegative(stats, CharacterStatId.ManaRegen);
+        }
+
         public static float GetAttackInterval(ICharacterStatReader stats)
         {
             return 1f / GetAttackSpeed(stats);

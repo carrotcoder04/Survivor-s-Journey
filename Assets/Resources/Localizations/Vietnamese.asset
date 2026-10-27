@@ -12,35 +12,70 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b26464d512b64c26b54ca0a46f05b6a8, type: 3}
   m_Name: Vietnamese
   m_EditorClassIdentifier: 
-  <Name>k__BackingField: "Ti\u1ebfng Vi\u1ec7t"
+  <Name>k__BackingField: "Ti\u1EBFng Vi\u1EC7t"
   <Type>k__BackingField: 1
   texts:
   - <Key>k__BackingField: language.en
     <Value>k__BackingField: English
   - <Key>k__BackingField: language.vi
-    <Value>k__BackingField: "Ti\u1ebfng Vi\u1ec7t"
+    <Value>k__BackingField: "Ti\u1EBFng Vi\u1EC7t"
   - <Key>k__BackingField: connect.connecting
-    <Value>k__BackingField: "\u0110ang k\u1ebft n\u1ed1i t\u1edbi server..."
+    <Value>k__BackingField: "\u0110ang k\u1EBFt n\u1ED1i t\u1EDBi server..."
   - <Key>k__BackingField: connect.failed
-    <Value>k__BackingField: "Kh\u00f4ng k\u1ebft n\u1ed1i \u0111\u01b0\u1ee3c t\u1edbi server"
+    <Value>k__BackingField: "Kh\xF4ng k\u1EBFt n\u1ED1i \u0111\u01B0\u1EE3c t\u1EDBi
+      server"
   - <Key>k__BackingField: connect.reconnecting
-    <Value>k__BackingField: "M\u1ea5t k\u1ebft n\u1ed1i, \u0111ang th\u1eed l\u1ea1i (l\u1ea7n {0})..."
+    <Value>k__BackingField: "M\u1EA5t k\u1EBFt n\u1ED1i, \u0111ang th\u1EED l\u1EA1i
+      (l\u1EA7n {0})..."
   - <Key>k__BackingField: connect.lost
-    <Value>k__BackingField: "\u0110\u00e3 m\u1ea5t k\u1ebft n\u1ed1i t\u1edbi server"
+    <Value>k__BackingField: "\u0110\xE3 m\u1EA5t k\u1EBFt n\u1ED1i t\u1EDBi server"
   - <Key>k__BackingField: connect.retry
-    <Value>k__BackingField: "Th\u1eed l\u1ea1i"
+    <Value>k__BackingField: "Th\u1EED l\u1EA1i"
   - <Key>k__BackingField: auth.login
-    <Value>k__BackingField: "\u0110\u0103ng nh\u1eadp"
+    <Value>k__BackingField: "\u0110\u0103ng nh\u1EADp"
   - <Key>k__BackingField: auth.register
-    <Value>k__BackingField: "\u0110\u0103ng k\u00fd"
+    <Value>k__BackingField: "\u0110\u0103ng k\xFD"
   - <Key>k__BackingField: auth.username
-    <Value>k__BackingField: "T\u00ean \u0111\u0103ng nh\u1eadp"
+    <Value>k__BackingField: "T\xEAn \u0111\u0103ng nh\u1EADp"
   - <Key>k__BackingField: auth.password
-    <Value>k__BackingField: "M\u1eadt kh\u1ea9u"
+    <Value>k__BackingField: "M\u1EADt kh\u1EA9u"
   - <Key>k__BackingField: character.name
-    <Value>k__BackingField: "T\u00ean nh\u00e2n v\u1eadt"
+    <Value>k__BackingField: "T\xEAn nh\xE2n v\u1EADt"
   - <Key>k__BackingField: character.create
-    <Value>k__BackingField: "T\u1ea1o nh\u00e2n v\u1eadt"
+    <Value>k__BackingField: "T\u1EA1o nh\xE2n v\u1EADt"
   - <Key>k__BackingField: character.loading
-    <Value>k__BackingField: "\u0110ang t\u1ea3i nh\u00e2n v\u1eadt..."
+    <Value>k__BackingField: "\u0110ang t\u1EA3i nh\xE2n v\u1EADt..."
+  - <Key>k__BackingField: auth.confirm_password
+    <Value>k__BackingField: "Nh\u1EADp l\u1EA1i m\u1EADt kh\u1EA9u"
+  - <Key>k__BackingField: auth.password_mismatch
+    <Value>k__BackingField: "M\u1EADt kh\u1EA9u nh\u1EADp l\u1EA1i kh\xF4ng kh\u1EDBp"
+  - <Key>k__BackingField: auth.invalid_username
+    <Value>k__BackingField: "T\xEAn \u0111\u0103ng nh\u1EADp ph\u1EA3i d\xE0i 4-20
+      k\xFD t\u1EF1, ch\u1EC9 g\u1ED3m ch\u1EEF th\u01B0\u1EDDng, s\u1ED1 v\xE0 d\u1EA5u
+      _"
+  - <Key>k__BackingField: auth.invalid_password
+    <Value>k__BackingField: "M\u1EADt kh\u1EA9u ph\u1EA3i d\xE0i t\u1EEB {0} \u0111\u1EBFn
+      {1} k\xFD t\u1EF1"
+  - <Key>k__BackingField: auth.remember
+    <Value>k__BackingField: "Ghi nh\u1EDB t\xEAn \u0111\u0103ng nh\u1EADp"
+  - <Key>k__BackingField: auth.show_password
+    <Value>k__BackingField: "Hi\u1EC7n"
+  - <Key>k__BackingField: auth.hide_password
+    <Value>k__BackingField: "\u1EA8n"
+  - <Key>k__BackingField: auth.processing
+    <Value>k__BackingField: "\u0110ang x\u1EED l\xFD..."
+  - <Key>k__BackingField: boot.loading
+    <Value>k__BackingField: "\u0110ang t\u1EA3i..."
+  - <Key>k__BackingField: character.invalid_name
+    <Value>k__BackingField: "T\xEAn nh\xE2n v\u1EADt ph\u1EA3i d\xE0i 3-20 k\xFD t\u1EF1, ch\u1EC9 g\u1ED3m ch\u1EEF (c\xF3 d\u1EA5u), s\u1ED1, d\u1EA5u _ v\xE0 d\u1EA5u c\xE1ch gi\u1EEFa c\xE1c t\u1EEB"
+  - <Key>k__BackingField: character.class
+    <Value>k__BackingField: "Ch\u1ECDn h\u1EC7"
+  - <Key>k__BackingField: class.warrior
+    <Value>k__BackingField: "Chi\u1EBFn binh"
+  - <Key>k__BackingField: class.mage
+    <Value>k__BackingField: "Ph\xE1p s\u01B0"
+  - <Key>k__BackingField: class.archer
+    <Value>k__BackingField: "X\u1EA1 th\u1EE7"
+  - <Key>k__BackingField: class.assassin
+    <Value>k__BackingField: "S\xE1t th\u1EE7"
   <GId>k__BackingField: 0

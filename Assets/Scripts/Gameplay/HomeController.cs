@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using Base;
+using Network.Messages;
+using Network.Photon;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -5,116 +9,377 @@ using UnityEngine.UI;
 namespace Gameplay
 {
     /// <summary>
-    /// Handles the serialized Home scene UI and passes the selected room to Multiplayer.
-    /// The Canvas and its controls are serialized in the Home scene.
+    /// Home scene: main menu (Play; shop and upgrades come later) and the lobby.
+    /// The lobby lists open rooms and asks SurvivalsJourneyServer to create, join (by code) or quick-match a room.
+    /// The backend answers with a join ticket; the client then joins the dedicated Fusion session as GameMode.Client.
     /// </summary>
-    public class HomeController : MonoBehaviour
+    [DisallowMultipleComponent]
+    public sealed class HomeController : BaseBehaviour
     {
-        public const string RoomPlayerPrefsKey = "Survivor.RoomName";
-
-        [SerializeField] private InputField roomCodeInput;
+        [Header("Main Menu")]
+        [SerializeField] private GameObject mainMenuRoot;
+        [SerializeField] private Text characterText;
+        [SerializeField] private Button playButton;
         [SerializeField] private Text statusText;
+
+        [Header("Lobby")]
+        [SerializeField] private GameObject lobbyRoot;
+        [SerializeField] private RectTransform roomListContent;
+        [SerializeField] private RoomListItemView roomItemTemplate;
+        [SerializeField] private GameObject emptyListLabel;
+        [SerializeField] private Button refreshButton;
+        [SerializeField] private Button quickMatchButton;
         [SerializeField] private Button createButton;
+        [SerializeField] private InputField roomCodeInput;
         [SerializeField] private Button joinButton;
-        [SerializeField] private string multiplayerSceneName = "Multiplayer";
-        [SerializeField] private int roomCodeLength = 6;
+        [SerializeField] private Button backButton;
+        [SerializeField] private Text lobbyStatusText;
+        [SerializeField, Min(1f)] private float refreshIntervalSeconds = 5f;
 
-        private bool _isLoading;
+        [Header("Room")]
+        [SerializeField] private RoomPanelController roomPanel;
+        [SerializeField] private ClientLauncher clientLauncher;
+        [SerializeField] private string bootSceneName = "Boot";
 
-        private void Awake()
+        private readonly List<RoomListItemView> _roomItems = new List<RoomListItemView>();
+        private bool _isInitialized;
+        // Waiting for the backend ticket or inside a Fusion room: no other room request.
+        private bool _isJoining;
+        private float _nextRefreshAt;
+
+        private void Start()
         {
+            if (DedicatedServerLaunchOptions.IsDedicatedServerProcess)
+            {
+                enabled = false;
+                return;
+            }
+
+            if (clientLauncher == null && FusionLauncher.Active != null)
+                clientLauncher = FusionLauncher.Active.GetComponent<ClientLauncher>();
+
             if (!ValidateUiReferences())
                 return;
 
+            // Opened without logging in (Play pressed on Home): go through Boot and Auth first.
+            if (GameServices == null || !NetworkManager.InGame)
+            {
+                SceneManager.LoadScene(bootSceneName);
+                return;
+            }
+
+            playButton.onClick.AddListener(OpenLobby);
+            backButton.onClick.AddListener(CloseLobby);
+            refreshButton.onClick.AddListener(RequestRoomList);
+            quickMatchButton.onClick.AddListener(QuickMatch);
             createButton.onClick.AddListener(CreateRoom);
             joinButton.onClick.AddListener(JoinRoomFromInput);
+            roomPanel.StartRequested += StartRoom;
+            roomPanel.LeaveRequested += LeaveRoom;
+            clientLauncher.SessionStarted += HandleSessionStarted;
+            clientLauncher.SessionFailed += HandleSessionFailed;
+            clientLauncher.SessionClosed += HandleSessionClosed;
+            clientLauncher.LobbyManagerAvailable += HandleLobbyManagerAvailable;
+            NetworkManager.OnRoomList += HandleRoomList;
+            NetworkManager.OnRoomTicket += HandleRoomTicket;
+            NetworkManager.OnReconnecting += HandleReconnecting;
+            NetworkManager.OnReconnected += HandleReconnected;
+            NetworkManager.OnDisconnected += HandleDisconnected;
+            _isInitialized = true;
+
+            roomItemTemplate.gameObject.SetActive(false);
+            var character = NetworkManager.MyCharacter;
+            characterText.text = character != null
+                ? $"{character.Name} - {CharacterClassText.Get(character.Class)}"
+                : string.Empty;
+
+            roomPanel.Hide();
+            // Set by FusionLauncher when a room session ended and Home was reloaded: back to the lobby.
+            if (!string.IsNullOrWhiteSpace(FusionLauncher.PendingMenuMessage))
+            {
+                OpenLobby();
+                SetLobbyStatus(FusionLauncher.PendingMenuMessage);
+                FusionLauncher.PendingMenuMessage = null;
+            }
+            else
+            {
+                CloseLobby();
+            }
+        }
+
+        private void Update()
+        {
+            if (_isInitialized && lobbyRoot.activeSelf && !_isJoining && Time.unscaledTime >= _nextRefreshAt)
+                RequestRoomList();
         }
 
         private void OnDestroy()
         {
-            if (createButton != null)
-                createButton.onClick.RemoveListener(CreateRoom);
-            if (joinButton != null)
-                joinButton.onClick.RemoveListener(JoinRoomFromInput);
+            if (!_isInitialized)
+                return;
+
+            playButton?.onClick.RemoveListener(OpenLobby);
+            backButton?.onClick.RemoveListener(CloseLobby);
+            refreshButton?.onClick.RemoveListener(RequestRoomList);
+            quickMatchButton?.onClick.RemoveListener(QuickMatch);
+            createButton?.onClick.RemoveListener(CreateRoom);
+            joinButton?.onClick.RemoveListener(JoinRoomFromInput);
+
+            if (roomPanel != null)
+            {
+                roomPanel.StartRequested -= StartRoom;
+                roomPanel.LeaveRequested -= LeaveRoom;
+            }
+
+            if (clientLauncher != null)
+            {
+                clientLauncher.SessionStarted -= HandleSessionStarted;
+                clientLauncher.SessionFailed -= HandleSessionFailed;
+                clientLauncher.SessionClosed -= HandleSessionClosed;
+                clientLauncher.LobbyManagerAvailable -= HandleLobbyManagerAvailable;
+            }
+
+            if (GameServices != null && NetworkManager != null)
+            {
+                NetworkManager.OnRoomList -= HandleRoomList;
+                NetworkManager.OnRoomTicket -= HandleRoomTicket;
+                NetworkManager.OnReconnecting -= HandleReconnecting;
+                NetworkManager.OnReconnected -= HandleReconnected;
+                NetworkManager.OnDisconnected -= HandleDisconnected;
+            }
         }
 
         private bool ValidateUiReferences()
         {
-            if (roomCodeInput != null && statusText != null && createButton != null && joinButton != null)
+            if (mainMenuRoot != null && characterText != null && playButton != null && statusText != null
+                && lobbyRoot != null && roomListContent != null && roomItemTemplate != null
+                && refreshButton != null && quickMatchButton != null && createButton != null
+                && roomCodeInput != null && joinButton != null && backButton != null && lobbyStatusText != null
+                && roomPanel != null && clientLauncher != null)
+            {
                 return true;
+            }
 
-            Debug.LogError("[HomeController] UI references are missing. Assign the Home scene UI references in the Inspector.");
+            Debug.LogError("[HomeController] Home UI or Fusion references are missing. Run Tools/Network/Setup Home Lobby.", this);
             return false;
+        }
+
+        private void OpenLobby()
+        {
+            mainMenuRoot.SetActive(false);
+            lobbyRoot.SetActive(true);
+            SetStatus(string.Empty);
+            RequestRoomList();
+        }
+
+        private void CloseLobby()
+        {
+            if (_isJoining)
+                return;
+
+            lobbyRoot.SetActive(false);
+            mainMenuRoot.SetActive(true);
+        }
+
+        private void RequestRoomList()
+        {
+            _nextRefreshAt = Time.unscaledTime + refreshIntervalSeconds;
+            NetworkManager.ListRooms();
+        }
+
+        private void HandleRoomList(RoomInfo[] rooms)
+        {
+            foreach (RoomListItemView item in _roomItems)
+            {
+                if (item != null)
+                    Destroy(item.gameObject);
+            }
+
+            _roomItems.Clear();
+            foreach (RoomInfo room in rooms)
+            {
+                RoomListItemView item = Instantiate(roomItemTemplate, roomListContent);
+                item.gameObject.SetActive(true);
+                item.Bind(room, JoinRoom);
+                _roomItems.Add(item);
+            }
+
+            if (emptyListLabel != null)
+                emptyListLabel.SetActive(rooms.Length == 0);
+        }
+
+        private void QuickMatch()
+        {
+            SendRoomRequest(NetworkManager.QuickMatch(), "Đang tìm phòng...");
         }
 
         private void CreateRoom()
         {
-            JoinRoom(GenerateRoomCode());
+            SendRoomRequest(NetworkManager.CreateRoom(), "Đang tạo phòng...");
         }
 
         private void JoinRoomFromInput()
         {
-            JoinRoom(roomCodeInput != null ? roomCodeInput.text : string.Empty);
+            JoinRoom(roomCodeInput.text);
         }
 
         private void JoinRoom(string roomCode)
         {
-            if (_isLoading)
-                return;
-
-            roomCode = NormalizeRoomCode(roomCode);
+            roomCode = string.IsNullOrWhiteSpace(roomCode) ? string.Empty : roomCode.Trim();
             if (!IsValidRoomCode(roomCode))
             {
-                SetStatus("Mã phòng cần có từ 3 đến 12 ký tự chữ hoặc số.");
+                SetLobbyStatus("Mã phòng phải gồm đúng 6 chữ số.");
                 return;
             }
 
-            PlayerPrefs.SetString(RoomPlayerPrefsKey, roomCode);
-            PlayerPrefs.Save();
+            SendRoomRequest(NetworkManager.JoinRoom(roomCode), $"Đang vào phòng {roomCode}...");
+        }
 
-            _isLoading = true;
-            createButton.interactable = false;
-            joinButton.interactable = false;
-            roomCodeInput.interactable = false;
-            SetStatus($"Đang vào phòng {roomCode}...");
+        private void SendRoomRequest(bool sent, string busyStatus)
+        {
+            if (_isJoining)
+                return;
 
-            SceneManager.LoadScene(multiplayerSceneName);
+            if (!sent)
+            {
+                SetLobbyStatus(NetworkManager.IsReady ? "Đang xử lý yêu cầu trước, vui lòng chờ." : "Chưa kết nối tới server.");
+                return;
+            }
+
+            _isJoining = true;
+            SetLobbyInteractable(false);
+            SetLobbyStatus(busyStatus);
+        }
+
+        private void HandleRoomTicket(RoomTicketResult result)
+        {
+            if (!_isJoining)
+                return;
+
+            if (!result.Success)
+            {
+                ResetToLobby(result.Messages != null && result.Messages.Length > 0
+                    ? result.Messages[0]
+                    : "Không vào được phòng.");
+                return;
+            }
+
+            roomCodeInput.text = result.Code;
+            roomPanel.Prepare(result.Code);
+            roomPanel.SetWaitingStatus($"Đang vào phòng {result.Code}...");
+            if (clientLauncher.IsRunning || !clientLauncher.JoinDedicatedRoom(result.Code, result.Region, result.Ticket))
+                ResetToLobby(string.IsNullOrWhiteSpace(clientLauncher.LastError) ? "Không vào được phòng." : clientLauncher.LastError);
+        }
+
+        private void StartRoom()
+        {
+            if (!clientLauncher.RequestMatchStart())
+                roomPanel.SetWaitingStatus(clientLauncher.LastError);
+        }
+
+        /// <summary>Leaving shuts the Fusion client down; FusionLauncher then reloads Home (back to the lobby).</summary>
+        private void LeaveRoom()
+        {
+            if (clientLauncher.IsRunning)
+            {
+                clientLauncher.Shutdown();
+                return;
+            }
+
+            ResetToLobby("Đã rời phòng.");
+        }
+
+        private void HandleSessionStarted(string roomCode)
+        {
+            roomPanel.SetWaitingStatus($"Phòng {roomCode}: chờ chủ phòng bắt đầu...");
+        }
+
+        private void HandleSessionFailed(string message)
+        {
+            ResetToLobby(string.IsNullOrWhiteSpace(message) ? "Không thể kết nối tới phòng." : message);
+        }
+
+        private void HandleSessionClosed(string message)
+        {
+            ResetToLobby(string.IsNullOrWhiteSpace(message) ? "Phiên mạng đã kết thúc." : message);
+        }
+
+        private void HandleLobbyManagerAvailable(LobbyManager lobbyManager)
+        {
+            roomPanel.Bind(lobbyManager);
+        }
+
+        private void HandleReconnecting(int attempt)
+        {
+            SetStatus($"Mất kết nối, đang thử lại (lần {attempt})...");
+            SetLobbyStatus($"Mất kết nối, đang thử lại (lần {attempt})...");
+        }
+
+        private void HandleReconnected(bool resumed)
+        {
+            if (!resumed)
+            {
+                // The backend no longer has this session: log in again.
+                HandleDisconnected();
+                return;
+            }
+
+            SetStatus(string.Empty);
+            SetLobbyStatus(string.Empty);
+        }
+
+        private void HandleDisconnected()
+        {
+            if (clientLauncher != null && clientLauncher.IsRunning)
+                clientLauncher.Shutdown();
+
+            SceneManager.LoadScene(bootSceneName);
+        }
+
+        private void ResetToLobby(string message)
+        {
+            _isJoining = false;
+            roomPanel.Hide();
+            mainMenuRoot.SetActive(false);
+            lobbyRoot.SetActive(true);
+            SetLobbyInteractable(true);
+            SetLobbyStatus(message);
+            RequestRoomList();
+        }
+
+        private void SetLobbyInteractable(bool interactable)
+        {
+            refreshButton.interactable = interactable;
+            quickMatchButton.interactable = interactable;
+            createButton.interactable = interactable;
+            joinButton.interactable = interactable;
+            backButton.interactable = interactable;
+            roomCodeInput.interactable = interactable;
+            foreach (RoomListItemView item in _roomItems)
+            {
+                if (item != null)
+                    item.gameObject.SetActive(interactable);
+            }
         }
 
         private void SetStatus(string message)
         {
-            if (statusText != null)
-                statusText.text = message;
+            statusText.text = message ?? string.Empty;
         }
 
-        private string GenerateRoomCode()
+        private void SetLobbyStatus(string message)
         {
-            const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-            int length = Mathf.Clamp(roomCodeLength, 3, 12);
-            var code = new System.Text.StringBuilder(length);
-
-            for (int i = 0; i < length; i++)
-                code.Append(alphabet[Random.Range(0, alphabet.Length)]);
-
-            return code.ToString();
-        }
-
-        private static string NormalizeRoomCode(string roomCode)
-        {
-            if (string.IsNullOrWhiteSpace(roomCode))
-                return string.Empty;
-
-            return roomCode.Trim().ToUpperInvariant();
+            lobbyStatusText.text = message ?? string.Empty;
         }
 
         private static bool IsValidRoomCode(string roomCode)
         {
-            if (roomCode.Length < 3 || roomCode.Length > 12)
+            if (roomCode.Length != 6)
                 return false;
 
             foreach (char character in roomCode)
             {
-                if (!char.IsLetterOrDigit(character))
+                if (character < '0' || character > '9')
                     return false;
             }
 

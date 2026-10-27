@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
+  m_Name: Enemy_BossWorld1
+  m_EditorClassIdentifier: 
+  displayName: "Ch\xFAa T\u1EC3 R\u1EEBng Xanh"
+  prefab: {fileID: 5629075503972422540, guid: 31a909b0d8fd646468853778c4726a2b, type: 3}
+  tier: 3
+  experience: 400
+  dropChance: 1
+  dropTable: {fileID: 11400000, guid: 17d6fcae67d8e124c9c29cf83c9db505, type: 2}
+  chestTable: {fileID: 0}
+  attackRange: 0.3
+  attackInterval: 1.6
+  attackWindup: 0.35
+  bodyRadius: 0.28

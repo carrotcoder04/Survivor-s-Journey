@@ -5,10 +5,25 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Boot.unity
+    guid: 05fe752abc49247698ba124c66da7675
+  - enabled: 1
+    path: Assets/Scenes/Auth.unity
+    guid: a6f5028dc36b0402fa2a76ffbe10e264
   - enabled: 0
     path: Assets/Photon/FusionDemos/Fusion-Intro-Shared/Scenes/FusionIntroShared.unity
     guid: 0c93e24ebcb1fed489eeaf2f36cfb925
   - enabled: 1
+    path: Assets/Scenes/Home.unity
+    guid: 1234567890abcdef1234567890abcdef
+  - enabled: 1
+    path: Assets/Scenes/Loading.unity
+    guid: e4f67b2c90a84b3bbd0f91c4a6e8d2f1
+  - enabled: 1
     path: Assets/Scenes/Multiplayer.unity
     guid: 05cefecc0503043cea4def74f8a860a3
+  - enabled: 0
+    path: Assets/Scenes/UI.unity
+    guid: f8416f19bda2e4042b440716656a42f2
   m_configObjects: {}

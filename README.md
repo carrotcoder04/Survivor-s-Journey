@@ -1,0 +1,68 @@
+# Survivor's Journey
+
+Game co-op 2D (1–4 người/phòng). Unity 2022.3.50f1 + Photon Fusion 2.1.3 (Dedicated Server, `GameMode.Server`)
+và backend **SurvivalsJourneyServer** (.NET 10, TCP, MySQL).
+
+~~~text
+Unity Client ──TCP──> SurvivalsJourneyServer (tài khoản, nhân vật, kho đồ, Game Session Manager)
+     │                        │  AssignMatch / MatchReady / MatchPlayers / MatchStarted / MatchClosed
+     │                        ▼
+     └──Fusion (Photon Cloud)──> Unity Dedicated Server (Editor bật chế độ server, hoặc bản build)
+~~~
+
+- Backend giữ dữ liệu bền và quyết định ai vào phòng nào. Không chạy realtime.
+- Dedicated Server là authority của sảnh chờ và trận đấu. Không ghi dữ liệu bền.
+- Client không tự quyết sát thương hay phần thưởng.
+
+## Luồng phòng chơi
+
+1. Dedicated Server kết nối TCP như client thường rồi gửi `ServerLogin` với secret chung
+   (`Match:ServerSecret` của backend). Backend ghi nhận server ở trạng thái rảnh.
+2. Người chơi đăng nhập (Boot → Auth → Home), bấm **Chơi** để mở sảnh chờ: danh sách phòng đang mở,
+   Làm mới, Ghép nhanh, Tạo phòng, Vào bằng mã 6 số.
+3. Tạo phòng: backend lấy một server rảnh, sinh mã phòng + MatchId, gửi `AssignMatch` kèm key ký vé riêng
+   cho trận. Server mở session Fusion tên là mã phòng rồi báo `MatchReady`. Không còn server rảnh thì
+   client nhận thông báo "Hiện không có máy chủ trống".
+4. Backend trả vé vào phòng (HMAC, hạn 60 giây, gắn mã phòng + MatchId + CharacterId, mang tên và hệ nhân vật).
+   Client vào session bằng `GameMode.Client` với vé làm connection token; server kiểm tra vé trong `OnConnectRequest`.
+5. Trong phòng: 4 slot (tên + hệ), chủ phòng luôn Ready, người khác bấm Ready, chủ phòng bấm Start.
+   Số người tối thiểu để Start lấy từ backend (`Match:MinPlayersToStart`, đặt 1 khi test một mình).
+6. Server báo `MatchPlayers` khi có người vào/ra, `MatchStarted` khi Start, `MatchClosed` khi session kết thúc
+   (hết trận, mọi người rời, phòng trống quá `Match:EmptyRoomTimeoutSeconds`). Sau đó server tải lại Home và
+   rảnh trở lại, không thoát Editor.
+
+Kết quả trận và phần thưởng chưa gửi về backend (bước sau).
+
+## Chạy local
+
+### Backend
+
+Trong `SurvivalsJourneyServer`, `appsettings.Development.json` cần:
+
+~~~json
+"Match": { "ServerSecret": "dev-server-secret", "MinPlayersToStart": 1 }
+~~~
+
+Chạy server (`dotnet run`, môi trường Development). Không commit secret của môi trường thật.
+
+### Unity
+
+1. Chạy một lần `Tools > Network > Setup Services & Boot/Auth Scenes` và `Tools > Network > Setup Home Lobby`.
+2. Mở bản clone ParrelSync (hoặc Editor thứ hai) làm Dedicated Server:
+   - Clone ParrelSync có argument chứa `server` luôn chạy ở chế độ server, hoặc
+   - bật `Tools > Network > Run As Dedicated Server` trong Editor đó.
+   Secret mặc định là `dev-server-secret`; đổi ở `Tools > Network > Dedicated Server Secret...`.
+3. Play từ scene **Boot** trên Editor server: log `[SERVER] Registered with the backend ... Idle`.
+4. Play từ scene **Boot** trên Editor client, đăng nhập, bấm Chơi → Tạo phòng hoặc Ghép nhanh.
+   Mỗi Editor server chạy một phòng; muốn nhiều phòng cùng lúc thì mở thêm server.
+
+Bản build server: tham số `-server` (hoặc build `UNITY_SERVER`), secret qua `-serverSecret <secret>` hoặc biến môi
+trường `SJ_GAME_SERVER_SECRET`, cổng Fusion qua `-port` (mặc định 27015). Bản build headless macOS/Linux để sau.
+
+## Không commit
+
+~~~text
+Match:ServerSecret của môi trường thật
+Connection string database
+TLS certificate
+~~~

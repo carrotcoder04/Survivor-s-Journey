@@ -53,9 +53,8 @@ public sealed class CircleLayoutGroup : LayoutGroup
         SetDirty();
     }
 
-    protected override void OnValidate()
+    private void OnValidate()
     {
-        base.OnValidate();
         radius = Mathf.Max(0f, radius);
         arc = Mathf.Max(0f, arc);
         SetDirty();

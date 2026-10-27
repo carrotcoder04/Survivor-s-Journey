@@ -15,6 +15,22 @@ namespace Gameplay
         WorldSpace
     }
 
+    public enum SkillTargeting
+    {
+        /// <summary>One living enemy closest to the hit center (Fire Blow's original behaviour).</summary>
+        ClosestSingle = 0,
+        /// <summary>Every living enemy inside the hit radius, up to Max Targets.</summary>
+        AllInRadius = 1
+    }
+
+    public enum SkillDamageSource
+    {
+        /// <summary>baseDamage x SkillDamage stat (skills).</summary>
+        SkillPower = 0,
+        /// <summary>Attack stat x attackPowerMultiplier (basic attack, uses CalculateBasicAttack).</summary>
+        AttackPower = 1
+    }
+
     /// <summary>
     /// Data-only description of a skill. Visual systems read only the visual fields;
     /// gameplay systems read mana, cooldown, and base damage independently.
@@ -22,15 +38,40 @@ namespace Gameplay
     [CreateAssetMenu(fileName = "SkillDefinition", menuName = "Gameplay/Skills/Skill Definition")]
     public sealed class SkillDefinition : ScriptableObject
     {
+        [Header("Presentation")]
+        [SerializeField] private string displayName;
+        [SerializeField] private Sprite icon;
+        [Tooltip("Play the hero cast animation (HeroSkillAttackStand/Move) while the skill is active.")]
+        [SerializeField] private bool playsCastAnimation = true;
+
         [Header("Visual")]
         [SerializeField] private GameObject visualPrefab;
         [SerializeField] private SkillVisualAnchor anchor = SkillVisualAnchor.SkillPosition;
         [SerializeField] private SkillVisualSpace space = SkillVisualSpace.FollowAnchor;
         [SerializeField] private Vector3 localPosition;
         [SerializeField] private Vector3 localEulerAngles;
-        [Tooltip("Rotate the visual 180 degrees around Z when facing left.")]
+        [Tooltip("Rotate the visual 180 degrees around Z when facing left (only matters for the CharacterRoot anchor).")]
         [FormerlySerializedAs("mirrorXWithFacing")]
         [SerializeField] private bool rotateWithFacing = true;
+        [Tooltip("SkillPosition anchor: distance from the shared orbit center to spawn the visual. 0 = the controller's orbit radius.")]
+        [SerializeField, Min(0f)] private float orbitRadius;
+
+        [Header("Projectile")]
+        [Tooltip("World units per second the skill travels along the aim. 0 = not a projectile (instant hit at the anchor).")]
+        [SerializeField, Min(0f)] private float projectileSpeed;
+        [Tooltip("Distance the projectile flies before it disappears. Every enemy it passes (Hit Radius) is hit once.")]
+        [SerializeField, Min(0.1f)] private float projectileRange = 6f;
+
+        [Header("Chain (explosions along the aim)")]
+        [Tooltip("Explosions placed one after another along the aim, each a separate hit (Hit Radius). 0 or 1 = no chain. " +
+                 "Explosions keep the prefab's own orientation (only Local Euler Angles / Local Position, in world space).")]
+        [SerializeField, Min(0)] private int chainCount;
+        [Tooltip("Distance from the shared orbit center to the first explosion.")]
+        [SerializeField, Min(0f)] private float chainStartRadius = 0.3f;
+        [Tooltip("Distance between two consecutive explosions.")]
+        [SerializeField, Min(0f)] private float chainSpacing = 0.18f;
+        [Tooltip("Seconds between two consecutive explosions.")]
+        [SerializeField, Min(0f)] private float chainInterval = 0.08f;
 
         [Header("Gameplay")]
         [Tooltip("Mana consumed each time the skill is cast.")]
@@ -39,15 +80,102 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float cooldown = 2f;
         [Tooltip("Base damage before Skill Damage and critical modifiers are applied.")]
         [SerializeField, Min(0f)] private float baseDamage = 30f;
+        [Tooltip("Authoritative duration of the skill state in seconds.")]
+        [SerializeField, Min(0.01f)] private float castDuration = 1f;
+        [Tooltip("Radius of the authoritative 2D hitbox around the skill anchor.")]
+        [SerializeField, Min(0.01f)] private float hitRadius = 1.25f;
+        [Tooltip("Only colliders on these layers can receive this skill.")]
+        [SerializeField] private LayerMask targetLayers = ~0;
+        [Tooltip("Offset from the selected skill anchor used for hit detection.")]
+        [SerializeField] private Vector2 hitOffset;
+        [SerializeField] private SkillTargeting targeting = SkillTargeting.ClosestSingle;
+        [Tooltip("AllInRadius only. 0 = unlimited.")]
+        [SerializeField, Min(0)] private int maxTargets;
+        [SerializeField] private SkillDamageSource damageSource = SkillDamageSource.SkillPower;
+        [Tooltip("AttackPower only: multiplier applied to the Attack stat.")]
+        [SerializeField, Min(0f)] private float attackPowerMultiplier = 1f;
+        [Tooltip("Use 1 / AttackSpeed as the cooldown instead of Cooldown (basic attack).")]
+        [SerializeField] private bool useAttackSpeedAsCooldown;
+        [Tooltip("Basic attack only fires when a target is inside the hit radius.")]
+        [SerializeField] private bool requiresTarget;
 
+        [Header("Channel (hold to cast)")]
+        [Tooltip("Hold the button to keep casting. Mana Cost and Base Damage apply per tick; Cooldown starts on release.")]
+        [SerializeField] private bool channeled;
+        [Tooltip("Seconds between damage ticks while channeling. The first tick fires on press.")]
+        [SerializeField, Min(0.05f)] private float channelTickInterval = 0.25f;
+        [Tooltip("Maximum channel time in seconds. 0 = until released or out of mana.")]
+        [SerializeField, Min(0f)] private float maxChannelDuration;
+
+        [Header("Aim")]
+        [Tooltip("Aim by dragging from the skill button (or toward the mouse for the keyboard key). The VFX and hitbox turn with the aim.")]
+        [SerializeField] private bool aimable;
+        [Tooltip("Aimable only: distance from the skill pivot to the hit center along the aim direction.")]
+        [SerializeField, Min(0f)] private float aimHitDistance = 1f;
+        [Tooltip("Hold the button to aim (shows the aim indicator, player slows down); the skill casts on release. Mana and cooldown apply on release.")]
+        [SerializeField] private bool releaseToCast;
+        [SerializeField] private GameObject aimIndicatorPrefab;
+        [Tooltip("Distance from the shared orbit center to the aim indicator's pivot.")]
+        [SerializeField, Min(0f)] private float aimIndicatorRadius = 1.4f;
+        [Tooltip("Extra rotation of the indicator; the indicator is turned so its local +X follows the aim before this is applied.")]
+        [SerializeField] private Vector3 aimIndicatorEulerAngles = new Vector3(0f, 0f, -90f);
+
+        [Header("Skill Level (1-4)")]
+        [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
+        [SerializeField, Min(0f)] private float damageBonusPerLevel = 0.25f;
+        [Tooltip("Cooldown reduction per level above 1 (0.05 = -5% per level). Temporary balancing value.")]
+        [SerializeField, Range(0f, 0.2f)] private float cooldownReductionPerLevel = 0.05f;
+
+        public string DisplayName => string.IsNullOrWhiteSpace(displayName) ? name : displayName;
+        public Sprite Icon => icon;
+        public bool PlaysCastAnimation => playsCastAnimation;
+        public SkillTargeting Targeting => targeting;
+        public int MaxTargets => Mathf.Max(0, maxTargets);
+        public SkillDamageSource DamageSource => damageSource;
+        public float AttackPowerMultiplier => Mathf.Max(0f, attackPowerMultiplier);
+        public bool UseAttackSpeedAsCooldown => useAttackSpeedAsCooldown;
+        public bool RequiresTarget => requiresTarget;
+        public bool Channeled => channeled;
+        public bool Aimable => aimable;
+        public float AimHitDistance => Mathf.Max(0f, aimHitDistance);
+        public float ChannelTickInterval => Mathf.Max(0.05f, channelTickInterval);
+        public float MaxChannelDuration => Mathf.Max(0f, maxChannelDuration);
         public GameObject VisualPrefab => visualPrefab;
         public SkillVisualAnchor Anchor => anchor;
         public SkillVisualSpace Space => space;
         public Vector3 LocalPosition => localPosition;
         public Vector3 LocalEulerAngles => localEulerAngles;
         public bool RotateWithFacing => rotateWithFacing;
+        public float OrbitRadius => Mathf.Max(0f, orbitRadius);
+        public float ProjectileSpeed => Mathf.Max(0f, projectileSpeed);
+        public float ProjectileRange => Mathf.Max(0.1f, projectileRange);
+        public bool IsProjectile => projectileSpeed > 0f;
+        public float ProjectileLifetime => IsProjectile ? ProjectileRange / ProjectileSpeed : 0f;
+        public bool IsChain => chainCount > 1;
+        public int ChainCount => Mathf.Max(0, chainCount);
+        public float ChainStartRadius => Mathf.Max(0f, chainStartRadius);
+        public float ChainSpacing => Mathf.Max(0f, chainSpacing);
+        public float ChainInterval => Mathf.Max(0f, chainInterval);
+        public bool ReleaseToCast => releaseToCast;
+        public GameObject AimIndicatorPrefab => aimIndicatorPrefab;
+        public float AimIndicatorRadius => Mathf.Max(0f, aimIndicatorRadius);
+        public Vector3 AimIndicatorEulerAngles => aimIndicatorEulerAngles;
         public float ManaCost => Mathf.Max(0f, manaCost);
         public float Cooldown => Mathf.Max(0f, cooldown);
         public float BaseDamage => Mathf.Max(0f, baseDamage);
+        public float CastDuration => Mathf.Max(0.01f, castDuration);
+        public float HitRadius => Mathf.Max(0.01f, hitRadius);
+        public LayerMask TargetLayers => targetLayers;
+        public Vector2 HitOffset => hitOffset;
+
+        public float GetDamageMultiplierForLevel(int skillLevel)
+        {
+            return 1f + Mathf.Max(0, skillLevel - 1) * Mathf.Max(0f, damageBonusPerLevel);
+        }
+
+        public float GetCooldownMultiplierForLevel(int skillLevel)
+        {
+            return Mathf.Clamp01(1f - Mathf.Max(0, skillLevel - 1) * cooldownReductionPerLevel);
+        }
     }
 }

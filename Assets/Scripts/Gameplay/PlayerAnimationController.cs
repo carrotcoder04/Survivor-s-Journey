@@ -6,8 +6,8 @@ using UnityEngine;
 namespace Gameplay
 {
     /// <summary>
-    /// Bridges gameplay movement/actions to the Animator and provides the state context.
-    /// The state machine owns transitions; this class only exposes Unity data and playback.
+    /// Renders animation and VFX state supplied by the network simulation.
+    /// It never advances cooldowns, skill timers, or gameplay state.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerAnimationController : MonoBehaviour, IPlayerAnimationContext
@@ -27,12 +27,9 @@ namespace Gameplay
         [SerializeField] private SpriteRenderer spriteRenderer;
         [SerializeField] private SkillVisualController skillVisualController;
 
-        [Header("Movement")]
+        [Header("Presentation")]
         [SerializeField, Min(0f)] private float movementThreshold = 0.05f;
         [SerializeField] private bool flipXWhenMovingLeft = true;
-
-        [Header("Skill")]
-        [SerializeField, Min(0.01f)] private float skillAttackDuration = 5f;
 
         [Header("State Bindings")]
         [SerializeField] private AnimationBinding[] stateBindings;
@@ -41,62 +38,27 @@ namespace Gameplay
         private PlayerAnimationStateMachine _stateMachine;
         private SkillVisualController _skillVisualController;
         private Vector3 _lastPosition;
-        private bool _isStateAuthority = true;
-        private float _skillAttackElapsed;
         private Vector2 _movementInput;
+        private bool _isStateAuthority = true;
         private bool _isSkillFacingLocked;
         private bool _skillFacingFlipX;
+        private Vector2 _skillAim;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
             : PlayerAnimationStateId.Idle;
 
         public bool IsDead => _stateMachine != null && _stateMachine.IsDead;
-
         public bool IsMoving { get; private set; }
-
         public bool IsSkillAttackHeld { get; private set; }
-
-        public bool IsSkillAttackActive =>
-            _stateMachine != null && IsSkillAttackState(_stateMachine.CurrentStateId);
-
-        public bool IsSkillAttackDurationElapsed =>
-            _skillAttackElapsed >= Mathf.Max(0.01f, skillAttackDuration);
-
+        public bool IsSkillAttackActive => IsSkillAttackState(CurrentState);
         public bool IsStateAuthority => _isStateAuthority;
+        public bool IsFacingLeft =>
+            (_isSkillFacingLocked ? _skillFacingFlipX : spriteRenderer != null && spriteRenderer.flipX)
+            == flipXWhenMovingLeft;
 
-        public bool IsCurrentAnimationFinished
-        {
-            get
-            {
-                if (animator == null || _stateMachine == null)
-                    return false;
-
-                var binding = GetBinding(CurrentState);
-                if (binding.loops)
-                    return false;
-
-                var info = animator.GetCurrentAnimatorStateInfo(0);
-                int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
-
-                return info.fullPathHash == expectedHash && info.normalizedTime >= 1f;
-            }
-        }
-
-        public bool IsCurrentAnimationCycleFinished
-        {
-            get
-            {
-                if (animator == null || _stateMachine == null)
-                    return false;
-
-                var binding = GetBinding(CurrentState);
-                var info = animator.GetCurrentAnimatorStateInfo(0);
-                int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
-
-                return info.fullPathHash == expectedHash && info.normalizedTime >= 1f;
-            }
-        }
+        public bool IsCurrentAnimationFinished => IsAnimationFinished(false);
+        public bool IsCurrentAnimationCycleFinished => IsAnimationFinished(true);
 
         private void Reset()
         {
@@ -114,31 +76,21 @@ namespace Gameplay
                 stateBindings = CreateDefaultBindings();
 
             movementThreshold = Mathf.Max(0f, movementThreshold);
-            skillAttackDuration = Mathf.Max(0.01f, skillAttackDuration);
         }
 
         private void Awake()
         {
-            var playerController = GetComponentInParent<PlayerController>();
-
-            if (animator == null)
-                animator = GetComponentInChildren<Animator>();
-            if (body == null)
-                body = playerController != null
-                    ? playerController.Body
-                    : GetComponentInParent<Rigidbody2D>();
-            if (spriteRenderer == null)
-            {
-                spriteRenderer = animator != null
-                    ? animator.GetComponent<SpriteRenderer>()
-                    : GetComponentInChildren<SpriteRenderer>();
-            }
+            PlayerController playerController = GetComponentInParent<PlayerController>();
+            animator ??= GetComponentInChildren<Animator>();
+            body ??= playerController != null ? playerController.Body : GetComponentInParent<Rigidbody2D>();
+            spriteRenderer ??= animator != null
+                ? animator.GetComponent<SpriteRenderer>()
+                : GetComponentInChildren<SpriteRenderer>();
 
             if (skillVisualController == null && playerController != null)
                 skillVisualController = playerController.SkillVisuals;
 
             _skillVisualController = skillVisualController;
-
             BuildBindingLookup();
             _stateMachine = new PlayerAnimationStateMachine(this);
             RegisterStates();
@@ -148,140 +100,133 @@ namespace Gameplay
 
         private void LateUpdate()
         {
-            if (animator == null || _stateMachine == null)
-                return;
-
             Vector2 visualVelocity = GetVisualVelocity();
             if (_movementInput.sqrMagnitude > movementThreshold * movementThreshold)
                 visualVelocity = _movementInput;
 
             IsMoving = visualVelocity.sqrMagnitude > movementThreshold * movementThreshold;
+            ApplyAimFacing();
             UpdateFacing(visualVelocity);
-            _skillVisualController?.SetFacing(IsFacingLeft);
-
-            // The state authority is the single source of truth for state transitions.
-            // Proxies only render the state received through Fusion.
-            if (_isStateAuthority)
-            {
-                if (IsSkillAttackState(CurrentState))
-                    _skillAttackElapsed += Time.deltaTime;
-
-                _stateMachine.Tick();
-            }
-
-            if (_isSkillFacingLocked && !IsSkillAttackState(CurrentState))
-            {
-                _isSkillFacingLocked = false;
-
-                _skillVisualController?.StopSkillVisual();
-            }
-
+            if (_skillAim != Vector2.zero)
+                _skillVisualController?.SetAim(_skillAim);
+            else
+                _skillVisualController?.SetFacing(IsFacingLeft);
             _lastPosition = transform.position;
         }
 
         /// <summary>
-        /// Starts the configured skill animation. Gameplay code can call this later.
+        /// Compatibility entry point for local previews. Network gameplay uses
+        /// ApplyNetworkState and the authoritative PlayerMovement simulation.
         /// </summary>
         public bool TryPlaySkillAttack(bool whileMoving)
         {
-            if (!_isStateAuthority)
-                return false;
+            return TryPlaySkillAttack(whileMoving, null);
+        }
 
-            var nextState = whileMoving
+        /// <summary>
+        /// Predicted presentation of a cast. All four hero skills reuse the existing cast animations
+        /// (HeroSkillAttackStand/Move); each skill brings its own VFX through its SkillDefinition.
+        /// </summary>
+        public bool TryPlaySkillAttack(bool whileMoving, SkillDefinition skill)
+        {
+            PlayerAnimationStateId state = whileMoving
                 ? PlayerAnimationStateId.HeroSkillAttackMove
                 : PlayerAnimationStateId.HeroSkillAttackStand;
-            bool wasSkillAttack = IsSkillAttackState(CurrentState);
-
-            if (_stateMachine == null || !_stateMachine.TryChangeState(nextState))
-                return false;
-
-            if (!wasSkillAttack)
-                LockFacingForSkill();
-
-            _skillAttackElapsed = 0f;
-            IsSkillAttackHeld = true;
-            _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
+            ApplyNetworkState(state);
+            BeginSkillPresentation(skill);
             return true;
         }
 
-        /// <summary>
-        /// Updates whether the skill input is still being held. Releasing the
-        /// key immediately returns to the current locomotion animation.
-        /// </summary>
+        /// <summary>Aim of the skill being presented; zero when the skill is not aimed.</summary>
+        public void SetSkillAim(Vector2 aim)
+        {
+            _skillAim = aim;
+            ApplyAimFacing();
+            // Apply now (not only in LateUpdate) so a projectile launched this frame uses the new aim.
+            if (aim != Vector2.zero)
+                _skillVisualController?.SetAim(aim);
+        }
+
         public void SetSkillAttackHeld(bool isHeld)
         {
-            if (!_isStateAuthority)
-                return;
-
             IsSkillAttackHeld = isHeld;
         }
 
-        /// <summary>
-        /// Supplies the current local movement input so facing changes do not
-        /// wait for Rigidbody2D or NetworkTransform interpolation.
-        /// </summary>
         public void SetMovementInput(Vector2 movementInput)
         {
-            if (!_isStateAuthority)
-                return;
-
             _movementInput = movementInput;
         }
 
-        /// <summary>
-        /// Enters a terminal death animation until Revive is called.
-        /// </summary>
         public bool TryPlayDeath()
         {
-            if (!_isStateAuthority)
-                return false;
-
-            return _stateMachine != null && _stateMachine.TryChangeState(PlayerAnimationStateId.Death, true);
+            ApplyNetworkState(PlayerAnimationStateId.Death);
+            return IsDead;
         }
 
         public bool TryRevive()
         {
-            if (!_isStateAuthority || _stateMachine == null || !_stateMachine.IsDead)
+            if (!IsDead)
                 return false;
 
-            return _stateMachine.TryChangeState(PlayerAnimationStateId.Idle, true);
+            ApplyNetworkState(PlayerAnimationStateId.Idle);
+            return true;
         }
 
-        /// <summary>
-        /// Configures whether this instance is allowed to make state transitions locally.
-        /// State authority evaluates the state machine; proxies render networked state.
-        /// </summary>
         public void SetStateAuthority(bool isStateAuthority)
         {
             _isStateAuthority = isStateAuthority;
         }
 
-        /// <summary>
-        /// Applies a state received from the state authority on a proxy.
-        /// </summary>
         public void ApplyNetworkState(PlayerAnimationStateId stateId)
         {
-            if (_isStateAuthority || _stateMachine == null)
+            if (_stateMachine == null || !Enum.IsDefined(typeof(PlayerAnimationStateId), stateId))
                 return;
 
             bool wasSkillAttack = IsSkillAttackState(CurrentState);
             bool isSkillAttack = IsSkillAttackState(stateId);
-
             if (!wasSkillAttack && isSkillAttack)
                 LockFacingForSkill();
 
-            _stateMachine.TryChangeState(stateId, true);
+            if (CurrentState != stateId)
+                _stateMachine.TryChangeState(stateId, true);
+            IsSkillAttackHeld = isSkillAttack;
 
-            if (!wasSkillAttack && isSkillAttack)
-            {
-                _skillAttackElapsed = 0f;
+            if (wasSkillAttack && !isSkillAttack)
+                EndSkillPresentation();
+        }
 
+        public void BeginSkillPresentation()
+        {
+            BeginSkillPresentation(null);
+        }
+
+        public void BeginSkillPresentation(SkillDefinition skill)
+        {
+            if (!IsSkillAttackState(CurrentState))
+                return;
+
+            LockFacingForSkill();
+            if (skill != null)
+                _skillVisualController?.Play(skill, IsFacingLeft);
+            else
                 _skillVisualController?.PlayConfiguredSkill(IsFacingLeft);
-            }
-            else if (wasSkillAttack && !isSkillAttack)
-            {
-                _skillVisualController?.StopSkillVisual();
-            }
+        }
+
+        /// <summary>
+        /// Plays a skill's VFX without changing the body animation. Used by the basic attack: Hero 1 has
+        /// no basic-attack clip, so the body keeps its locomotion animation (temporary until art exists).
+        /// </summary>
+        public void PlaySkillVisualOnly(SkillDefinition skill)
+        {
+            if (skill != null)
+                _skillVisualController?.Play(skill, IsFacingLeft);
+        }
+
+        public void EndSkillPresentation()
+        {
+            IsSkillAttackHeld = false;
+            _isSkillFacingLocked = false;
+            _skillVisualController?.StopSkillVisual();
         }
 
         public void PlayAnimation(PlayerAnimationStateId stateId)
@@ -289,9 +234,28 @@ namespace Gameplay
             if (animator == null)
                 return;
 
-            var binding = GetBinding(stateId);
+            AnimationBinding binding = GetBinding(stateId);
             int stateHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
             animator.CrossFadeInFixedTime(stateHash, binding.crossFadeDuration, 0, 0f);
+        }
+
+        private void OnDisable()
+        {
+            _skillVisualController?.StopSkillVisual();
+        }
+
+        private bool IsAnimationFinished(bool allowLoopCycle)
+        {
+            if (animator == null || _stateMachine == null)
+                return false;
+
+            AnimationBinding binding = GetBinding(CurrentState);
+            if (binding.loops && !allowLoopCycle)
+                return false;
+
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+            int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
+            return info.fullPathHash == expectedHash && info.normalizedTime >= 1f;
         }
 
         private void RegisterStates()
@@ -325,20 +289,23 @@ namespace Gameplay
         {
             _skillFacingFlipX = spriteRenderer != null && spriteRenderer.flipX;
             _isSkillFacingLocked = true;
+            ApplyAimFacing();
         }
 
-        private bool IsFacingLeft =>
-            (_isSkillFacingLocked
-                ? _skillFacingFlipX
-                : spriteRenderer != null && spriteRenderer.flipX) == flipXWhenMovingLeft;
+        /// <summary>While an aimed skill is active the body faces the aim side.</summary>
+        private void ApplyAimFacing()
+        {
+            if (!_isSkillFacingLocked || Mathf.Abs(_skillAim.x) <= 0.01f)
+                return;
+
+            bool aimLeft = _skillAim.x < 0f;
+            _skillFacingFlipX = aimLeft ? flipXWhenMovingLeft : !flipXWhenMovingLeft;
+        }
 
         private Vector2 GetVisualVelocity()
         {
             float deltaTime = Mathf.Max(Time.deltaTime, 0.0001f);
             Vector2 transformVelocity = (transform.position - _lastPosition) / deltaTime;
-
-            // Local Rigidbody2D velocity is more responsive. Remote players are driven
-            // by NetworkTransform, so their interpolated transform delta is used instead.
             if (body != null && !body.isKinematic && body.velocity.sqrMagnitude > 0.0001f)
                 return body.velocity;
 
@@ -348,28 +315,20 @@ namespace Gameplay
         private void BuildBindingLookup()
         {
             _bindingLookup.Clear();
-            var bindings = stateBindings != null && stateBindings.Length > 0
+            AnimationBinding[] bindings = stateBindings != null && stateBindings.Length > 0
                 ? stateBindings
                 : CreateDefaultBindings();
 
-            foreach (var binding in bindings)
+            foreach (AnimationBinding binding in bindings)
             {
-                if (binding == null || string.IsNullOrWhiteSpace(binding.animatorStateName))
-                    continue;
-
-                _bindingLookup[binding.state] = binding;
+                if (binding != null && !string.IsNullOrWhiteSpace(binding.animatorStateName))
+                    _bindingLookup[binding.state] = binding;
             }
-        }
-
-        private static bool IsSkillAttackState(PlayerAnimationStateId stateId)
-        {
-            return stateId == PlayerAnimationStateId.HeroSkillAttackStand
-                || stateId == PlayerAnimationStateId.HeroSkillAttackMove;
         }
 
         private AnimationBinding GetBinding(PlayerAnimationStateId stateId)
         {
-            if (_bindingLookup.TryGetValue(stateId, out var binding))
+            if (_bindingLookup.TryGetValue(stateId, out AnimationBinding binding))
                 return binding;
 
             return new AnimationBinding
@@ -379,6 +338,12 @@ namespace Gameplay
                 crossFadeDuration = 0.08f,
                 loops = stateId == PlayerAnimationStateId.Idle || stateId == PlayerAnimationStateId.Run
             };
+        }
+
+        private static bool IsSkillAttackState(PlayerAnimationStateId stateId)
+        {
+            return stateId == PlayerAnimationStateId.HeroSkillAttackStand
+                || stateId == PlayerAnimationStateId.HeroSkillAttackMove;
         }
 
         private static AnimationBinding[] CreateDefaultBindings()

@@ -16,7 +16,6 @@ namespace Gameplay
     {
         bool IsMoving { get; }
         bool IsSkillAttackHeld { get; }
-        bool IsSkillAttackDurationElapsed { get; }
         bool IsCurrentAnimationFinished { get; }
         bool IsCurrentAnimationCycleFinished { get; }
         void PlayAnimation(PlayerAnimationStateId stateId);
@@ -38,10 +37,6 @@ namespace Gameplay
         }
 
         public virtual void OnEnter(IPlayerAnimationContext context)
-        {
-        }
-
-        public virtual void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
         {
         }
 
@@ -95,23 +90,14 @@ namespace Gameplay
             return true;
         }
 
-        public void Tick()
-        {
-            CurrentState?.OnUpdate(_context, this);
-        }
     }
 
+    /// <summary>
+    /// States are selected by the networked simulation (PlayerMovement publishes the state and
+    /// PlayerAnimationController.ApplyNetworkState forces it); states only play their clip on enter.
+    /// </summary>
     public abstract class PlayerLocomotionAnimationState : PlayerAnimationState
     {
-        public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
-        {
-            var nextState = context.IsMoving
-                ? PlayerAnimationStateId.Run
-                : PlayerAnimationStateId.Idle;
-
-            if (nextState != Id)
-                stateMachine.TryChangeState(nextState);
-        }
     }
 
     public sealed class PlayerIdleAnimationState : PlayerLocomotionAnimationState
@@ -144,32 +130,6 @@ namespace Gameplay
         public override void OnEnter(IPlayerAnimationContext context)
         {
             context.PlayAnimation(Id);
-        }
-
-        public override void OnUpdate(IPlayerAnimationContext context, PlayerAnimationStateMachine stateMachine)
-        {
-            // The Animator loops the skill clip while Space is held. The
-            // controller owns the five-second timer; the state only exits.
-            if (!context.IsSkillAttackHeld || context.IsSkillAttackDurationElapsed)
-            {
-                stateMachine.TryChangeState(context.IsMoving
-                    ? PlayerAnimationStateId.Run
-                    : PlayerAnimationStateId.Idle, true);
-                return;
-            }
-
-            var nextSkillState = context.IsMoving
-                ? PlayerAnimationStateId.HeroSkillAttackMove
-                : PlayerAnimationStateId.HeroSkillAttackStand;
-
-            if (nextSkillState != Id)
-            {
-                stateMachine.TryChangeState(nextSkillState, true);
-                return;
-            }
-
-            // The Animator keeps looping the skill clip until the key is
-            // released or the five-second hold limit is reached.
         }
     }
 

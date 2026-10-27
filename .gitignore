@@ -44,6 +44,8 @@
 ExportedObj/
 .consulo/
 *.csproj
+# Backend projects are hand-written, not Unity-generated.
+!Backend/**/*.csproj
 *.unityproj
 *.sln
 *.slnx
@@ -106,3 +108,8 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 .DS_Store
 .idea
+
+# ASP.NET Core backend outputs and local deployment secrets
+/Backend/**/bin/
+/Backend/**/obj/
+/Backend/**/appsettings.Development.json

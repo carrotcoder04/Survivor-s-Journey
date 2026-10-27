@@ -21,3 +21,9 @@ MonoBehaviour:
   manaCost: 20
   cooldown: 2
   baseDamage: 30
+  castDuration: 5
+  hitRadius: 1.25
+  targetLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  hitOffset: {x: 0, y: 0}

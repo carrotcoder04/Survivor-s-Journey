@@ -1,0 +1,324 @@
+using System.Collections.Generic;
+using Fusion;
+using Gameplay;
+using Gameplay.Combat;
+using Gameplay.Data;
+using Gameplay.Stats;
+using UnityEngine;
+
+namespace Network.Photon
+{
+    public enum EnemyState : byte
+    {
+        Idle = 0,
+        Chase = 1,
+        Windup = 2,
+        Strike = 3,
+        Dead = 4
+    }
+
+    /// <summary>
+    /// Server-authoritative enemy added to an existing art prefab (Assets/Clone/.../avatar).
+    /// The dedicated server runs AI, movement, attacks and death; clients only render the replicated
+    /// state through the prefab's own Animator (state names are checked with Animator.HasState).
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class EnemyController : NetworkBehaviour
+    {
+        private const string WaveModifierSource = "wave-scaling";
+        private const float StrikePresentationSeconds = 0.3f;
+        private const float DeathDespawnSeconds = 1.5f;
+
+        private static readonly List<EnemyController> ActiveEnemies = new List<EnemyController>();
+
+        // Animator state names used by the Clone enemy controllers, in fallback order.
+        private static readonly string[] IdleStates = { "Idle" };
+        private static readonly string[] ChaseStates = { "Run", "FastRun", "Idle" };
+        private static readonly string[] WindupStates = { "Normal_Attack1_Ready", "Skill_Attack1_Ready", "Idle" };
+        private static readonly string[] StrikeStates = { "Normal_Attack1", "Skill_Attack1", "Idle" };
+        private static readonly string[] DeathStates = { "Death" };
+
+        [SerializeField] private CharacterVitals vitals;
+        [SerializeField] private CharacterStats stats;
+        [SerializeField] private Animator animator;
+        [SerializeField] private SpriteRenderer spriteRenderer;
+
+        [Networked] public int DefinitionIndex { get; private set; }
+        [Networked] public int SpawnSerial { get; private set; }
+        [Networked] public int WaveNumber { get; private set; }
+        [Networked] private byte _state { get; set; }
+        [Networked] private NetworkBool _facingLeft { get; set; }
+        [Networked] private int _attackSequence { get; set; }
+        [Networked] private float _damageMultiplier { get; set; }
+        [Networked] private TickTimer _attackCooldown { get; set; }
+        [Networked] private TickTimer _stateTimer { get; set; }
+        [Networked] private NetworkBool _deathReported { get; set; }
+
+        private EnemyState _renderedState = (EnemyState)255;
+        private int _renderedAttackSequence = -1;
+        private bool _isServerProcess;
+
+        public static IReadOnlyList<EnemyController> All => ActiveEnemies;
+        public EnemyState State => (EnemyState)_state;
+        public CharacterVitals Vitals => vitals;
+        public bool IsAlive => vitals != null && !vitals.IsDead && State != EnemyState.Dead;
+        public EnemyDefinition Definition => MatchDirector.Config != null ? MatchDirector.Config.GetEnemy(DefinitionIndex) : null;
+
+        private void Awake()
+        {
+            CacheReferences();
+        }
+
+        /// <summary>
+        /// Called by MatchDirector from the spawn's OnBeforeSpawned callback (server only), so the enemy
+        /// is fully configured before any peer sees it.
+        /// </summary>
+        public void ServerInitialize(int definitionIndex, int waveNumber, int spawnSerial, float healthMultiplier, float damageMultiplier)
+        {
+            CacheReferences();
+            DefinitionIndex = definitionIndex;
+            WaveNumber = waveNumber;
+            SpawnSerial = spawnSerial;
+            _damageMultiplier = Mathf.Max(0.1f, damageMultiplier);
+            _state = (byte)EnemyState.Idle;
+
+            if (stats != null)
+            {
+                stats.RemoveModifiersFromSource(WaveModifierSource);
+                if (!Mathf.Approximately(healthMultiplier, 1f))
+                    stats.AddModifier(CharacterStatId.MaxHealth, healthMultiplier, StatModifierOperation.Multiplicative, WaveModifierSource);
+            }
+
+            vitals?.ResetResources();
+        }
+
+        public override void Spawned()
+        {
+            CacheReferences();
+            _isServerProcess = DedicatedServerLaunchOptions.IsDedicatedServerProcess;
+            if (!ActiveEnemies.Contains(this))
+                ActiveEnemies.Add(this);
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            ActiveEnemies.Remove(this);
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority)
+                return;
+
+            if (State == EnemyState.Dead)
+            {
+                if (_stateTimer.Expired(Runner))
+                    Runner.Despawn(Object);
+                return;
+            }
+
+            if (vitals == null || vitals.IsDead)
+            {
+                EnterDeath();
+                return;
+            }
+
+            if (!MatchDirector.IsGameplayRunning)
+            {
+                SetState(EnemyState.Idle);
+                return;
+            }
+
+            EnemyDefinition definition = Definition;
+            if (definition == null)
+                return;
+
+            CharacterVitals target = FindClosestLivingPlayer(out Vector2 toTarget);
+            switch (State)
+            {
+                case EnemyState.Windup:
+                    if (_stateTimer.ExpiredOrNotRunning(Runner))
+                        ResolveStrike(definition, target, toTarget);
+                    return;
+                case EnemyState.Strike:
+                    if (_stateTimer.ExpiredOrNotRunning(Runner))
+                        SetState(target != null ? EnemyState.Chase : EnemyState.Idle);
+                    return;
+            }
+
+            if (target == null)
+            {
+                SetState(EnemyState.Idle);
+                return;
+            }
+
+            _facingLeft = toTarget.x < 0f;
+            float reach = definition.AttackRange + definition.BodyRadius;
+            if (toTarget.sqrMagnitude <= reach * reach)
+            {
+                if (_attackCooldown.ExpiredOrNotRunning(Runner))
+                {
+                    SetState(EnemyState.Windup);
+                    _stateTimer = TickTimer.CreateFromSeconds(Runner, Mathf.Max(0.05f, definition.AttackWindup));
+                    _attackSequence++;
+                }
+                else
+                {
+                    SetState(EnemyState.Idle);
+                }
+
+                return;
+            }
+
+            SetState(EnemyState.Chase);
+            MoveTowards(definition, toTarget);
+        }
+
+        public override void Render()
+        {
+            if (_isServerProcess)
+                return;
+
+            if (spriteRenderer != null)
+                spriteRenderer.flipX = _facingLeft;
+
+            EnemyState state = State;
+            bool restartAttack = (state == EnemyState.Windup || state == EnemyState.Strike)
+                && _renderedAttackSequence != _attackSequence;
+            if (state == _renderedState && !restartAttack)
+                return;
+
+            _renderedState = state;
+            if (state == EnemyState.Windup)
+                _renderedAttackSequence = _attackSequence;
+            PlayFirstAvailable(GetStateNames(state));
+        }
+
+        private void ResolveStrike(EnemyDefinition definition, CharacterVitals target, Vector2 toTarget)
+        {
+            SetState(EnemyState.Strike);
+            _stateTimer = TickTimer.CreateFromSeconds(Runner, StrikePresentationSeconds);
+            _attackCooldown = TickTimer.CreateFromSeconds(Runner, definition.AttackInterval);
+
+            // The server re-checks range at the moment of impact: dodging during the windup works.
+            float reach = (definition.AttackRange + definition.BodyRadius) * 1.25f;
+            if (target == null || target.IsDead || toTarget.sqrMagnitude > reach * reach)
+                return;
+
+            DamageResult damage = CombatDamageCalculator.CalculateBasicAttack(stats, target.Stats, Random.value);
+            target.ApplyDamage(damage.Amount * _damageMultiplier);
+        }
+
+        private void MoveTowards(EnemyDefinition definition, Vector2 toTarget)
+        {
+            Vector2 position = transform.position;
+            Vector2 direction = toTarget.normalized;
+
+            // Light separation so a wave does not collapse into a single stack.
+            Vector2 separation = Vector2.zero;
+            float spacing = definition.BodyRadius * 2f;
+            foreach (EnemyController other in ActiveEnemies)
+            {
+                if (other == this || other == null || !other.IsAlive)
+                    continue;
+
+                Vector2 away = position - (Vector2)other.transform.position;
+                float distance = away.magnitude;
+                if (distance > 0.0001f && distance < spacing)
+                    separation += away / distance * (1f - distance / spacing);
+            }
+
+            Vector2 velocity = (direction + separation * 0.8f).normalized * CharacterStatRules.GetMoveSpeed(stats);
+            Vector2 next = position + velocity * Runner.DeltaTime;
+            transform.position = new Vector3(next.x, next.y, transform.position.z);
+        }
+
+        private CharacterVitals FindClosestLivingPlayer(out Vector2 toTarget)
+        {
+            toTarget = Vector2.zero;
+            CharacterVitals closest = null;
+            float closestDistance = float.PositiveInfinity;
+            Vector2 position = transform.position;
+            foreach (PlayerProgression player in PlayerProgression.All)
+            {
+                CharacterVitals playerVitals = player != null && player.Controller != null ? player.Controller.Vitals : null;
+                if (playerVitals == null || playerVitals.IsDead || !SkillTargetResolver.IsHostile(vitals, playerVitals))
+                    continue;
+
+                Vector2 offset = (Vector2)playerVitals.transform.position - position;
+                float distance = offset.sqrMagnitude;
+                if (distance < closestDistance)
+                {
+                    closestDistance = distance;
+                    closest = playerVitals;
+                    toTarget = offset;
+                }
+            }
+
+            return closest;
+        }
+
+        private void EnterDeath()
+        {
+            SetState(EnemyState.Dead);
+            _stateTimer = TickTimer.CreateFromSeconds(Runner, DeathDespawnSeconds);
+            if (_deathReported)
+                return;
+
+            _deathReported = true;
+            MatchDirector.Active?.ServerOnEnemyKilled(this);
+        }
+
+        private void SetState(EnemyState state)
+        {
+            _state = (byte)state;
+        }
+
+        private void PlayFirstAvailable(string[] stateNames)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null)
+                return;
+
+            foreach (string stateName in stateNames)
+            {
+                int hash = Animator.StringToHash(stateName);
+                if (!animator.HasState(0, hash))
+                    continue;
+
+                animator.CrossFadeInFixedTime(hash, 0.05f, 0, 0f);
+                return;
+            }
+        }
+
+        private static string[] GetStateNames(EnemyState state)
+        {
+            switch (state)
+            {
+                case EnemyState.Chase:
+                    return ChaseStates;
+                case EnemyState.Windup:
+                    return WindupStates;
+                case EnemyState.Strike:
+                    return StrikeStates;
+                case EnemyState.Dead:
+                    return DeathStates;
+                default:
+                    return IdleStates;
+            }
+        }
+
+        private void CacheReferences()
+        {
+            if (vitals == null)
+                vitals = GetComponentInChildren<CharacterVitals>(true);
+            if (stats == null)
+                stats = GetComponentInChildren<CharacterStats>(true);
+            if (animator == null)
+                animator = GetComponentInChildren<Animator>(true);
+            if (spriteRenderer == null)
+                spriteRenderer = animator != null
+                    ? animator.GetComponent<SpriteRenderer>()
+                    : GetComponentInChildren<SpriteRenderer>(true);
+        }
+    }
+}

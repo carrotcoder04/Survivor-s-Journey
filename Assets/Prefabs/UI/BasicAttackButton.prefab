@@ -85,6 +85,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7487190747537678524}
   - component: {fileID: 7810599707187581786}
+  - component: {fileID: 4444580751878329499}
   m_Layer: 0
   m_Name: BasicAttackButton
   m_TagString: Untagged
@@ -158,6 +159,25 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &4444580751878329499
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8331357761971322756}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9aabfa14d8fd5724c8e45b72382318b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  combatSlot: 0
+  button: {fileID: 7810599707187581786}
+  icon: {fileID: 7084702034209485825}
+  cooldownText: {fileID: 0}
+  label: {fileID: 1741587587313258966}
+  levelRing: {fileID: 0}
+  upgradeButton: {fileID: 0}
 --- !u!1 &8408510355469977141
 GameObject:
   m_ObjectHideFlags: 0

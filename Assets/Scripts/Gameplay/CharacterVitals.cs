@@ -7,14 +7,23 @@ using UnityEngine;
 
 namespace Gameplay
 {
+    public enum CombatTeam
+    {
+        Players = 0,
+        Enemies = 1
+    }
+
     /// <summary>
-    /// Coordinates a character's HP/MP pools and synchronizes their mutable values.
-    /// Resource arithmetic lives in CharacterResourcePool.
+    /// Owns authoritative HP/MP mutations and publishes one versioned network snapshot.
+    /// Maximum values are published too, so clients never derive them from local stat state.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CharacterVitals : NetworkBehaviour
     {
         [SerializeField] private CharacterStats stats;
+        [SerializeField] private CombatTeam team = CombatTeam.Players;
+        [Tooltip("Restore mana every tick from the ManaRegen stat (state authority only).")]
+        [SerializeField] private bool regenerateMana = true;
 
         [Networked]
         private float _networkCurrentHealth { get; set; }
@@ -22,31 +31,49 @@ namespace Gameplay
         [Networked]
         private float _networkCurrentMana { get; set; }
 
+        [Networked]
+        private float _networkMaxHealth { get; set; }
+
+        [Networked]
+        private float _networkMaxMana { get; set; }
+
+        [Networked]
+        private NetworkBool _networkIsDead { get; set; }
+
+        [Networked, OnChangedRender(nameof(OnNetworkStateChanged))]
+        private int _networkStateVersion { get; set; }
+
         private CharacterResourcePool _health;
         private CharacterResourcePool _mana;
         private bool _hasNetworkState;
+        private bool _subscribedToStats;
+        private bool _renderedDeadState;
 
         public CharacterStats Stats => stats;
+        public CombatTeam Team => team;
         public ICharacterResourceReader Health => _health;
         public ICharacterResourceReader Mana => _mana;
-        public float MaxHealth => CharacterStatRules.GetMaxHealth(stats);
-        public float MaxMana => CharacterStatRules.GetMaxMana(stats);
+        public float MaxHealth => _health != null ? _health.Maximum : CharacterStatRules.GetMaxHealth(stats);
+        public float MaxMana => _mana != null ? _mana.Maximum : CharacterStatRules.GetMaxMana(stats);
         public float CurrentHealth => _health != null ? _health.Current : 0f;
         public float CurrentMana => _mana != null ? _mana.Current : 0f;
         public float HealthRatio => _health != null ? _health.Ratio : 0f;
         public float ManaRatio => _mana != null ? _mana.Ratio : 0f;
-        public bool IsDead => _health == null || _health.IsEmpty;
+        public bool IsDead => _hasNetworkState ? _networkIsDead : _health == null || _health.IsEmpty;
 
         public event Action<float, float> HealthChanged;
         public event Action<float, float> ManaChanged;
+        public event Action<bool> DeathChanged;
+
+        /// <summary>Raised on the state authority after damage was applied (amount, isCritical not tracked here).</summary>
+        public event Action<CharacterVitals, float> DamageTaken;
 
         private void Awake()
         {
             CacheReferences();
             CreateResourcePools();
             SubscribeToChanges();
-
-            UpdateMaximums();
+            UpdateMaximumsFromStats();
         }
 
         private void OnDestroy()
@@ -55,7 +82,7 @@ namespace Gameplay
                 _health.Changed -= OnHealthChanged;
             if (_mana != null)
                 _mana.Changed -= OnManaChanged;
-            if (stats != null)
+            if (_subscribedToStats && stats != null)
                 stats.StatChanged -= OnStatChanged;
         }
 
@@ -63,13 +90,14 @@ namespace Gameplay
         {
             CacheReferences();
             CreateResourcePools();
-            UpdateMaximums();
+            SubscribeToChanges();
             _hasNetworkState = true;
 
             if (HasStateAuthority)
             {
-                _networkCurrentHealth = CurrentHealth;
-                _networkCurrentMana = CurrentMana;
+                UpdateMaximumsFromStats();
+                _networkIsDead = _health.IsEmpty;
+                PublishNetworkState();
             }
             else
             {
@@ -77,12 +105,14 @@ namespace Gameplay
             }
         }
 
-        private void Update()
+        public override void FixedUpdateNetwork()
         {
-            UpdateMaximums();
+            if (!HasStateAuthority || !regenerateMana || IsDead || _mana == null || _mana.Current >= _mana.Maximum)
+                return;
 
-            if (_hasNetworkState && !HasStateAuthority)
-                ApplyReplicatedValues();
+            float regen = CharacterStatRules.GetManaRegen(stats) * Runner.DeltaTime;
+            if (regen > 0f)
+                RestoreMana(regen);
         }
 
         public float ApplyDamage(float amount)
@@ -91,7 +121,12 @@ namespace Gameplay
                 return 0f;
 
             float damage = _health.Decrease(amount);
-            PublishResourceValues();
+            if (_health.IsEmpty)
+                SetDeadState(true);
+
+            PublishNetworkState();
+            if (damage > 0f)
+                DamageTaken?.Invoke(this, damage);
             return damage;
         }
 
@@ -101,30 +136,49 @@ namespace Gameplay
                 return 0f;
 
             float healedAmount = _health.Restore(amount);
-            PublishResourceValues();
+            PublishNetworkState();
             return healedAmount;
         }
 
         public bool TrySpendMana(float amount)
         {
-            if (!CanModifyResources() || amount < 0f)
+            if (!CanModifyResources() || amount < 0f || IsDead)
                 return false;
 
             bool spent = _mana.TryConsume(amount);
             if (spent)
-                PublishResourceValues();
+                PublishNetworkState();
 
             return spent;
         }
 
         public float RestoreMana(float amount)
         {
-            if (!CanModifyResources() || amount <= 0f)
+            if (!CanModifyResources() || amount <= 0f || IsDead)
                 return 0f;
 
             float restoredAmount = _mana.Restore(amount);
-            PublishResourceValues();
+            PublishNetworkState();
             return restoredAmount;
+        }
+
+        public bool TryRevive()
+        {
+            return TryRevive(1f);
+        }
+
+        /// <summary>Revives with a fraction of maximum health (state authority only).</summary>
+        public bool TryRevive(float healthFraction)
+        {
+            if (!CanModifyResources() || !IsDead)
+                return false;
+
+            _health.SetCurrent(Mathf.Max(1f, _health.Maximum * Mathf.Clamp01(healthFraction)));
+            SetDeadState(false);
+            if (_hasNetworkState)
+                _networkIsDead = false;
+            PublishNetworkState();
+            return true;
         }
 
         public void ResetResources()
@@ -132,79 +186,132 @@ namespace Gameplay
             if (!CanModifyResources())
                 return;
 
+            UpdateMaximumsFromStats();
             _health.Fill();
             _mana.Fill();
-            PublishResourceValues();
+            SetDeadState(false);
+            PublishNetworkState();
         }
 
         private void CacheReferences()
         {
-            if (stats == null)
-            {
-                var playerController = GetComponentInParent<PlayerController>();
-                stats = playerController != null
-                    ? playerController.Stats
-                    : GetComponentInChildren<CharacterStats>(true);
-            }
+            if (stats != null)
+                return;
+
+            PlayerController playerController = GetComponentInParent<PlayerController>();
+            stats = playerController != null
+                ? playerController.Stats
+                : GetComponentInChildren<CharacterStats>(true);
         }
 
         private void CreateResourcePools()
         {
-            if (_health != null && _mana != null)
-                return;
-
-            _health = new CharacterResourcePool(MaxHealth);
-            _mana = new CharacterResourcePool(MaxMana);
+            _health ??= new CharacterResourcePool(CharacterStatRules.GetMaxHealth(stats));
+            _mana ??= new CharacterResourcePool(CharacterStatRules.GetMaxMana(stats));
         }
 
         private void SubscribeToChanges()
         {
-            _health.Changed += OnHealthChanged;
-            _mana.Changed += OnManaChanged;
-            if (stats != null)
+            if (_health != null)
+                _health.Changed -= OnHealthChanged;
+            if (_mana != null)
+                _mana.Changed -= OnManaChanged;
+
+            if (_health != null)
+                _health.Changed += OnHealthChanged;
+            if (_mana != null)
+                _mana.Changed += OnManaChanged;
+
+            if (!_subscribedToStats && stats != null)
+            {
                 stats.StatChanged += OnStatChanged;
+                _subscribedToStats = true;
+            }
         }
 
         private void OnHealthChanged(float previousValue, float currentValue)
         {
             HealthChanged?.Invoke(previousValue, currentValue);
-            PublishResourceValues();
         }
 
         private void OnManaChanged(float previousValue, float currentValue)
         {
             ManaChanged?.Invoke(previousValue, currentValue);
-            PublishResourceValues();
         }
 
         private void OnStatChanged(CharacterStatId statId)
         {
-            if (statId == CharacterStatId.MaxHealth || statId == CharacterStatId.MaxMana)
-                UpdateMaximums();
+            if (statId != CharacterStatId.MaxHealth && statId != CharacterStatId.MaxMana)
+                return;
+
+            // Proxies follow the published maximums; only the authority derives them from stats.
+            if (_hasNetworkState && !HasStateAuthority)
+                return;
+
+            UpdateMaximumsFromStats();
+            PublishNetworkState();
         }
 
-        private void UpdateMaximums()
+        /// <summary>
+        /// Raising a maximum keeps the missing amount constant, so a +HP upgrade also heals by the same amount.
+        /// </summary>
+        private void UpdateMaximumsFromStats()
         {
             if (_health == null || _mana == null)
                 return;
 
-            _health.SetMaximum(MaxHealth);
-            _mana.SetMaximum(MaxMana);
+            SetMaximumKeepingMissing(_health, CharacterStatRules.GetMaxHealth(stats));
+            SetMaximumKeepingMissing(_mana, CharacterStatRules.GetMaxMana(stats));
+        }
+
+        private static void SetMaximumKeepingMissing(CharacterResourcePool pool, float maximum)
+        {
+            float previousMaximum = pool.Maximum;
+            float missing = Mathf.Max(0f, previousMaximum - pool.Current);
+            pool.SetMaximum(maximum);
+            if (maximum > previousMaximum && !pool.IsEmpty)
+                pool.SetCurrent(Mathf.Max(0f, maximum - missing));
         }
 
         private void ApplyReplicatedValues()
         {
+            _health.SetMaximum(_networkMaxHealth);
+            _mana.SetMaximum(_networkMaxMana);
             _health.SetCurrent(_networkCurrentHealth);
             _mana.SetCurrent(_networkCurrentMana);
+            if (_renderedDeadState != _networkIsDead)
+            {
+                _renderedDeadState = _networkIsDead;
+                DeathChanged?.Invoke(_renderedDeadState);
+            }
         }
 
-        private void PublishResourceValues()
+        private void OnNetworkStateChanged()
+        {
+            if (_hasNetworkState && !HasStateAuthority)
+                ApplyReplicatedValues();
+        }
+
+        private void SetDeadState(bool isDead)
+        {
+            if (_renderedDeadState == isDead)
+                return;
+
+            _renderedDeadState = isDead;
+            DeathChanged?.Invoke(isDead);
+        }
+
+        private void PublishNetworkState()
         {
             if (!_hasNetworkState || !HasStateAuthority)
                 return;
 
+            _networkMaxHealth = _health.Maximum;
+            _networkMaxMana = _mana.Maximum;
             _networkCurrentHealth = CurrentHealth;
             _networkCurrentMana = CurrentMana;
+            _networkIsDead = _health.IsEmpty;
+            _networkStateVersion++;
         }
 
         private bool CanModifyResources()

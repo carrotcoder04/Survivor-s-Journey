@@ -118,12 +118,6 @@ namespace Network.Photon
             CacheReferences();
         }
 
-        public bool TryCastSkill(bool whileMoving)
-        {
-            CacheReferences();
-            return skillCaster != null && skillCaster.TryCast(whileMoving);
-        }
-
         public float ApplyDamage(float amount)
         {
             CacheReferences();

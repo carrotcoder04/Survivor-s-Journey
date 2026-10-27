@@ -85,9 +85,8 @@ public sealed class SegmentedRingGraphic : MaskableGraphic
         }
     }
 
-    protected override void OnValidate()
+    private void OnValidate()
     {
-        base.OnValidate();
         segmentCount = Mathf.Max(1, segmentCount);
         radius = Mathf.Max(0f, radius);
         thickness = Mathf.Max(0f, thickness);

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
+  m_Name: Enemy_MiniBossLizard
+  m_EditorClassIdentifier: 
+  displayName: "Th\u1EB1n L\u1EB1n V\xE0ng"
+  prefab: {fileID: 8126000275303812072, guid: bdc9d82e86f54d448984fef6a3425fa9, type: 3}
+  tier: 2
+  experience: 150
+  dropChance: 1
+  dropTable: {fileID: 11400000, guid: 03a8879748d744d41b3703fe3b3e796f, type: 2}
+  chestTable: {fileID: 11400000, guid: f7347f956507c494db1bd4b675a52749, type: 2}
+  attackRange: 0.22
+  attackInterval: 1.4
+  attackWindup: 0.35
+  bodyRadius: 0.18
