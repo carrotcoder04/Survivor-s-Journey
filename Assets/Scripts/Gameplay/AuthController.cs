@@ -96,7 +96,7 @@ namespace Gameplay
                 classButtons[i].onClick.AddListener(() => SelectClass(characterClass));
             }
 
-            SelectClass(CharacterClass.Warrior);
+            SelectClass(CharacterClass.Mage);
 
             var remember = PlayerPrefs.GetInt(RememberPrefsKey, 1) == 1;
             rememberToggle.isOn = remember;

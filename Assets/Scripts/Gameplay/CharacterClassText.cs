@@ -12,17 +12,17 @@ namespace Gameplay
             string key;
             switch (characterClass)
             {
-                case CharacterClass.Warrior:
-                    key = TextKeys.ClassWarrior;
-                    break;
                 case CharacterClass.Mage:
                     key = TextKeys.ClassMage;
                     break;
-                case CharacterClass.Archer:
-                    key = TextKeys.ClassArcher;
+                case CharacterClass.Marksman:
+                    key = TextKeys.ClassMarksman;
                     break;
-                case CharacterClass.Assassin:
-                    key = TextKeys.ClassAssassin;
+                case CharacterClass.Fighter:
+                    key = TextKeys.ClassFighter;
+                    break;
+                case CharacterClass.Tank:
+                    key = TextKeys.ClassTank;
                     break;
                 default:
                     return characterClass.ToString();

@@ -67,12 +67,12 @@ MonoBehaviour:
       allowed), digits, _ and single spaces between words'
   - <Key>k__BackingField: character.class
     <Value>k__BackingField: Choose a class
-  - <Key>k__BackingField: class.warrior
-    <Value>k__BackingField: Warrior
   - <Key>k__BackingField: class.mage
     <Value>k__BackingField: Mage
-  - <Key>k__BackingField: class.archer
-    <Value>k__BackingField: Archer
-  - <Key>k__BackingField: class.assassin
-    <Value>k__BackingField: Assassin
+  - <Key>k__BackingField: class.marksman
+    <Value>k__BackingField: Marksman
+  - <Key>k__BackingField: class.fighter
+    <Value>k__BackingField: Fighter
+  - <Key>k__BackingField: class.tank
+    <Value>k__BackingField: Tank
   <GId>k__BackingField: 0

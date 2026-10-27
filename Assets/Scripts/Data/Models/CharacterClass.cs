@@ -6,9 +6,16 @@ namespace Data.Models
     /// </summary>
     public enum CharacterClass : byte
     {
-        Warrior,
+        /// <summary>Pháp sư.</summary>
         Mage,
-        Archer,
-        Assassin,
+
+        /// <summary>Xạ thủ.</summary>
+        Marksman,
+
+        /// <summary>Đấu sĩ.</summary>
+        Fighter,
+
+        /// <summary>Đỡ đòn.</summary>
+        Tank,
     }
 }

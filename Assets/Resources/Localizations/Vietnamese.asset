@@ -70,12 +70,12 @@ MonoBehaviour:
     <Value>k__BackingField: "T\xEAn nh\xE2n v\u1EADt ph\u1EA3i d\xE0i 3-20 k\xFD t\u1EF1, ch\u1EC9 g\u1ED3m ch\u1EEF (c\xF3 d\u1EA5u), s\u1ED1, d\u1EA5u _ v\xE0 d\u1EA5u c\xE1ch gi\u1EEFa c\xE1c t\u1EEB"
   - <Key>k__BackingField: character.class
     <Value>k__BackingField: "Ch\u1ECDn h\u1EC7"
-  - <Key>k__BackingField: class.warrior
-    <Value>k__BackingField: "Chi\u1EBFn binh"
   - <Key>k__BackingField: class.mage
     <Value>k__BackingField: "Ph\xE1p s\u01B0"
-  - <Key>k__BackingField: class.archer
+  - <Key>k__BackingField: class.marksman
     <Value>k__BackingField: "X\u1EA1 th\u1EE7"
-  - <Key>k__BackingField: class.assassin
-    <Value>k__BackingField: "S\xE1t th\u1EE7"
+  - <Key>k__BackingField: class.fighter
+    <Value>k__BackingField: "\u0110\u1EA5u s\u0129"
+  - <Key>k__BackingField: class.tank
+    <Value>k__BackingField: "\u0110\u1EE1 \u0111\xF2n"
   <GId>k__BackingField: 0

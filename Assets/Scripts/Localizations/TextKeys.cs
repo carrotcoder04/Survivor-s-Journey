@@ -30,9 +30,9 @@ namespace Localizations
         public const string CharacterLoading = "character.loading";
         public const string CharacterInvalidName = "character.invalid_name";
         public const string CharacterClassTitle = "character.class";
-        public const string ClassWarrior = "class.warrior";
         public const string ClassMage = "class.mage";
-        public const string ClassArcher = "class.archer";
-        public const string ClassAssassin = "class.assassin";
+        public const string ClassMarksman = "class.marksman";
+        public const string ClassFighter = "class.fighter";
+        public const string ClassTank = "class.tank";
     }
 }

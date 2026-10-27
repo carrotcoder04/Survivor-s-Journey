@@ -68,10 +68,10 @@ namespace Network.Editor
             { TextKeys.CharacterLoading, "Đang tải nhân vật..." },
             { TextKeys.CharacterInvalidName, "Tên nhân vật phải dài 3-20 ký tự, chỉ gồm chữ (có dấu), số, dấu _ và dấu cách giữa các từ" },
             { TextKeys.CharacterClassTitle, "Chọn hệ" },
-            { TextKeys.ClassWarrior, "Chiến binh" },
             { TextKeys.ClassMage, "Pháp sư" },
-            { TextKeys.ClassArcher, "Xạ thủ" },
-            { TextKeys.ClassAssassin, "Sát thủ" },
+            { TextKeys.ClassMarksman, "Xạ thủ" },
+            { TextKeys.ClassFighter, "Đấu sĩ" },
+            { TextKeys.ClassTank, "Đỡ đòn" },
         };
 
         private static readonly Dictionary<string, string> English = new Dictionary<string, string>
@@ -101,10 +101,10 @@ namespace Network.Editor
             { TextKeys.CharacterLoading, "Loading character..." },
             { TextKeys.CharacterInvalidName, "Character name must be 3-20 characters: letters (accents allowed), digits, _ and single spaces between words" },
             { TextKeys.CharacterClassTitle, "Choose a class" },
-            { TextKeys.ClassWarrior, "Warrior" },
             { TextKeys.ClassMage, "Mage" },
-            { TextKeys.ClassArcher, "Archer" },
-            { TextKeys.ClassAssassin, "Assassin" },
+            { TextKeys.ClassMarksman, "Marksman" },
+            { TextKeys.ClassFighter, "Fighter" },
+            { TextKeys.ClassTank, "Tank" },
         };
 
         [MenuItem("Tools/Network/Setup Services & Boot/Auth Scenes")]
@@ -280,10 +280,10 @@ namespace Network.Editor
             // Theo đúng thứ tự enum CharacterClass.
             var classButtons = new[]
             {
-                CreateButton(classRow, resources, "Warrior", Vietnamese[TextKeys.ClassWarrior]),
                 CreateButton(classRow, resources, "Mage", Vietnamese[TextKeys.ClassMage]),
-                CreateButton(classRow, resources, "Archer", Vietnamese[TextKeys.ClassArcher]),
-                CreateButton(classRow, resources, "Assassin", Vietnamese[TextKeys.ClassAssassin]),
+                CreateButton(classRow, resources, "Marksman", Vietnamese[TextKeys.ClassMarksman]),
+                CreateButton(classRow, resources, "Fighter", Vietnamese[TextKeys.ClassFighter]),
+                CreateButton(classRow, resources, "Tank", Vietnamese[TextKeys.ClassTank]),
             };
             var createButton = CreateButton(characterPanel, resources, "CreateCharacterButton", Vietnamese[TextKeys.CharacterCreate]);
             characterPanel.gameObject.SetActive(false);
