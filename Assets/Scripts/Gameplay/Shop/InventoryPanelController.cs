@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Base;
+using Data.Models;
+using Gameplay.Items;
+using Network;
+using Network.Messages;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Gameplay.Shop
+{
+    /// <summary>
+    /// Túi đồ ở Home: 3 ô trang bị và lưới túi. Chọn một item để xem chi tiết, mặc/tháo hoặc bán lấy vàng.
+    /// Mọi thay đổi do server trả về và đã được NetworkManager áp vào MyCharacter.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class InventoryPanelController : BaseBehaviour
+    {
+        [SerializeField] private GameObject root;
+        [SerializeField] private Text currencyText;
+        [SerializeField, Min(1)] private int bagSize = 40;
+        [SerializeField] private ItemSlotView[] equipSlots = new ItemSlotView[3];
+        [SerializeField] private RectTransform gridContent;
+        [SerializeField] private ItemSlotView slotTemplate;
+
+        [Header("Chi tiết")]
+        [SerializeField] private Image detailIcon;
+        [SerializeField] private Text detailName;
+        [SerializeField] private Text detailInfo;
+        [SerializeField] private InputField quantityInput;
+        [SerializeField] private Button equipButton;
+        [SerializeField] private Text equipButtonLabel;
+        [SerializeField] private Button sellButton;
+        [SerializeField] private Button closeButton;
+        [SerializeField] private Text statusText;
+
+        private readonly List<ItemSlotView> _bagViews = new List<ItemSlotView>();
+        private uint _selectedId;
+        private bool _busy;
+
+        public event Action Closed;
+
+        private void Awake()
+        {
+            slotTemplate.gameObject.SetActive(false);
+            equipButton.onClick.AddListener(EquipOrUnequip);
+            sellButton.onClick.AddListener(Sell);
+            closeButton.onClick.AddListener(Close);
+            quantityInput.onEndEdit.AddListener(_ => ClampQuantity());
+            root.SetActive(false);
+        }
+
+        private void OnEnable()
+        {
+            if (GameServices == null || NetworkManager == null)
+                return;
+
+            NetworkManager.OnCharacterItemsChanged += Render;
+            NetworkManager.OnInventoryResult += HandleInventoryResult;
+            NetworkManager.OnShopResult += HandleShopResult;
+            NetworkManager.OnUpgradeRules += HandleUpgradeRules;
+        }
+
+        private void OnDisable()
+        {
+            if (GameServices == null || NetworkManager == null)
+                return;
+
+            NetworkManager.OnCharacterItemsChanged -= Render;
+            NetworkManager.OnInventoryResult -= HandleInventoryResult;
+            NetworkManager.OnShopResult -= HandleShopResult;
+            NetworkManager.OnUpgradeRules -= HandleUpgradeRules;
+        }
+
+        public async void Open()
+        {
+            root.SetActive(true);
+            _busy = false;
+            _selectedId = 0;
+            SetStatus(string.Empty);
+            EnsureBagViews();
+            if (!await ItemDatabase.LoadAsync())
+                SetStatus("Không tải được dữ liệu vật phẩm.");
+
+            // Cần hệ số nâng cấp để hiện đúng chỉ số đồ +N.
+            if (NetworkManager.UpgradeRules == null)
+                NetworkManager.GetUpgradeRules();
+
+            Render();
+        }
+
+        private void HandleUpgradeRules(UpgradeRulesInfo info) => Render();
+
+        public void Close()
+        {
+            root.SetActive(false);
+            Closed?.Invoke();
+        }
+
+        private void EnsureBagViews()
+        {
+            while (_bagViews.Count < bagSize)
+            {
+                var view = Instantiate(slotTemplate, gridContent);
+                view.gameObject.SetActive(true);
+                _bagViews.Add(view);
+            }
+        }
+
+        private void Render()
+        {
+            if (!root.activeSelf)
+                return;
+
+            var items = NetworkManager.MyCharacter?.Items ?? new List<Item>();
+            for (var slot = 0; slot < _bagViews.Count; slot++)
+                BindSlot(_bagViews[slot], items.FirstOrDefault(x => x.Container == ContainerType.Bag && x.Slot == slot), false);
+
+            for (var slot = 0; slot < equipSlots.Length; slot++)
+                BindSlot(equipSlots[slot], items.FirstOrDefault(x => x.Container == ContainerType.Equipped && x.Slot == slot), true,
+                    EquipSlotName((EquipSlot)slot));
+
+            RefreshCurrency();
+            ShowDetail(items.FirstOrDefault(x => x.Id == _selectedId));
+        }
+
+        private void BindSlot(ItemSlotView view, Item item, bool showName, string emptyName = "")
+        {
+            if (view == null)
+                return;
+
+            if (item == null)
+            {
+                view.Bind(null, emptyName, string.Empty, null);
+                view.SetSelected(false);
+                return;
+            }
+
+            var definition = ItemDatabase.Get(item.TemplateId);
+            var itemName = ItemDisplay.Name(definition, item);
+            view.Bind(definition, showName || definition == null || definition.Icon == null ? itemName : string.Empty,
+                item.Quantity > 1 ? $"x{item.Quantity}" : string.Empty, () => Select(item.Id));
+            view.SetSelected(item.Id == _selectedId);
+        }
+
+        private void Select(uint itemId)
+        {
+            _selectedId = itemId;
+            Render();
+        }
+
+        private void ShowDetail(Item item)
+        {
+            var definition = item != null ? ItemDatabase.Get(item.TemplateId) : null;
+            if (item == null)
+                _selectedId = 0;
+
+            detailIcon.sprite = definition != null ? definition.Icon : null;
+            detailIcon.enabled = detailIcon.sprite != null;
+            detailName.text = item == null ? "Chọn một vật phẩm" : ItemDisplay.Name(definition, item);
+            detailName.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
+            detailInfo.text = definition != null ? ItemDisplay.Details(definition, Multiplier(item)) + SellLine(definition) : string.Empty;
+
+            var equipped = item != null && item.Container == ContainerType.Equipped;
+            equipButton.gameObject.SetActive(definition != null && definition.IsEquipment);
+            equipButtonLabel.text = equipped ? "Tháo" : "Trang bị";
+            equipButton.interactable = !_busy;
+
+            var canSell = item != null && !equipped && definition != null && definition.ExportedSellPrice > 0;
+            sellButton.gameObject.SetActive(canSell);
+            sellButton.interactable = !_busy;
+            quantityInput.gameObject.SetActive(canSell && item.Quantity > 1);
+            if (item == null || !quantityInput.gameObject.activeSelf)
+                quantityInput.text = "1";
+            ClampQuantity();
+        }
+
+        private void EquipOrUnequip()
+        {
+            var item = SelectedItem();
+            if (item == null || _busy)
+                return;
+
+            var sent = item.Container == ContainerType.Equipped
+                ? NetworkManager.UnequipItem((EquipSlot)item.Slot)
+                : NetworkManager.EquipItem(item.Id);
+            Send(sent);
+        }
+
+        private void Sell()
+        {
+            var item = SelectedItem();
+            if (item == null || _busy)
+                return;
+
+            int.TryParse(quantityInput.text, out var quantity);
+            Send(NetworkManager.SellItem(item.Id, Mathf.Clamp(quantity, 1, item.Quantity)));
+        }
+
+        private void Send(bool sent)
+        {
+            if (!sent)
+            {
+                SetStatus("Chưa kết nối tới server.");
+                return;
+            }
+
+            _busy = true;
+            SetStatus("Đang xử lý...");
+            ShowDetail(SelectedItem());
+        }
+
+        private void HandleInventoryResult(MessageTag tag, InventoryResult result)
+        {
+            if (tag == MessageTag.EquipItem || tag == MessageTag.UnequipItem)
+                Finish(result, tag == MessageTag.EquipItem ? "Đã trang bị." : "Đã tháo.");
+        }
+
+        private void HandleShopResult(MessageTag tag, ShopResult result)
+        {
+            if (tag == MessageTag.SellItem)
+                Finish(result, "Bán thành công.");
+        }
+
+        private void Finish(InventoryResult result, string success)
+        {
+            if (!_busy)
+                return;
+
+            _busy = false;
+            SetStatus(result.Success
+                ? success
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Thao tác thất bại.");
+            Render();
+        }
+
+        private float Multiplier(Item item)
+        {
+            var level = ItemDisplay.Level(item);
+            var rules = NetworkManager.UpgradeRules;
+            return level > 0 && rules != null ? rules.Multiplier(level) : 1f;
+        }
+
+        private Item SelectedItem() => NetworkManager.MyCharacter?.Items?.FirstOrDefault(x => x.Id == _selectedId);
+
+        private void ClampQuantity()
+        {
+            var item = SelectedItem();
+            int.TryParse(quantityInput.text, out var quantity);
+            quantityInput.text = Mathf.Clamp(quantity, 1, item != null ? Math.Max(1, item.Quantity) : 1).ToString();
+        }
+
+        private void RefreshCurrency()
+        {
+            var character = NetworkManager.MyCharacter;
+            currencyText.text = character != null
+                ? $"{ItemDisplay.Price(character.Gold, CurrencyType.Gold)}    {ItemDisplay.Price(character.Gem, CurrencyType.Gem)}"
+                : string.Empty;
+        }
+
+        private void SetStatus(string message)
+        {
+            statusText.text = message ?? string.Empty;
+        }
+
+        private static string SellLine(ItemDefinition definition)
+        {
+            var price = definition.ExportedSellPrice;
+            return price > 0 ? $"\n\nGiá bán: {ItemDisplay.Price(price, CurrencyType.Gold)} / cái" : string.Empty;
+        }
+
+        private static string EquipSlotName(EquipSlot slot)
+        {
+            switch (slot)
+            {
+                case EquipSlot.Weapon: return "Vũ khí";
+                case EquipSlot.Armor: return "Giáp";
+                default: return "Phụ kiện";
+            }
+        }
+    }
+}

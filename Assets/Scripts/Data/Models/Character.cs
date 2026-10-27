@@ -13,6 +13,7 @@ namespace Data.Models
         public int Level { get; set; } = 1;
         public long Exp { get; set; }
         public long Gold { get; set; }
+        public long Gem { get; set; }
         public CharacterStats Stats { get; set; } = new CharacterStats();
         public List<Item> Items { get; set; } = new List<Item>();
     }
