@@ -22,6 +22,12 @@ namespace Network
         EnterGame = 52,
 
         // GameState: chỉ dữ liệu bền (profile, kết quả trận, kho đồ...). Gameplay trong trận do Photon lo.
+        GetCombatStats = 60,
+        MoveItem = 61,
+        SplitItem = 62,
+        DiscardItem = 63,
+        EquipItem = 64,
+        UnequipItem = 65,
 
         // GameState: phòng chơi (Game Session Manager). Request và response dùng chung tag.
         ListRooms = 70,
@@ -37,5 +43,18 @@ namespace Network
         MatchPlayers = 83,
         MatchStarted = 84,
         MatchClosed = 85,
+
+        // GameState: shop. Request và response dùng chung tag.
+        GetShop = 90,
+        BuyItem = 91,
+        SellItem = 92,
+
+        // GameState: ghép trang bị. Request và response dùng chung tag.
+        GetFusionRules = 100,
+        Fuse = 101,
+
+        // GameState: nâng cấp trang bị. Request và response dùng chung tag.
+        GetUpgradeRules = 110,
+        UpgradeItem = 111,
     }
 }

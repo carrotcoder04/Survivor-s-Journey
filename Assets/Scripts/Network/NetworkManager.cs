@@ -190,6 +190,7 @@ namespace Network
             UserId = 0;
             ResetCharacterState(true);
             ResetRoomEvents();
+            ResetInventoryEvents();
             ResetGameServerEvents();
         }
 
