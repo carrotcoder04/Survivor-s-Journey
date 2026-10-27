@@ -12,15 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 4
   m_EditorClassIdentifier: 
-  displayName: Fire Blow
+  displayName: Mage FireFall
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: 00a89cd892654964892e315e2d43396c, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: bc1e5e925eeb062488e67699b828da0b, type: 3}
   anchor: 0
-  space: 0
+  space: 1
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
-  rotateWithFacing: 1
+  rotateWithFacing: 0
+  projectileSpeed: 0
   manaCost: 20
   cooldown: 2
   baseDamage: 30
@@ -36,5 +37,10 @@ MonoBehaviour:
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
   requiresTarget: 0
+  channeled: 0
+  channelTickInterval: 0.25
+  maxChannelDuration: 0
+  aimable: 0
+  aimHitDistance: 1
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

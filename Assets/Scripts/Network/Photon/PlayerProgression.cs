@@ -132,6 +132,19 @@ namespace Network.Photon
             ApplyStatModifiers();
         }
 
+        /// <summary>Testing: owns every skill at level 1 or higher (state authority only).</summary>
+        public void UnlockAllSkills()
+        {
+            if (!HasStateAuthority)
+                return;
+
+            for (int slot = 0; slot < SkillProgressionRules.SkillSlotCount; slot++)
+            {
+                if (_skillLevels[slot] == 0)
+                    _skillLevels.Set(slot, 1);
+            }
+        }
+
         public int GetSkillLevel(int skillIndex)
         {
             return skillIndex >= 0 && skillIndex < SkillProgressionRules.SkillSlotCount ? _skillLevels[skillIndex] : 0;

@@ -12,20 +12,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Fire Blow
+  displayName: Fire Phoenix
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: 00a89cd892654964892e315e2d43396c, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: 3734bf4d69c2fad4b867b11584543801, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 1
+  orbitRadius: 0.3
+  projectileSpeed: 5
+  projectileRange: 6
+  chainCount: 0
+  chainStartRadius: 0.3
+  chainSpacing: 0.18
+  chainInterval: 0.08
   manaCost: 20
   cooldown: 2
   baseDamage: 30
-  castDuration: 1
-  hitRadius: 1.25
+  castDuration: 0.3
+  hitRadius: 0.6
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -36,5 +43,14 @@ MonoBehaviour:
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
   requiresTarget: 0
+  channeled: 0
+  channelTickInterval: 0.25
+  maxChannelDuration: 0
+  aimable: 1
+  aimHitDistance: 1
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 5ee13fcfe28d94a45b6bc9a8b9d0a9fc, type: 3}
+  aimIndicatorRadius: 0.15
+  aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

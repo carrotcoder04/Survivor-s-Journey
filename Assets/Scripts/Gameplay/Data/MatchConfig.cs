@@ -79,8 +79,14 @@ namespace Gameplay.Data
         [Header("Testing (temporary)")]
         [Tooltip("Every skill costs no mana. Turn off for real balancing.")]
         [SerializeField] private bool freeSkillMana = true;
+        [Tooltip("No wave ever starts, so no enemies spawn. Turn off for real matches.")]
+        [SerializeField] private bool disableEnemies;
+        [Tooltip("Every hero skill is owned from the start of the run. Turn off for real matches.")]
+        [SerializeField] private bool unlockAllSkills;
 
         public bool FreeSkillMana => freeSkillMana;
+        public bool DisableEnemies => disableEnemies;
+        public bool UnlockAllSkills => unlockAllSkills;
 
         public IReadOnlyList<WaveDefinition> Waves => waves;
         public IReadOnlyList<EnemyDefinition> EnemyCatalog => enemyCatalog;

@@ -194,9 +194,9 @@ CircleCollider2D:
   m_IsTrigger: 1
   m_UsedByEffector: 0
   m_UsedByComposite: 0
-  m_Offset: {x: 0, y: 0}
+  m_Offset: {x: 0, y: 0.058716983}
   serializedVersion: 2
-  m_Radius: 0.1
+  m_Radius: 0.12529838
 --- !u!114 &777000000000000006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -429,6 +429,9 @@ MonoBehaviour:
   skillPosition: {fileID: 1646130971580375541}
   effectContainer: {fileID: 1646130971580375541}
   initialPoolSize: 1
+  useCustomOrbit: 1
+  orbitCenter: {x: 0, y: 0.05}
+  orbitRadius: 0.15
 --- !u!1 &870000000000000401
 GameObject:
   m_ObjectHideFlags: 0

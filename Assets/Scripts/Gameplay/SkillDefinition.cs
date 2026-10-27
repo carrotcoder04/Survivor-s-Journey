@@ -50,9 +50,28 @@ namespace Gameplay
         [SerializeField] private SkillVisualSpace space = SkillVisualSpace.FollowAnchor;
         [SerializeField] private Vector3 localPosition;
         [SerializeField] private Vector3 localEulerAngles;
-        [Tooltip("Rotate the visual 180 degrees around Z when facing left.")]
+        [Tooltip("Rotate the visual 180 degrees around Z when facing left (only matters for the CharacterRoot anchor).")]
         [FormerlySerializedAs("mirrorXWithFacing")]
         [SerializeField] private bool rotateWithFacing = true;
+        [Tooltip("SkillPosition anchor: distance from the shared orbit center to spawn the visual. 0 = the controller's orbit radius.")]
+        [SerializeField, Min(0f)] private float orbitRadius;
+
+        [Header("Projectile")]
+        [Tooltip("World units per second the skill travels along the aim. 0 = not a projectile (instant hit at the anchor).")]
+        [SerializeField, Min(0f)] private float projectileSpeed;
+        [Tooltip("Distance the projectile flies before it disappears. Every enemy it passes (Hit Radius) is hit once.")]
+        [SerializeField, Min(0.1f)] private float projectileRange = 6f;
+
+        [Header("Chain (explosions along the aim)")]
+        [Tooltip("Explosions placed one after another along the aim, each a separate hit (Hit Radius). 0 or 1 = no chain. " +
+                 "Explosions keep the prefab's own orientation (only Local Euler Angles / Local Position, in world space).")]
+        [SerializeField, Min(0)] private int chainCount;
+        [Tooltip("Distance from the shared orbit center to the first explosion.")]
+        [SerializeField, Min(0f)] private float chainStartRadius = 0.3f;
+        [Tooltip("Distance between two consecutive explosions.")]
+        [SerializeField, Min(0f)] private float chainSpacing = 0.18f;
+        [Tooltip("Seconds between two consecutive explosions.")]
+        [SerializeField, Min(0f)] private float chainInterval = 0.08f;
 
         [Header("Gameplay")]
         [Tooltip("Mana consumed each time the skill is cast.")]
@@ -93,6 +112,13 @@ namespace Gameplay
         [SerializeField] private bool aimable;
         [Tooltip("Aimable only: distance from the skill pivot to the hit center along the aim direction.")]
         [SerializeField, Min(0f)] private float aimHitDistance = 1f;
+        [Tooltip("Hold the button to aim (shows the aim indicator, player slows down); the skill casts on release. Mana and cooldown apply on release.")]
+        [SerializeField] private bool releaseToCast;
+        [SerializeField] private GameObject aimIndicatorPrefab;
+        [Tooltip("Distance from the shared orbit center to the aim indicator's pivot.")]
+        [SerializeField, Min(0f)] private float aimIndicatorRadius = 1.4f;
+        [Tooltip("Extra rotation of the indicator; the indicator is turned so its local +X follows the aim before this is applied.")]
+        [SerializeField] private Vector3 aimIndicatorEulerAngles = new Vector3(0f, 0f, -90f);
 
         [Header("Skill Level (1-4)")]
         [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
@@ -120,6 +146,20 @@ namespace Gameplay
         public Vector3 LocalPosition => localPosition;
         public Vector3 LocalEulerAngles => localEulerAngles;
         public bool RotateWithFacing => rotateWithFacing;
+        public float OrbitRadius => Mathf.Max(0f, orbitRadius);
+        public float ProjectileSpeed => Mathf.Max(0f, projectileSpeed);
+        public float ProjectileRange => Mathf.Max(0.1f, projectileRange);
+        public bool IsProjectile => projectileSpeed > 0f;
+        public float ProjectileLifetime => IsProjectile ? ProjectileRange / ProjectileSpeed : 0f;
+        public bool IsChain => chainCount > 1;
+        public int ChainCount => Mathf.Max(0, chainCount);
+        public float ChainStartRadius => Mathf.Max(0f, chainStartRadius);
+        public float ChainSpacing => Mathf.Max(0f, chainSpacing);
+        public float ChainInterval => Mathf.Max(0f, chainInterval);
+        public bool ReleaseToCast => releaseToCast;
+        public GameObject AimIndicatorPrefab => aimIndicatorPrefab;
+        public float AimIndicatorRadius => Mathf.Max(0f, aimIndicatorRadius);
+        public Vector3 AimIndicatorEulerAngles => aimIndicatorEulerAngles;
         public float ManaCost => Mathf.Max(0f, manaCost);
         public float Cooldown => Mathf.Max(0f, cooldown);
         public float BaseDamage => Mathf.Max(0f, baseDamage);
