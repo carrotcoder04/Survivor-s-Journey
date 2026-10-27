@@ -153,8 +153,18 @@ namespace Gameplay.Preview
             if (_camera == null)
                 return Vector2.zero;
 
-            Vector2 offset = (Vector2)Input.mousePosition - (Vector2)_camera.WorldToScreenPoint(_player.position);
-            return offset.sqrMagnitude > 1f ? offset.normalized : Vector2.zero;
+            Vector3 playerScreen = _camera.WorldToScreenPoint(_player.position);
+            Vector2 offset = (Vector2)Input.mousePosition - (Vector2)playerScreen;
+            if (offset.sqrMagnitude <= 1f)
+                return Vector2.zero;
+
+            // Ground-target skills aim a spot: the mouse distance in world units / Target Range.
+            SkillDefinition skill = _aimingSlot >= 0 ? hero.GetSkillForSlot(_aimingSlot) : null;
+            if (skill == null || !skill.IsGroundTargeted)
+                return offset.normalized;
+
+            Vector3 mouseWorld = _camera.ScreenToWorldPoint(new Vector3(Input.mousePosition.x, Input.mousePosition.y, playerScreen.z));
+            return Vector2.ClampMagnitude((Vector2)(mouseWorld - _player.position) / skill.TargetRange, 1f);
         }
 
         private static bool IsHeld(int slot)

@@ -21,17 +21,23 @@ MonoBehaviour:
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 0
+  orbitRadius: 0
   projectileSpeed: 0
+  projectileRange: 6
+  chainCount: 0
+  chainStartRadius: 0.3
+  chainSpacing: 0.18
+  chainInterval: 0.08
   manaCost: 20
   cooldown: 2
   baseDamage: 30
   castDuration: 1
-  hitRadius: 1.25
+  hitRadius: 0.5
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitOffset: {x: 0, y: 0}
-  targeting: 0
+  targeting: 1
   maxTargets: 0
   damageSource: 0
   attackPowerMultiplier: 1
@@ -40,7 +46,14 @@ MonoBehaviour:
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
-  aimable: 0
+  aimable: 1
   aimHitDistance: 1
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
+  aimIndicatorRadius: 1.4
+  aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
+  targetRange: 0.9
+  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
+  visualDuration: 3
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

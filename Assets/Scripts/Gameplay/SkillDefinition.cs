@@ -120,6 +120,16 @@ namespace Gameplay
         [Tooltip("Extra rotation of the indicator; the indicator is turned so its local +X follows the aim before this is applied.")]
         [SerializeField] private Vector3 aimIndicatorEulerAngles = new Vector3(0f, 0f, -90f);
 
+        [Header("Ground Target (aim a spot)")]
+        [Tooltip("> 0: the skill lands on the aimed spot, up to this distance from the player. The drag length picks the distance " +
+                 "(a full drag reaches the edge). The Aim Indicator marks the spot; the hit and the visual are placed there.")]
+        [SerializeField, Min(0f)] private float targetRange;
+        [Tooltip("Ground target only: circle shown around the player while aiming (its radius should match Target Range).")]
+        [SerializeField] private GameObject rangeIndicatorPrefab;
+        [Tooltip("Ground target only: seconds the visual stays on the spot after release, independent of Cast Duration. " +
+                 "0 = the prefab's own length.")]
+        [SerializeField, Min(0f)] private float visualDuration;
+
         [Header("Skill Level (1-4)")]
         [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
         [SerializeField, Min(0f)] private float damageBonusPerLevel = 0.25f;
@@ -160,6 +170,10 @@ namespace Gameplay
         public GameObject AimIndicatorPrefab => aimIndicatorPrefab;
         public float AimIndicatorRadius => Mathf.Max(0f, aimIndicatorRadius);
         public Vector3 AimIndicatorEulerAngles => aimIndicatorEulerAngles;
+        public bool IsGroundTargeted => targetRange > 0f;
+        public float TargetRange => Mathf.Max(0f, targetRange);
+        public GameObject RangeIndicatorPrefab => rangeIndicatorPrefab;
+        public float VisualDuration => Mathf.Max(0f, visualDuration);
         public float ManaCost => Mathf.Max(0f, manaCost);
         public float Cooldown => Mathf.Max(0f, cooldown);
         public float BaseDamage => Mathf.Max(0f, baseDamage);
@@ -167,6 +181,12 @@ namespace Gameplay
         public float HitRadius => Mathf.Max(0.01f, hitRadius);
         public LayerMask TargetLayers => targetLayers;
         public Vector2 HitOffset => hitOffset;
+
+        /// <summary>Ground target: offset from the player to the aimed spot. Aim length 0..1 = fraction of Target Range.</summary>
+        public Vector2 GetGroundTargetOffset(Vector2 aim)
+        {
+            return Vector2.ClampMagnitude(aim, 1f) * TargetRange;
+        }
 
         public float GetDamageMultiplierForLevel(int skillLevel)
         {

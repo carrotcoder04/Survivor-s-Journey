@@ -363,6 +363,9 @@ namespace Gameplay
 
         private Vector2 GetHitCenter(SkillDefinition skill, Vector2 aim)
         {
+            if (skill.IsGroundTargeted)
+                return GetOrbitPivot() + skill.GetGroundTargetOffset(aim) + skill.HitOffset;
+
             Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
             if (skill.Aimable && aim.sqrMagnitude > 0.0001f)
             {

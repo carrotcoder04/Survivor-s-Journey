@@ -28,6 +28,8 @@ namespace Gameplay
         private readonly Dictionary<GameObject, GameObject> _aimIndicators = new();
         private PooledVisual _activeVisual;
         private GameObject _shownAimIndicator;
+        private GameObject _shownRangeIndicator;
+        private Vector2 _aim;
         private Vector3 _skillPositionBaseLocalPosition;
         private Quaternion _skillPositionBaseLocalRotation;
         private bool _hasSkillPositionBasePosition;
@@ -121,6 +123,8 @@ namespace Gameplay
                 return PlayProjectile(definition, facingLeft);
             if (definition.IsChain)
                 return PlayChain(definition);
+            if (definition.IsGroundTargeted && CanOrbit)
+                return PlayGroundTarget(definition);
 
             StopSkillVisual();
             SetFacing(facingLeft);
@@ -202,6 +206,26 @@ namespace Gameplay
             return true;
         }
 
+        /// <summary>
+        /// Drops the visual on the aimed spot (same point as the server hit). It stays fixed in the world, keeps the
+        /// prefab's own orientation (plus Local Euler Angles) and lives for Visual Duration, not the cast.
+        /// </summary>
+        private bool PlayGroundTarget(SkillDefinition definition)
+        {
+            Vector3 position = GroundTargetCenter + (Vector3)definition.GetGroundTargetOffset(_aim) + definition.LocalPosition;
+            PooledVisual visual = GetAvailableVisual(definition);
+            visual.GameObject.transform.SetParent(null, true);
+            visual.GameObject.transform.SetPositionAndRotation(position, Quaternion.Euler(definition.LocalEulerAngles));
+            visual.Play();
+
+            float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
+            _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
+            return true;
+        }
+
+        /// <summary>Ground targets are measured from SkillPos's parent, like the server hit (CharacterSkillCaster).</summary>
+        private Vector3 GroundTargetCenter => skillPosition.parent.position;
+
         private void UpdateChains()
         {
             for (int index = _chains.Count - 1; index >= 0; index--)
@@ -243,20 +267,22 @@ namespace Gameplay
                 return;
             }
 
-            if (!_aimIndicators.TryGetValue(prefab, out GameObject indicator) || indicator == null)
+            GameObject indicator = ShowIndicator(prefab, ref _shownAimIndicator);
+
+            if (skill.IsGroundTargeted)
             {
-                indicator = Instantiate(prefab, effectContainer, false);
-                indicator.name = $"{prefab.name}_AimIndicator";
-                _aimIndicators[prefab] = indicator;
+                // Range circle around the player; the target circle moves inside it and reaches its edge at a full drag.
+                Vector3 center = GroundTargetCenter;
+                if (skill.RangeIndicatorPrefab != null)
+                    ShowIndicator(skill.RangeIndicatorPrefab, ref _shownRangeIndicator).transform.SetPositionAndRotation(center, Quaternion.identity);
+                else
+                    HideIndicator(ref _shownRangeIndicator);
+
+                indicator.transform.SetPositionAndRotation(center + (Vector3)skill.GetGroundTargetOffset(aim), Quaternion.identity);
+                return;
             }
 
-            if (_shownAimIndicator != indicator)
-            {
-                HideAimIndicator();
-                _shownAimIndicator = indicator;
-                indicator.SetActive(true);
-            }
-
+            HideIndicator(ref _shownRangeIndicator);
             float angle = aim.sqrMagnitude > 0.0001f ? Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg : _orbitAngle;
             GetOrbitPose(angle, skill.AimIndicatorRadius, out Vector3 position, out Quaternion turn);
             indicator.transform.SetPositionAndRotation(position, turn * Quaternion.Euler(skill.AimIndicatorEulerAngles));
@@ -264,9 +290,35 @@ namespace Gameplay
 
         public void HideAimIndicator()
         {
-            if (_shownAimIndicator != null)
-                _shownAimIndicator.SetActive(false);
-            _shownAimIndicator = null;
+            HideIndicator(ref _shownAimIndicator);
+            HideIndicator(ref _shownRangeIndicator);
+        }
+
+        /// <summary>Activates the pooled instance of <paramref name="prefab"/> in the <paramref name="shown"/> slot.</summary>
+        private GameObject ShowIndicator(GameObject prefab, ref GameObject shown)
+        {
+            if (!_aimIndicators.TryGetValue(prefab, out GameObject indicator) || indicator == null)
+            {
+                indicator = Instantiate(prefab, effectContainer, false);
+                indicator.name = $"{prefab.name}_AimIndicator";
+                _aimIndicators[prefab] = indicator;
+            }
+
+            if (shown != indicator)
+            {
+                HideIndicator(ref shown);
+                shown = indicator;
+                indicator.SetActive(true);
+            }
+
+            return indicator;
+        }
+
+        private static void HideIndicator(ref GameObject shown)
+        {
+            if (shown != null)
+                shown.SetActive(false);
+            shown = null;
         }
 
         private bool CanOrbit => _hasSkillPositionBasePosition && skillPosition != null && skillPosition.parent != null;
@@ -300,6 +352,7 @@ namespace Gameplay
             if (!_hasSkillPositionBasePosition || skillPosition == null || aim.sqrMagnitude < 0.0001f)
                 return;
 
+            _aim = Vector2.ClampMagnitude(aim, 1f);
             ApplyOrbitAngle(Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg);
         }
 

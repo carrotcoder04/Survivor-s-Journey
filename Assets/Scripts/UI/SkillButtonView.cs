@@ -23,6 +23,8 @@ namespace Gameplay.UI
         [SerializeField] private Text label;
         [SerializeField] private SegmentedRingGraphic levelRing;
         [SerializeField] private Button upgradeButton;
+        [Tooltip("Drag length (canvas units) that reaches the full aim distance of ground-target skills.")]
+        [SerializeField, Min(1f)] private float aimDragRadius = 150f;
 
         private static readonly Color LockedTint = new Color(0.35f, 0.35f, 0.35f, 1f);
         // Screen pixels the pointer must leave the button center before the drag counts as aiming.
@@ -152,8 +154,10 @@ namespace Gameplay.UI
 
             Vector2 center = RectTransformUtility.WorldToScreenPoint(eventData.pressEventCamera, transform.position);
             Vector2 offset = eventData.position - center;
+            Canvas canvas = GetComponentInParent<Canvas>();
+            float dragRadius = aimDragRadius * (canvas != null ? canvas.rootCanvas.scaleFactor : 1f);
             FusionInputCollector.SetUiAim(offset.sqrMagnitude > AimDeadZonePixels * AimDeadZonePixels
-                ? offset
+                ? offset / dragRadius
                 : Vector2.zero);
         }
 
