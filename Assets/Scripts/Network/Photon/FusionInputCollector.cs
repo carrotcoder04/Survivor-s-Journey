@@ -1,4 +1,5 @@
 using Fusion;
+using Gameplay;
 using UnityEngine;
 
 namespace Network.Photon
@@ -46,10 +47,13 @@ namespace Network.Photon
                 UiPressedUntil[index] = Time.unscaledTime + UiPressHoldSeconds;
         }
 
-        /// <summary>Called by a held HUD button while dragging. Zero clears the aim.</summary>
-        public static void SetUiAim(Vector2 direction)
+        /// <summary>
+        /// Called by a held HUD button while dragging. Length 0..1 = how far the drag went (ground-target skills
+        /// use it as the distance; other skills only use the direction). Zero clears the aim.
+        /// </summary>
+        public static void SetUiAim(Vector2 aim)
         {
-            _uiAim = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.zero;
+            _uiAim = aim.sqrMagnitude > 0.0001f ? Vector2.ClampMagnitude(aim, 1f) : Vector2.zero;
         }
 
         public void CaptureFrameInput()
@@ -124,8 +128,34 @@ namespace Network.Photon
             if (camera == null || player == null)
                 return Vector2.zero;
 
-            Vector2 offset = (Vector2)Input.mousePosition - (Vector2)camera.WorldToScreenPoint(player.position);
-            return offset.sqrMagnitude > 1f ? offset.normalized : Vector2.zero;
+            Vector3 playerScreen = camera.WorldToScreenPoint(player.position);
+            Vector2 offset = (Vector2)Input.mousePosition - (Vector2)playerScreen;
+            if (offset.sqrMagnitude <= 1f)
+                return Vector2.zero;
+
+            // Ground-target skills aim a spot: the mouse distance in world units / Target Range.
+            SkillDefinition skill = GetLocalCombat(player)?.AimingSkill;
+            if (skill == null || !skill.IsGroundTargeted)
+                return offset.normalized;
+
+            Vector3 mouseWorld = camera.ScreenToWorldPoint(new Vector3(Input.mousePosition.x, Input.mousePosition.y, playerScreen.z));
+            return Vector2.ClampMagnitude((Vector2)(mouseWorld - player.position) / skill.TargetRange, 1f);
+        }
+
+        private static PlayerCombat _localCombat;
+        private static Transform _localCombatOwner;
+
+        private static PlayerCombat GetLocalCombat(Transform player)
+        {
+            if (_localCombatOwner != player || _localCombat == null)
+            {
+                _localCombatOwner = player;
+                _localCombat = player.GetComponentInChildren<PlayerCombat>(true);
+                if (_localCombat == null)
+                    _localCombat = player.GetComponentInParent<PlayerCombat>();
+            }
+
+            return _localCombat;
         }
 
         public void Reset()

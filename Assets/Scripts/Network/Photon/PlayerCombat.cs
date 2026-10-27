@@ -54,7 +54,10 @@ namespace Network.Photon
         [Networked]
         private TickTimer _channelTickTimer { get; set; }
 
-        /// <summary>Last aim (or horizontal facing when not aiming); used by aimable skills.</summary>
+        /// <summary>
+        /// Last aim (or horizontal facing when not aiming); used by aimable skills.
+        /// Length 0..1 = drag distance (ground-target skills); other skills only use the direction.
+        /// </summary>
         [Networked]
         private Vector2 _aimDirection { get; set; }
 
@@ -235,7 +238,7 @@ namespace Network.Photon
         {
             Vector2 aim;
             if (input.Aim.sqrMagnitude > 0.0001f)
-                aim = input.Aim.normalized;
+                aim = Vector2.ClampMagnitude(input.Aim, 1f);
             else if (!_castActive && !IsAiming && Mathf.Abs(input.Move.x) > 0.01f)
                 aim = new Vector2(Mathf.Sign(input.Move.x), 0f);
             else
