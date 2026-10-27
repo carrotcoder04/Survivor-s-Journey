@@ -40,7 +40,7 @@ public sealed class SegmentedRingGraphic : MaskableGraphic
     public Color activeSegmentColor = new Color(1f, 0.83f, 0.1f, 1f);
 
     [Tooltip("Color used by sections above Filled Segments.")]
-    public Color inactiveSegmentColor = new Color(1f, 0.83f, 0.1f, 0.2f);
+    public Color inactiveSegmentColor = new Color(0.45f, 0.45f, 0.45f, 0.85f);
 
     protected override void OnPopulateMesh(VertexHelper vertexHelper)
     {

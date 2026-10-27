@@ -68,7 +68,24 @@ namespace Network.Photon
         private float _predictionUntil;
         private int _predictedSlot = -1;
         private int _predictedAimSlot = -1;
+        // Slot whose aim was cancelled while its button is still held; it cannot start again until released.
+        private int _cancelledSlot = -1;
         private Vector2 _localAim;
+
+        private static PlayerCombat _local;
+
+        /// <summary>Combat of the player this peer controls (cached), or null.</summary>
+        public static PlayerCombat FindLocal()
+        {
+            if (_local != null && _local.Object != null && _local.Object.IsValid && _local.Object.HasInputAuthority)
+                return _local;
+
+            PlayerProgression progression = PlayerProgression.FindLocal();
+            _local = progression != null && progression.Controller != null
+                ? progression.Controller.GetComponentInChildren<PlayerCombat>(true)
+                : null;
+            return _local;
+        }
 
         public HeroDefinition Hero => hero;
         public bool IsCastAnimationActive => _castActive;
@@ -84,8 +101,11 @@ namespace Network.Photon
         /// <summary>Server-confirmed aiming of a release-to-cast skill (slows movement).</summary>
         public bool IsAiming => _aimingSlot >= 0;
 
+        /// <summary>Slot being aimed; the local player sees its own aim before the server confirms. -1 when none.</summary>
+        public int AimingSlot => IsAiming ? _aimingSlot : _predictedAimSlot;
+
         /// <summary>Skill whose aim indicator should show; the local player shows it before the server confirms.</summary>
-        public SkillDefinition AimingSkill => IsAiming ? GetSkill(_aimingSlot) : GetSkill(_predictedAimSlot);
+        public SkillDefinition AimingSkill => GetSkill(AimingSlot);
 
         /// <summary>The local player uses its own latest input so aiming feels immediate.</summary>
         public Vector2 AimDirection => Object != null && Object.HasInputAuthority && _localAim != Vector2.zero
@@ -157,14 +177,25 @@ namespace Network.Photon
         public void SimulateTick(NetworkPlayerInput input, bool hasInput, bool gameplayAllowed)
         {
             bool isDead = characterVitals != null && characterVitals.IsDead;
+            bool cancelAim = hasInput && input.Buttons.IsSet((int)PlayerInputButton.CancelAim);
             if (hasInput)
                 TrackAim(input);
+
+            if (_cancelledSlot >= 0 && hasInput && !input.Buttons.IsSet(_cancelledSlot))
+                _cancelledSlot = -1;
 
             if (HasStateAuthority)
                 skillCaster?.TickProjectilesAuthoritative(Runner.DeltaTime);
 
-            if (_predictedAimSlot >= 0 && hasInput && !input.Buttons.IsSet(_predictedAimSlot))
+            if (_predictedAimSlot >= 0 && cancelAim)
+            {
+                _cancelledSlot = _predictedAimSlot;
                 _predictedAimSlot = -1;
+            }
+            else if (_predictedAimSlot >= 0 && hasInput && !input.Buttons.IsSet(_predictedAimSlot))
+            {
+                _predictedAimSlot = -1;
+            }
 
             if (HasStateAuthority && _castActive)
             {
@@ -190,7 +221,7 @@ namespace Network.Photon
             if (IsAiming)
             {
                 if (HasStateAuthority)
-                    UpdateAim(input, hasInput);
+                    UpdateAim(input, hasInput, cancelAim);
                 return;
             }
 
@@ -216,11 +247,19 @@ namespace Network.Photon
         }
 
         /// <summary>
-        /// Server only. Casts the aimed skill when its button is released, toward the last aim.
+        /// Server only. Casts the aimed skill when its button is released, toward the last aim; a cancel
+        /// drops the aim without casting (no mana, no cooldown).
         /// A tick without input (dropped packet) keeps aiming instead of treating it as a release.
         /// </summary>
-        private void UpdateAim(NetworkPlayerInput input, bool hasInput)
+        private void UpdateAim(NetworkPlayerInput input, bool hasInput, bool cancelAim)
         {
+            if (cancelAim)
+            {
+                _cancelledSlot = _aimingSlot;
+                _aimingSlot = -1;
+                return;
+            }
+
             if (!hasInput || input.Buttons.IsSet(_aimingSlot))
                 return;
 
@@ -255,7 +294,7 @@ namespace Network.Photon
         {
             for (int slot = SlotCount - 1; slot >= BasicAttackSlot; slot--)
             {
-                if (input.Buttons.IsSet(slot) && CanAttemptCast(slot))
+                if (slot != _cancelledSlot && input.Buttons.IsSet(slot) && CanAttemptCast(slot))
                     return slot;
             }
 

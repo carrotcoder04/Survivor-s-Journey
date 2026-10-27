@@ -249,33 +249,6 @@ MonoBehaviour:
     secondChoiceSkillLevel: 5
     ultimateLevel: 8
     maxSkillLevel: 4
-    optionsPerLevelUp: 3
-  levelUpChoiceTimeoutSeconds: 15
-  statBoosts:
-  - displayName: "+15% M\xE1u t\u1ED1i \u0111a"
-    stat: 0
-    operation: 1
-    valuePerPick: 0.15
-  - displayName: "+15% T\u1EA5n c\xF4ng"
-    stat: 2
-    operation: 1
-    valuePerPick: 0.15
-  - displayName: "+12% S\xE1t th\u01B0\u01A1ng k\u1EF9 n\u0103ng"
-    stat: 9
-    operation: 1
-    valuePerPick: 0.12
-  - displayName: "+8% T\u1ED1c ch\u1EA1y"
-    stat: 7
-    operation: 1
-    valuePerPick: 0.08
-  - displayName: "+5% Gi\u1EA3m h\u1ED3i chi\xEAu"
-    stat: 8
-    operation: 0
-    valuePerPick: 0.05
-  - displayName: "+25% H\u1ED3i mana"
-    stat: 10
-    operation: 1
-    valuePerPick: 0.25
   reviveDeadPlayersBetweenWaves: 1
   reviveHealthFraction: 0.5
   goldDropPrefab: {fileID: 356878026115900027, guid: cb3db94cee66de443947efccba38eef2, type: 3}
@@ -289,4 +262,4 @@ MonoBehaviour:
   resultScreenSeconds: 10
   freeSkillMana: 1
   disableEnemies: 1
-  unlockAllSkills: 1
+  unlockAllSkills: 0

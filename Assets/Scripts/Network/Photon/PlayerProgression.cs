@@ -3,63 +3,27 @@ using System.Collections.Generic;
 using Fusion;
 using Gameplay.Data;
 using Gameplay.Progression;
-using Gameplay.Stats;
 using UnityEngine;
 
 namespace Network.Photon
 {
-    /// <summary>One level-up option in network form.</summary>
-    public struct LevelUpOfferData : INetworkStruct
-    {
-        public byte Kind;
-        public byte Index;
-
-        public LevelUpOption ToOption() => new LevelUpOption((LevelUpOptionKind)Kind, Index);
-
-        public static LevelUpOfferData From(LevelUpOption option) => new LevelUpOfferData
-        {
-            Kind = (byte)option.Kind,
-            Index = (byte)Mathf.Clamp(option.Index, 0, byte.MaxValue)
-        };
-    }
-
     /// <summary>
-    /// Per-player run progression owned by the dedicated server: skill unlocks/levels, stat picks,
-    /// the pending level-up choice and the rewards collected this run. Everything resets with the
-    /// player object at the start of every run. Clients only read this state and send choice requests.
+    /// Per-player run progression owned by the dedicated server: skill levels, unspent skill points
+    /// and the rewards collected this run. Everything resets with the player object at the start of
+    /// every run. Clients only read this state and send skill level-up requests.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerProgression : NetworkBehaviour
     {
-        public const int MaxOffers = 3;
-        public const int MaxStatBoosts = 8;
         public const int RewardItemKinds = 4;
-        private const string StatModifierSource = "run-progression";
 
         private static readonly List<PlayerProgression> ActivePlayers = new List<PlayerProgression>();
-
-        [SerializeField] private CharacterStats characterStats;
 
         [Networked, Capacity(SkillProgressionRules.SkillSlotCount)]
         private NetworkArray<byte> _skillLevels => default;
 
-        [Networked, Capacity(MaxStatBoosts)]
-        private NetworkArray<byte> _statBoostPicks => default;
-
-        [Networked, Capacity(MaxOffers)]
-        private NetworkArray<LevelUpOfferData> _offers => default;
-
         [Networked]
-        private byte _offerCount { get; set; }
-
-        [Networked]
-        private int _offerLevel { get; set; }
-
-        [Networked]
-        private NetworkBool _awaitingChoice { get; set; }
-
-        [Networked, OnChangedRender(nameof(OnStatPicksChanged))]
-        private int _statVersion { get; set; }
+        private int _skillPoints { get; set; }
 
         [Networked]
         private int _gold { get; set; }
@@ -71,17 +35,15 @@ namespace Network.Photon
         [Networked]
         private int _chestsOpened { get; set; }
 
-        private IReadOnlyList<StatBoostDefinition> _statBoosts = Array.Empty<StatBoostDefinition>();
-        private int _appliedStatVersion = -1;
+        private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
+        private readonly byte[] _skillLevelBuffer = new byte[SkillProgressionRules.SkillSlotCount];
 
         public static IReadOnlyList<PlayerProgression> All => ActivePlayers;
         public static event Action<PlayerProgression> PlayerSpawned;
         public static event Action<PlayerProgression> PlayerDespawned;
 
         public PlayerController Controller { get; private set; }
-        public bool IsAwaitingChoice => _awaitingChoice;
-        public int OfferCount => _offerCount;
-        public int OfferLevel => _offerLevel;
+        public int SkillPoints => _skillPoints;
         public int Gold => _gold;
         public int ChestsOpened => _chestsOpened;
 
@@ -114,7 +76,6 @@ namespace Network.Photon
                     _skillLevels.Set(slot, initial[slot]);
             }
 
-            ApplyStatModifiers();
             PlayerSpawned?.Invoke(this);
         }
 
@@ -124,12 +85,10 @@ namespace Network.Photon
             PlayerDespawned?.Invoke(this);
         }
 
-        /// <summary>Stat boost definitions come from the match config on every peer (same asset).</summary>
-        public void BindStatBoosts(IReadOnlyList<StatBoostDefinition> statBoosts)
+        /// <summary>The unlock schedule comes from the match config on every peer (same asset).</summary>
+        public void BindSchedule(SkillUnlockSchedule schedule)
         {
-            _statBoosts = statBoosts ?? Array.Empty<StatBoostDefinition>();
-            _appliedStatVersion = -1;
-            ApplyStatModifiers();
+            _schedule = schedule;
         }
 
         /// <summary>Testing: owns every skill at level 1 or higher (state authority only).</summary>
@@ -150,14 +109,15 @@ namespace Network.Photon
             return skillIndex >= 0 && skillIndex < SkillProgressionRules.SkillSlotCount ? _skillLevels[skillIndex] : 0;
         }
 
-        public int GetStatBoostPicks(int boostIndex)
+        /// <summary>True when one skill point may be spent on this skill now (same check the server runs).</summary>
+        public bool CanLevelUpSkill(int skillIndex)
         {
-            return boostIndex >= 0 && boostIndex < MaxStatBoosts ? _statBoostPicks[boostIndex] : 0;
-        }
+            if (Object == null || !Object.IsValid)
+                return false;
 
-        public LevelUpOption GetOffer(int index)
-        {
-            return index >= 0 && index < _offerCount ? _offers[index].ToOption() : default;
+            MatchDirector director = MatchDirector.Active;
+            int teamLevel = director != null && director.Object != null && director.Object.IsValid ? director.TeamLevel : 0;
+            return SkillProgressionRules.CanLevelUp(_schedule, ReadSkillLevels(), teamLevel, _skillPoints, skillIndex);
         }
 
         public int GetItemCount(RewardKind kind, RewardTier tier)
@@ -166,63 +126,47 @@ namespace Network.Photon
             return index >= 0 ? _itemCounts[index] : 0;
         }
 
-        /// <summary>Local client asks the server to apply one of its offered options.</summary>
-        public void RequestChoice(int optionIndex)
+        /// <summary>Local client asks the server to spend one skill point on a skill.</summary>
+        public void RequestSkillLevelUp(int skillIndex)
         {
-            if (Object != null && Object.HasInputAuthority && _awaitingChoice)
-                RPC_ChooseOption((byte)Mathf.Clamp(optionIndex, 0, MaxOffers - 1));
+            if (Object != null && Object.HasInputAuthority && CanLevelUpSkill(skillIndex))
+                RPC_LevelUpSkill((byte)skillIndex);
         }
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        private void RPC_ChooseOption(byte optionIndex)
+        private void RPC_LevelUpSkill(byte skillIndex)
         {
-            ServerApplyChoice(optionIndex);
-        }
-
-        /// <summary>
-        /// Server: offers options for reaching <paramref name="teamLevel"/>. Returns false when the player
-        /// has nothing left to pick (everything maxed), in which case no choice is awaited.
-        /// </summary>
-        public bool ServerPresentOffers(SkillUnlockSchedule schedule, int teamLevel, System.Random random)
-        {
-            if (!HasStateAuthority)
-                return false;
-
-            List<LevelUpOption> options = SkillProgressionRules.BuildOffers(
-                schedule,
-                ReadSkillLevels(),
-                teamLevel,
-                Mathf.Min(_statBoosts.Count, MaxStatBoosts),
-                random);
-
-            int count = Mathf.Min(options.Count, MaxOffers);
-            for (int index = 0; index < MaxOffers; index++)
-                _offers.Set(index, index < count ? LevelUpOfferData.From(options[index]) : default);
-
-            _offerCount = (byte)count;
-            _offerLevel = teamLevel;
-            _awaitingChoice = count > 0;
-            _schedule = schedule;
-            return _awaitingChoice;
-        }
-
-        /// <summary>
-        /// Server fallback when the choice timer runs out: the first option is applied. Offers always put
-        /// mandatory skill unlocks first, so a timeout never skips a skill milestone.
-        /// </summary>
-        public void ServerAutoChoose()
-        {
-            if (HasStateAuthority && _awaitingChoice)
-                ServerApplyChoice(0);
-        }
-
-        public void ServerCancelChoice()
-        {
-            if (!HasStateAuthority)
+            if (!CanLevelUpSkill(skillIndex))
+            {
+                Debug.LogWarning($"[PROGRESSION] Rejected skill level-up {skillIndex} for {Object.InputAuthority} ({_skillPoints} point(s)).");
                 return;
+            }
 
-            _awaitingChoice = false;
-            _offerCount = 0;
+            _skillLevels.Set(skillIndex, (byte)(_skillLevels[skillIndex] + 1));
+            _skillPoints--;
+            Debug.Log($"[PROGRESSION] Player {Object.InputAuthority} raised skill {skillIndex} to Lv{_skillLevels[skillIndex]} ({_skillPoints} point(s) left).");
+        }
+
+        /// <summary>
+        /// Testing: asks the server for one team level. The RPC exists in every build so client and server
+        /// RPC tables match; the server decides whether to honour it (MatchDirector.ServerDebugAddLevel).
+        /// </summary>
+        public void RequestDebugLevelUp()
+        {
+            if (Object != null && Object.HasInputAuthority)
+                RPC_DebugLevelUp();
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RPC_DebugLevelUp()
+        {
+            MatchDirector.Active?.ServerDebugAddLevel();
+        }
+
+        public void ServerGrantSkillPoints(int amount)
+        {
+            if (HasStateAuthority && amount > 0)
+                _skillPoints += amount;
         }
 
         public void ServerGrantReward(RewardRoll roll)
@@ -275,78 +219,12 @@ namespace Network.Photon
             };
         }
 
-        private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
-
-        private void ServerApplyChoice(int optionIndex)
-        {
-            if (!HasStateAuthority || !_awaitingChoice || optionIndex < 0 || optionIndex >= _offerCount)
-                return;
-
-            LevelUpOption option = _offers[optionIndex].ToOption();
-            int statBoostCount = Mathf.Min(_statBoosts.Count, MaxStatBoosts);
-            if (!SkillProgressionRules.CanApply(_schedule, ReadSkillLevels(), _offerLevel, statBoostCount, option))
-            {
-                Debug.LogWarning($"[PROGRESSION] Rejected invalid level-up option {option} for {Object.InputAuthority}.");
-                return;
-            }
-
-            switch (option.Kind)
-            {
-                case LevelUpOptionKind.UnlockSkill:
-                    _skillLevels.Set(option.Index, 1);
-                    break;
-                case LevelUpOptionKind.UpgradeSkill:
-                    _skillLevels.Set(option.Index, (byte)(_skillLevels[option.Index] + 1));
-                    break;
-                case LevelUpOptionKind.StatBoost:
-                    _statBoostPicks.Set(option.Index, (byte)Mathf.Min(byte.MaxValue, _statBoostPicks[option.Index] + 1));
-                    _statVersion++;
-                    ApplyStatModifiers();
-                    break;
-            }
-
-            _awaitingChoice = false;
-            Debug.Log($"[PROGRESSION] Player {Object.InputAuthority} chose {option} at team level {_offerLevel}.");
-        }
-
+        /// <summary>Copies the networked levels into a reused buffer (read every frame by the HUD).</summary>
         private byte[] ReadSkillLevels()
         {
-            byte[] levels = new byte[SkillProgressionRules.SkillSlotCount];
-            for (int slot = 0; slot < levels.Length; slot++)
-                levels[slot] = _skillLevels[slot];
-            return levels;
-        }
-
-        private void OnStatPicksChanged()
-        {
-            ApplyStatModifiers();
-        }
-
-        /// <summary>
-        /// Rebuilds run stat modifiers from networked pick counts. Server and clients run the same code
-        /// on the same data, so derived stats (move speed for prediction, cooldowns) match the server.
-        /// HP/MP maximums are additionally published by CharacterVitals.
-        /// </summary>
-        private void ApplyStatModifiers()
-        {
-            if (characterStats == null || Object == null || !Object.IsValid || _appliedStatVersion == _statVersion)
-                return;
-
-            characterStats.RemoveModifiersFromSource(StatModifierSource);
-            for (int index = 0; index < Mathf.Min(_statBoosts.Count, MaxStatBoosts); index++)
-            {
-                StatBoostDefinition boost = _statBoosts[index];
-                int picks = _statBoostPicks[index];
-                if (boost == null || picks <= 0)
-                    continue;
-
-                float value = boost.operation == StatModifierOperation.Multiplicative
-                    ? Mathf.Pow(boost.valuePerPick, picks)
-                    : boost.valuePerPick * picks;
-                characterStats.AddModifier(boost.stat, value, boost.operation, StatModifierSource);
-            }
-
-            _appliedStatVersion = _statVersion;
+            for (int slot = 0; slot < _skillLevelBuffer.Length; slot++)
+                _skillLevelBuffer[slot] = _skillLevels[slot];
+            return _skillLevelBuffer;
         }
 
         private static int GetItemIndex(RewardKind kind, RewardTier tier)
@@ -362,8 +240,6 @@ namespace Network.Photon
         {
             if (Controller == null)
                 Controller = GetComponentInParent<PlayerController>();
-            if (characterStats == null)
-                characterStats = Controller != null ? Controller.Stats : GetComponentInChildren<CharacterStats>(true);
         }
     }
 }

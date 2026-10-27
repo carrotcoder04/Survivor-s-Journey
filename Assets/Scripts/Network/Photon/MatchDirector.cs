@@ -13,15 +13,14 @@ namespace Network.Photon
         Countdown = 1,
         WaveActive = 2,
         Intermission = 3,
-        LevelUpChoice = 4,
         Victory = 5,
         Defeat = 6
     }
 
     /// <summary>
     /// Server-authoritative run director placed in the Multiplayer scene (scene NetworkObject).
-    /// It alone decides waves, spawns, boss timing, shared team EXP/level, level-up rounds and the
-    /// final result. All of it is replicated through networked properties so late or reconnecting
+    /// It alone decides waves, spawns, boss timing, shared team EXP/level (one skill point per level
+    /// for every player) and the final result. All of it is replicated through networked properties so late or reconnecting
     /// clients render the current state; nothing here is driven by RPCs or client callbacks, which
     /// is what makes spawns and grants happen exactly once.
     /// </summary>
@@ -35,7 +34,6 @@ namespace Network.Photon
         [SerializeField] private MatchConfig config;
 
         [Networked] public MatchPhase Phase { get; private set; }
-        [Networked] private MatchPhase _resumePhase { get; set; }
         [Networked] public int WaveNumber { get; private set; }
         [Networked] public int WavesCleared { get; private set; }
         [Networked] public int EnemiesAlive { get; private set; }
@@ -43,15 +41,9 @@ namespace Network.Photon
         [Networked] public int TeamLevel { get; private set; }
         [Networked] public int TeamExperience { get; private set; }
         [Networked] public int ExperienceToNext { get; private set; }
-        [Networked] public int PendingLevelUps { get; private set; }
-        [Networked] public int LevelUpRoundLevel { get; private set; }
-        [Networked] public int ChoicesPending { get; private set; }
-        [Networked] public int ChoicesTotal { get; private set; }
         [Networked] public NetworkId BossId { get; private set; }
         [Networked] private TickTimer _phaseTimer { get; set; }
         [Networked] private TickTimer _spawnTimer { get; set; }
-        [Networked] private TickTimer _levelUpTimer { get; set; }
-        [Networked] private float _pausedPhaseSeconds { get; set; }
         [Networked] private TickTimer _resultTimer { get; set; }
         [Networked] private NetworkBool _resultReported { get; set; }
 
@@ -75,8 +67,8 @@ namespace Network.Photon
         public static MatchConfig Config => Active != null ? Active.config : null;
 
         /// <summary>
-        /// Players and enemies act only while this is true. Level-up choices and the result screen
-        /// freeze the simulation for everyone; scenes without a director (tests) are always running.
+        /// Players and enemies act only while this is true. The result screen freezes the simulation
+        /// for everyone; scenes without a director (tests) are always running.
         /// </summary>
         public static bool IsGameplayRunning
         {
@@ -86,13 +78,12 @@ namespace Network.Photon
                     return true;
 
                 MatchPhase phase = Active.Phase;
-                return phase != MatchPhase.LevelUpChoice && phase != MatchPhase.Victory && phase != MatchPhase.Defeat;
+                return phase != MatchPhase.Victory && phase != MatchPhase.Defeat;
             }
         }
 
         public bool IsFinished => Phase == MatchPhase.Victory || Phase == MatchPhase.Defeat;
-        public float LevelUpSecondsRemaining => GetRemaining(_levelUpTimer);
-        public float PhaseSecondsRemaining => Phase == MatchPhase.LevelUpChoice ? _pausedPhaseSeconds : GetRemaining(_phaseTimer);
+        public float PhaseSecondsRemaining => GetRemaining(_phaseTimer);
         public float ResultSecondsRemaining => GetRemaining(_resultTimer);
         public int WaveCount => config != null ? config.WaveCount : WavePlanRules.WaveCount;
 
@@ -144,7 +135,12 @@ namespace Network.Photon
             if (player == null || config == null)
                 return;
 
-            player.BindStatBoosts(config.StatBoosts);
+            player.BindSchedule(config.SkillSchedule);
+            if (!HasStateAuthority)
+                return;
+
+            // A player joining mid-run gets the points of every team level already reached.
+            player.ServerGrantSkillPoints(TeamLevel - 1);
             if (config.UnlockAllSkills)
                 player.UnlockAllSkills();
         }
@@ -169,9 +165,6 @@ namespace Network.Photon
                 case MatchPhase.WaveActive:
                     TickWave();
                     break;
-                case MatchPhase.LevelUpChoice:
-                    TickLevelUpChoice();
-                    break;
                 case MatchPhase.Victory:
                 case MatchPhase.Defeat:
                     TickResult();
@@ -186,9 +179,6 @@ namespace Network.Photon
                 FinishMatch(MatchPhase.Defeat);
                 return;
             }
-
-            if (Phase != MatchPhase.LevelUpChoice && PendingLevelUps > 0)
-                BeginLevelUpRound(true);
         }
 
         // ---------------------------------------------------------------- waves
@@ -389,7 +379,7 @@ namespace Network.Photon
             if (result.LevelsGained > 0)
             {
                 TeamLevel = result.Level;
-                PendingLevelUps += result.LevelsGained;
+                GrantSkillPointsToAll(result.LevelsGained);
                 Debug.Log($"[MATCH] Team reached level {TeamLevel}.");
             }
 
@@ -419,65 +409,31 @@ namespace Network.Photon
         // ---------------------------------------------------------------- level-up
 
         /// <summary>
-        /// One round per level gained. The whole team pauses, every player gets their own offers, and the
-        /// round ends when all chose or the configurable timeout auto-picks the first (mandatory) option.
+        /// Testing: one team level without EXP (Space in the editor / dev builds). Ignored by release
+        /// servers, after the match ended and at the max level.
         /// </summary>
-        private void BeginLevelUpRound(bool firstRound)
+        public void ServerDebugAddLevel()
         {
-            if (firstRound)
+            if (!HasStateAuthority || config == null || IsFinished || !(Application.isEditor || Debug.isDebugBuild))
+                return;
+
+            if (TeamLevel >= config.ExperienceCurve.MaxLevel)
             {
-                _resumePhase = Phase;
-                _pausedPhaseSeconds = GetRemaining(_phaseTimer);
+                Debug.Log($"[MATCH] Debug level-up ignored: team is at max level {TeamLevel}.");
+                return;
             }
 
-            Phase = MatchPhase.LevelUpChoice;
-            LevelUpRoundLevel = TeamLevel - PendingLevelUps + 1;
-
-            int awaiting = 0;
-            foreach (PlayerProgression player in PlayerProgression.All)
-            {
-                if (player != null && player.ServerPresentOffers(config.SkillSchedule, LevelUpRoundLevel, _random))
-                    awaiting++;
-            }
-
-            ChoicesTotal = awaiting;
-            ChoicesPending = awaiting;
-            _levelUpTimer = TickTimer.CreateFromSeconds(Runner, config.LevelUpChoiceTimeoutSeconds);
-            Debug.Log($"[MATCH] Level-up round for level {LevelUpRoundLevel}: {awaiting} player(s) choosing.");
+            TeamLevel++;
+            TeamExperience = 0;
+            ExperienceToNext = config.ExperienceCurve.ExpToNext(TeamLevel);
+            GrantSkillPointsToAll(1);
+            Debug.Log($"[MATCH] Debug level-up to {TeamLevel}.");
         }
 
-        private void TickLevelUpChoice()
+        private void GrantSkillPointsToAll(int amount)
         {
-            int pending = 0;
             foreach (PlayerProgression player in PlayerProgression.All)
-            {
-                if (player != null && player.IsAwaitingChoice)
-                    pending++;
-            }
-
-            ChoicesPending = pending;
-            bool timedOut = _levelUpTimer.Expired(Runner);
-            if (pending > 0 && !timedOut)
-                return;
-
-            if (timedOut && pending > 0)
-            {
-                foreach (PlayerProgression player in PlayerProgression.All)
-                    player?.ServerAutoChoose();
-                Debug.Log($"[MATCH] Level-up choice timed out; {pending} player(s) got the default option.");
-            }
-
-            PendingLevelUps = Mathf.Max(0, PendingLevelUps - 1);
-            ChoicesPending = 0;
-            if (PendingLevelUps > 0)
-            {
-                BeginLevelUpRound(false);
-                return;
-            }
-
-            Phase = _resumePhase;
-            if (Phase == MatchPhase.Countdown || Phase == MatchPhase.Intermission)
-                _phaseTimer = TickTimer.CreateFromSeconds(Runner, Mathf.Max(0.5f, _pausedPhaseSeconds));
+                player?.ServerGrantSkillPoints(amount);
         }
 
         // ---------------------------------------------------------------- end of match
@@ -506,12 +462,8 @@ namespace Network.Photon
             if (IsFinished)
                 return;
 
-            foreach (PlayerProgression player in PlayerProgression.All)
-                player?.ServerCancelChoice();
-
             _spawnQueue.Clear();
             EnemiesLeftToSpawn = 0;
-            PendingLevelUps = 0;
             Phase = result;
             _resultTimer = TickTimer.CreateFromSeconds(Runner, config.ResultScreenSeconds);
 

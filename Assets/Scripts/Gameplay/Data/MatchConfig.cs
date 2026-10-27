@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Fusion;
 using Gameplay.Progression;
-using Gameplay.Stats;
 using UnityEngine;
 
 namespace Gameplay.Data
@@ -25,16 +24,6 @@ namespace Gameplay.Data
         [Min(0)] public int completionExperience = 20;
     }
 
-    /// <summary>One level-up stat choice. Applied as a stat modifier per time it was picked.</summary>
-    [Serializable]
-    public sealed class StatBoostDefinition
-    {
-        public string displayName = "Stat";
-        public CharacterStatId stat = CharacterStatId.Attack;
-        public StatModifierOperation operation = StatModifierOperation.AdditivePercent;
-        public float valuePerPick = 0.1f;
-    }
-
     /// <summary>
     /// All tuning for one co-op run (20 waves). Numbers created by the setup tool are temporary
     /// placeholders and are labelled as such; designers own the final values.
@@ -55,8 +44,6 @@ namespace Gameplay.Data
         [Header("Team progression")]
         [SerializeField] private TeamExperienceCurve experienceCurve = new TeamExperienceCurve(50, 1.3f, 20);
         [SerializeField] private SkillUnlockSchedule skillSchedule = SkillUnlockSchedule.Default;
-        [SerializeField, Min(3f)] private float levelUpChoiceTimeoutSeconds = 15f;
-        [SerializeField] private List<StatBoostDefinition> statBoosts = new List<StatBoostDefinition>();
 
         [Header("Players")]
         [SerializeField] private bool reviveDeadPlayersBetweenWaves = true;
@@ -97,8 +84,6 @@ namespace Gameplay.Data
         public float SpawnRadiusMax => Mathf.Max(spawnRadiusMin, spawnRadiusMax);
         public TeamExperienceCurve ExperienceCurve => experienceCurve;
         public SkillUnlockSchedule SkillSchedule => skillSchedule;
-        public float LevelUpChoiceTimeoutSeconds => levelUpChoiceTimeoutSeconds;
-        public IReadOnlyList<StatBoostDefinition> StatBoosts => statBoosts;
         public bool ReviveDeadPlayersBetweenWaves => reviveDeadPlayersBetweenWaves;
         public float ReviveHealthFraction => reviveHealthFraction;
         public NetworkObject GoldDropPrefab => goldDropPrefab;
