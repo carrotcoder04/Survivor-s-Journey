@@ -10,6 +10,7 @@ namespace Network.Photon
     /// Keyboard: 1 = Skill 1, Q/2 = Skill 2, E/3 = Skill 3, R/4 = Ultimate, J = basic attack.
     /// HUD buttons call <see cref="SetUiHeld"/> on pointer down/up (held while pressed).
     /// Aim: dragging from a held HUD button (<see cref="SetUiAim"/>), otherwise toward the mouse while a skill key is held.
+    /// Cancel aim: releasing over the HUD cancel zone (<see cref="SetUiCancel"/>), or right mouse while a skill key is held.
     /// </summary>
     public sealed class FusionInputCollector
     {
@@ -20,6 +21,7 @@ namespace Network.Photon
         private static readonly float[] UiPressedUntil = new float[ButtonCount];
         private static readonly bool[] UiHeld = new bool[ButtonCount];
         private static Vector2 _uiAim;
+        private static float _uiCancelUntil;
 
         private static readonly KeyCode[][] ButtonKeys =
         {
@@ -31,6 +33,7 @@ namespace Network.Photon
         };
 
         private readonly bool[] _pressedSinceLastCollect = new bool[ButtonCount];
+        private bool _cancelPressedSinceLastCollect;
 
         /// <summary>
         /// Called by HUD buttons on pointer down/up. A short tap still lasts at least
@@ -44,7 +47,11 @@ namespace Network.Photon
 
             UiHeld[index] = held;
             if (held)
+            {
                 UiPressedUntil[index] = Time.unscaledTime + UiPressHoldSeconds;
+                // A new press replaces a pending cancel, so it cannot cancel the aim it starts.
+                _uiCancelUntil = 0f;
+            }
         }
 
         /// <summary>
@@ -56,8 +63,20 @@ namespace Network.Photon
             _uiAim = aim.sqrMagnitude > 0.0001f ? Vector2.ClampMagnitude(aim, 1f) : Vector2.zero;
         }
 
+        /// <summary>
+        /// Called by a HUD button released over the cancel zone, before it reports the release, so the
+        /// cancel and the release reach the server in the same tick.
+        /// </summary>
+        public static void SetUiCancel()
+        {
+            _uiCancelUntil = Time.unscaledTime + UiPressHoldSeconds;
+        }
+
         public void CaptureFrameInput()
         {
+            if (Input.GetMouseButtonDown(1) && IsAnySkillKeyHeld())
+                _cancelPressedSinceLastCollect = true;
+
             for (int index = 0; index < ButtonCount; index++)
             {
                 foreach (KeyCode key in ButtonKeys[index])
@@ -88,6 +107,12 @@ namespace Network.Photon
                 buttons.Set(index, held);
                 _pressedSinceLastCollect[index] = false;
             }
+
+            bool cancel = _cancelPressedSinceLastCollect
+                || Time.unscaledTime < _uiCancelUntil
+                || (Input.GetMouseButton(1) && IsAnySkillKeyHeld());
+            buttons.Set((int)PlayerInputButton.CancelAim, cancel);
+            _cancelPressedSinceLastCollect = false;
 
             return new NetworkPlayerInput
             {
@@ -168,6 +193,8 @@ namespace Network.Photon
             }
 
             _uiAim = Vector2.zero;
+            _uiCancelUntil = 0f;
+            _cancelPressedSinceLastCollect = false;
         }
     }
 }

@@ -12,7 +12,9 @@ namespace Network.Photon
         Skill1 = 1,
         Skill2 = 2,
         Skill3 = 3,
-        Skill4 = 4
+        Skill4 = 4,
+        /// <summary>Drops the skill being aimed without casting it (HUD cancel zone / right mouse).</summary>
+        CancelAim = 5
     }
 
     /// <summary>

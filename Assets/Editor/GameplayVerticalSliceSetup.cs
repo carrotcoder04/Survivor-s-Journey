@@ -472,26 +472,6 @@ public static class GameplayVerticalSliceSetup
                     entry.FindPropertyRelative("count").intValue = plan[index].spawns[spawn].count;
                 }
             }
-
-            SerializedProperty boosts = serialized.FindProperty("statBoosts");
-            (string name, CharacterStatId stat, StatModifierOperation op, float value)[] boostPlan =
-            {
-                ("+15% Máu tối đa", CharacterStatId.MaxHealth, StatModifierOperation.AdditivePercent, 0.15f),
-                ("+15% Tấn công", CharacterStatId.Attack, StatModifierOperation.AdditivePercent, 0.15f),
-                ("+12% Sát thương kỹ năng", CharacterStatId.SkillDamage, StatModifierOperation.AdditivePercent, 0.12f),
-                ("+8% Tốc chạy", CharacterStatId.MoveSpeed, StatModifierOperation.AdditivePercent, 0.08f),
-                ("+5% Giảm hồi chiêu", CharacterStatId.CooldownReduction, StatModifierOperation.Flat, 0.05f),
-                ("+25% Hồi mana", CharacterStatId.ManaRegen, StatModifierOperation.AdditivePercent, 0.25f)
-            };
-            boosts.arraySize = boostPlan.Length;
-            for (int index = 0; index < boostPlan.Length; index++)
-            {
-                SerializedProperty boost = boosts.GetArrayElementAtIndex(index);
-                boost.FindPropertyRelative("displayName").stringValue = boostPlan[index].name;
-                boost.FindPropertyRelative("stat").enumValueIndex = (int)boostPlan[index].stat;
-                boost.FindPropertyRelative("operation").enumValueIndex = (int)boostPlan[index].op;
-                boost.FindPropertyRelative("valuePerPick").floatValue = boostPlan[index].value;
-            }
         }
 
         serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -699,19 +679,6 @@ public static class GameplayVerticalSliceSetup
         Text bossName = Label(boss, "BossName", font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(900f, 36f));
         Image bossFill = Bar(boss, "BossHp", background, healthFill, Color.white, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(880f, 24f));
 
-        // Level-up choice.
-        RectTransform levelUp = Panel(root, "LevelUpPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1000f, 460f), background, new Color(0f, 0f, 0f, 0.85f));
-        Text levelTitle = Label(levelUp, "Title", font, 56, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(960f, 70f));
-        Text levelStatus = Label(levelUp, "Status", font, 24, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -95f), new Vector2(960f, 40f));
-        Button[] optionButtons = new Button[PlayerProgression.MaxOffers];
-        Text[] optionLabels = new Text[PlayerProgression.MaxOffers];
-        for (int index = 0; index < optionButtons.Length; index++)
-        {
-            RectTransform option = Panel(levelUp, $"Option{index}", new Vector2(0.5f, 0f), new Vector2((index - 1) * 310f, 40f), new Vector2(290f, 220f), background, new Color(0.2f, 0.25f, 0.4f, 1f));
-            optionButtons[index] = option.gameObject.AddComponent<Button>();
-            optionLabels[index] = Label(option, "Label", font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(270f, 200f));
-        }
-
         // Result.
         RectTransform result = Panel(root, "ResultPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 520f), background, new Color(0f, 0f, 0f, 0.88f));
         Text resultTitle = Label(result, "Title", font, 72, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(860f, 90f));
@@ -731,27 +698,11 @@ public static class GameplayVerticalSliceSetup
             ["bossRoot"] = boss.gameObject,
             ["bossNameText"] = bossName,
             ["bossHealthFill"] = bossFill,
-            ["levelUpRoot"] = levelUp.gameObject,
-            ["levelUpTitleText"] = levelTitle,
-            ["levelUpStatusText"] = levelStatus,
             ["resultRoot"] = result.gameObject,
             ["resultTitleText"] = resultTitle,
             ["resultBodyText"] = resultBody
         });
-        SerializedObject serialized = new SerializedObject(controller);
-        SerializedProperty buttons = serialized.FindProperty("levelUpOptionButtons");
-        SerializedProperty labels = serialized.FindProperty("levelUpOptionLabels");
-        buttons.arraySize = optionButtons.Length;
-        labels.arraySize = optionLabels.Length;
-        for (int index = 0; index < optionButtons.Length; index++)
-        {
-            buttons.GetArrayElementAtIndex(index).objectReferenceValue = optionButtons[index];
-            labels.GetArrayElementAtIndex(index).objectReferenceValue = optionLabels[index];
-        }
-
-        serialized.ApplyModifiedPropertiesWithoutUndo();
         boss.gameObject.SetActive(false);
-        levelUp.gameObject.SetActive(false);
         result.gameObject.SetActive(false);
 
         // Mockup panels must not block clicks on the skill buttons.

@@ -3,39 +3,11 @@ using System.Collections.Generic;
 
 namespace Gameplay.Progression
 {
-    public enum LevelUpOptionKind : byte
-    {
-        None = 0,
-        UnlockSkill = 1,
-        UpgradeSkill = 2,
-        StatBoost = 3
-    }
-
-    /// <summary>
-    /// One choice shown on level-up. Index is a skill slot (0..3) or a stat-boost index.
-    /// </summary>
-    public readonly struct LevelUpOption : IEquatable<LevelUpOption>
-    {
-        public LevelUpOption(LevelUpOptionKind kind, int index)
-        {
-            Kind = kind;
-            Index = index;
-        }
-
-        public LevelUpOptionKind Kind { get; }
-        public int Index { get; }
-        public bool IsValid => Kind != LevelUpOptionKind.None;
-
-        public bool Equals(LevelUpOption other) => Kind == other.Kind && Index == other.Index;
-        public override bool Equals(object obj) => obj is LevelUpOption other && Equals(other);
-        public override int GetHashCode() => ((int)Kind * 397) ^ Index;
-        public override string ToString() => $"{Kind}:{Index}";
-    }
-
     /// <summary>
     /// Fixed four-skill progression for one hero during one run.
     /// Slot 0 = Skill 1 (owned from Lv1), slots 1/2 = Skill 2/3 (first at Lv3, the other at Lv5),
     /// slot 3 = Ultimate (Lv8). Every owned skill can be raised to MaxSkillLevel.
+    /// Each team level grants one skill point; spending it unlocks or raises one skill.
     /// </summary>
     [Serializable]
     public struct SkillUnlockSchedule
@@ -44,15 +16,13 @@ namespace Gameplay.Progression
         public int secondChoiceSkillLevel;
         public int ultimateLevel;
         public int maxSkillLevel;
-        public int optionsPerLevelUp;
 
         public static SkillUnlockSchedule Default => new SkillUnlockSchedule
         {
             firstChoiceSkillLevel = 3,
             secondChoiceSkillLevel = 5,
             ultimateLevel = 8,
-            maxSkillLevel = 4,
-            optionsPerLevelUp = 3
+            maxSkillLevel = 4
         };
     }
 
@@ -95,70 +65,11 @@ namespace Gameplay.Progression
                 && skillLevels[slot] < Math.Max(1, schedule.maxSkillLevel);
         }
 
-        /// <summary>
-        /// Builds the options for one level-up. Every skill the player is entitled to unlock is always
-        /// included (so randomness can never lock a player out of the kit, even if they skipped an unlock
-        /// earlier); remaining slots are filled randomly from skill upgrades and stat boosts.
-        /// </summary>
-        public static List<LevelUpOption> BuildOffers(
-            SkillUnlockSchedule schedule,
-            IReadOnlyList<byte> skillLevels,
-            int teamLevel,
-            int statBoostCount,
-            Random random)
+        /// <summary>Spending one skill point on <paramref name="slot"/> either unlocks it or raises its level.</summary>
+        public static bool CanLevelUp(SkillUnlockSchedule schedule, IReadOnlyList<byte> skillLevels, int teamLevel, int availablePoints, int slot)
         {
-            if (random == null)
-                throw new ArgumentNullException(nameof(random));
-
-            int optionCount = Math.Max(1, schedule.optionsPerLevelUp);
-            List<LevelUpOption> offers = new List<LevelUpOption>(optionCount);
-            for (int slot = 0; slot < SkillSlotCount; slot++)
-            {
-                if (IsUnlockEligible(schedule, skillLevels, teamLevel, slot))
-                    offers.Add(new LevelUpOption(LevelUpOptionKind.UnlockSkill, slot));
-            }
-
-            List<LevelUpOption> pool = new List<LevelUpOption>();
-            for (int slot = 0; slot < SkillSlotCount; slot++)
-            {
-                if (IsUpgradeEligible(schedule, skillLevels, slot))
-                    pool.Add(new LevelUpOption(LevelUpOptionKind.UpgradeSkill, slot));
-            }
-
-            for (int boost = 0; boost < statBoostCount; boost++)
-                pool.Add(new LevelUpOption(LevelUpOptionKind.StatBoost, boost));
-
-            while (offers.Count < optionCount && pool.Count > 0)
-            {
-                int pick = random.Next(pool.Count);
-                offers.Add(pool[pick]);
-                pool.RemoveAt(pick);
-            }
-
-            return offers;
-        }
-
-        /// <summary>
-        /// Re-validates an option against the current state (the server never trusts the client's view).
-        /// </summary>
-        public static bool CanApply(
-            SkillUnlockSchedule schedule,
-            IReadOnlyList<byte> skillLevels,
-            int teamLevel,
-            int statBoostCount,
-            LevelUpOption option)
-        {
-            switch (option.Kind)
-            {
-                case LevelUpOptionKind.UnlockSkill:
-                    return IsUnlockEligible(schedule, skillLevels, teamLevel, option.Index);
-                case LevelUpOptionKind.UpgradeSkill:
-                    return IsUpgradeEligible(schedule, skillLevels, option.Index);
-                case LevelUpOptionKind.StatBoost:
-                    return option.Index >= 0 && option.Index < statBoostCount;
-                default:
-                    return false;
-            }
+            return availablePoints > 0
+                && (IsUnlockEligible(schedule, skillLevels, teamLevel, slot) || IsUpgradeEligible(schedule, skillLevels, slot));
         }
     }
 }

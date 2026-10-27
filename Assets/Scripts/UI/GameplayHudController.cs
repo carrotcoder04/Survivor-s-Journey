@@ -10,7 +10,7 @@ namespace Gameplay.UI
 {
     /// <summary>
     /// Gameplay HUD. It only reads replicated state (MatchDirector, local PlayerProgression/vitals,
-    /// boss vitals) and sends requests (level-up choice); it never changes HP, EXP, waves or rewards.
+    /// boss vitals); it never changes HP, EXP, waves or rewards. Skill level-ups live on the skill buttons.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GameplayHudController : MonoBehaviour
@@ -33,13 +33,6 @@ namespace Gameplay.UI
         [SerializeField] private Text bossNameText;
         [SerializeField] private Image bossHealthFill;
 
-        [Header("Level up")]
-        [SerializeField] private GameObject levelUpRoot;
-        [SerializeField] private Text levelUpTitleText;
-        [SerializeField] private Text levelUpStatusText;
-        [SerializeField] private Button[] levelUpOptionButtons = new Button[PlayerProgression.MaxOffers];
-        [SerializeField] private Text[] levelUpOptionLabels = new Text[PlayerProgression.MaxOffers];
-
         [Header("Result")]
         [SerializeField] private GameObject resultRoot;
         [SerializeField] private Text resultTitleText;
@@ -49,14 +42,7 @@ namespace Gameplay.UI
 
         private void Awake()
         {
-            for (int index = 0; index < levelUpOptionButtons.Length; index++)
-            {
-                int optionIndex = index;
-                levelUpOptionButtons[index]?.onClick.AddListener(() => PlayerProgression.FindLocal()?.RequestChoice(optionIndex));
-            }
-
             SetActive(bossRoot, false);
-            SetActive(levelUpRoot, false);
             SetActive(resultRoot, false);
         }
 
@@ -74,7 +60,6 @@ namespace Gameplay.UI
 
             UpdateTopBar(director);
             UpdateBoss(director);
-            UpdateLevelUp(director, local);
             UpdateResult(director, local);
         }
 
@@ -100,9 +85,6 @@ namespace Gameplay.UI
                     break;
                 case MatchPhase.WaveActive:
                     SetText(phaseText, $"Quái còn lại: {director.EnemiesAlive + director.EnemiesLeftToSpawn}");
-                    break;
-                case MatchPhase.LevelUpChoice:
-                    SetText(phaseText, "Tạm dừng: chọn nâng cấp");
                     break;
                 default:
                     SetText(phaseText, string.Empty);
@@ -141,32 +123,6 @@ namespace Gameplay.UI
             SetText(bossNameText, $"{tier}: {(definition != null ? definition.DisplayName : "?")}");
             if (bossHealthFill != null)
                 bossHealthFill.fillAmount = boss.Vitals != null ? boss.Vitals.HealthRatio : 0f;
-        }
-
-        private void UpdateLevelUp(MatchDirector director, PlayerProgression local)
-        {
-            bool visible = director.Phase == MatchPhase.LevelUpChoice;
-            SetActive(levelUpRoot, visible);
-            if (!visible)
-                return;
-
-            SetText(levelUpTitleText, $"LÊN CẤP {director.LevelUpRoundLevel}!");
-            int chosen = director.ChoicesTotal - director.ChoicesPending;
-            int seconds = Mathf.CeilToInt(director.LevelUpSecondsRemaining);
-            bool waitingForMe = local != null && local.IsAwaitingChoice;
-            SetText(levelUpStatusText, waitingForMe
-                ? $"Chọn 1 nâng cấp ({seconds}s, hết giờ sẽ tự chọn mục đầu tiên). Đã chọn: {chosen}/{director.ChoicesTotal}"
-                : $"Đang chờ đồng đội chọn... {chosen}/{director.ChoicesTotal} ({seconds}s)");
-
-            for (int index = 0; index < levelUpOptionButtons.Length; index++)
-            {
-                Button optionButton = levelUpOptionButtons[index];
-                bool hasOption = waitingForMe && index < local.OfferCount;
-                if (optionButton != null)
-                    optionButton.gameObject.SetActive(hasOption);
-                if (hasOption && index < levelUpOptionLabels.Length)
-                    SetText(levelUpOptionLabels[index], DescribeOption(local, local.GetOffer(index)));
-            }
         }
 
         private void UpdateResult(MatchDirector director, PlayerProgression local)
@@ -209,33 +165,6 @@ namespace Gameplay.UI
 
             if (any)
                 _builder.Append('\n');
-        }
-
-        private static string DescribeOption(PlayerProgression local, LevelUpOption option)
-        {
-            PlayerCombat combat = local.Controller != null ? local.Controller.GetComponentInChildren<PlayerCombat>(true) : null;
-            switch (option.Kind)
-            {
-                case LevelUpOptionKind.UnlockSkill:
-                    return $"MỞ KỸ NĂNG\n{SkillName(combat, option.Index)}";
-                case LevelUpOptionKind.UpgradeSkill:
-                    return $"NÂNG KỸ NĂNG\n{SkillName(combat, option.Index)} Lv{local.GetSkillLevel(option.Index) + 1}";
-                case LevelUpOptionKind.StatBoost:
-                    MatchConfig config = MatchDirector.Config;
-                    StatBoostDefinition boost = config != null && option.Index < config.StatBoosts.Count
-                        ? config.StatBoosts[option.Index]
-                        : null;
-                    return $"TĂNG CHỈ SỐ\n{(boost != null ? boost.displayName : "?")}";
-                default:
-                    return string.Empty;
-            }
-        }
-
-        private static string SkillName(PlayerCombat combat, int skillIndex)
-        {
-            SkillDefinition skill = combat != null ? combat.GetSkill(skillIndex + 1) : null;
-            string name = skill != null ? skill.DisplayName : $"Skill {skillIndex + 1}";
-            return skillIndex == 3 ? name + " (Ultimate)" : name;
         }
 
         private static string TierName(RewardTier tier)

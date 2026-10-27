@@ -9,7 +9,8 @@ namespace Gameplay.Preview
     /// a NetworkRunner and drives the same animation/VFX entry points PlayerMovement.Render uses,
     /// so visuals (orbit, aim indicator, projectiles) can be tuned without building the server.
     /// No damage, mana or cooldowns: those live on the dedicated server.
-    /// Keys: WASD move, J basic, 1 / Q / E / R skills, mouse aims while a skill key is held.
+    /// Keys: WASD move, J basic, 1 / Q / E / R skills, mouse aims while a skill key is held,
+    /// right mouse cancels the skill being aimed.
     /// </summary>
     public sealed class SkillVisualPreview : MonoBehaviour
     {
@@ -35,6 +36,7 @@ namespace Gameplay.Preview
         private int _activeSlot = -1;
         private float _activeUntil;
         private int _aimingSlot = -1;
+        private int _cancelledSlot = -1;
 
         private void Start()
         {
@@ -63,6 +65,9 @@ namespace Gameplay.Preview
             _player.position += (Vector3)(move * moveSpeed * (slowed ? skillMoveSpeedMultiplier : 1f) * Time.deltaTime);
             _animation.SetMovementInput(move);
 
+            if (_cancelledSlot >= 0 && !IsHeld(_cancelledSlot))
+                _cancelledSlot = -1;
+
             Vector2 aim = GetMouseAim();
             UpdateAiming(aim, move);
             UpdateActiveSkill(aim);
@@ -81,7 +86,7 @@ namespace Gameplay.Preview
             for (int slot = SlotKeys.Length - 1; slot >= 0; slot--)
             {
                 SkillDefinition skill = hero.GetSkillForSlot(slot);
-                if (skill == null || !IsHeld(slot))
+                if (skill == null || slot == _cancelledSlot || !IsHeld(slot))
                     continue;
 
                 if (skill.ReleaseToCast)
@@ -98,6 +103,16 @@ namespace Gameplay.Preview
                 return;
 
             SkillDefinition skill = hero.GetSkillForSlot(_aimingSlot);
+            if (Input.GetMouseButtonDown(1))
+            {
+                // Cancel: drop the aim without casting; the key must be released before it aims again.
+                _visuals.HideAimIndicator();
+                _animation.SetSkillAim(Vector2.zero);
+                _cancelledSlot = _aimingSlot;
+                _aimingSlot = -1;
+                return;
+            }
+
             if (IsHeld(_aimingSlot))
             {
                 // Same attack pose as holding a channeled skill; the body faces the aim.

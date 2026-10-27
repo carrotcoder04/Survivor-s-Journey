@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Mage FireFall
   icon: {fileID: 0}
-  playsCastAnimation: 1
+  playsCastAnimation: 0
   visualPrefab: {fileID: 1709254077376921, guid: bc1e5e925eeb062488e67699b828da0b, type: 3}
   anchor: 0
   space: 1

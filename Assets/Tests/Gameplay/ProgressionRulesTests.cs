@@ -56,43 +56,25 @@ namespace SurvivorJourney.Tests.Gameplay
         }
 
         [Test]
-        public void Level3_AlwaysOffersBothSkill2AndSkill3_RegardlessOfRandomSeed()
-        {
-            byte[] levels = { 1, 0, 0, 0 };
-            for (int seed = 0; seed < 200; seed++)
-            {
-                List<LevelUpOption> offers = SkillProgressionRules.BuildOffers(Schedule, levels, 3, 6, new System.Random(seed));
-
-                Assert.That(offers.Count, Is.EqualTo(3));
-                Assert.That(offers, Has.Member(new LevelUpOption(LevelUpOptionKind.UnlockSkill, 1)));
-                Assert.That(offers, Has.Member(new LevelUpOption(LevelUpOptionKind.UnlockSkill, 2)));
-                Assert.That(offers[0].Kind, Is.EqualTo(LevelUpOptionKind.UnlockSkill), "Timeout fallback picks a mandatory unlock.");
-            }
-        }
-
-        [Test]
         public void AfterPickingSkill2AtLevel3_Skill3WaitsUntilLevel5()
         {
             byte[] levels = { 1, 1, 0, 0 };
 
             Assert.That(SkillProgressionRules.IsUnlockEligible(Schedule, levels, 4, 2), Is.False);
             Assert.That(SkillProgressionRules.IsUnlockEligible(Schedule, levels, 5, 2), Is.True);
-            List<LevelUpOption> offers = SkillProgressionRules.BuildOffers(Schedule, levels, 5, 6, new System.Random(1));
-            Assert.That(offers, Has.Member(new LevelUpOption(LevelUpOptionKind.UnlockSkill, 2)));
         }
 
         [Test]
-        public void Ultimate_UnlocksAtLevel8_AndASkippedUnlockStaysOffered()
+        public void Ultimate_UnlocksAtLevel8_AndASkippedUnlockStaysAvailable()
         {
             byte[] levels = { 1, 1, 1, 0 };
             Assert.That(SkillProgressionRules.IsUnlockEligible(Schedule, levels, 7, 3), Is.False);
             Assert.That(SkillProgressionRules.IsUnlockEligible(Schedule, levels, 8, 3), Is.True);
 
-            // The player picked stats at Lv3 and Lv5: every later offer still contains the missing skills.
+            // Points spent only on Skill 1 until Lv9: every missing skill can still be unlocked.
             byte[] skipped = { 1, 0, 0, 0 };
-            List<LevelUpOption> offers = SkillProgressionRules.BuildOffers(Schedule, skipped, 9, 6, new System.Random(7));
-            Assert.That(offers.Where(option => option.Kind == LevelUpOptionKind.UnlockSkill).Select(option => option.Index),
-                Is.EquivalentTo(new[] { 1, 2, 3 }));
+            for (int slot = 1; slot < 4; slot++)
+                Assert.That(SkillProgressionRules.IsUnlockEligible(Schedule, skipped, 9, slot), Is.True, $"slot {slot}");
         }
 
         [Test]
@@ -102,23 +84,22 @@ namespace SurvivorJourney.Tests.Gameplay
 
             Assert.That(SkillProgressionRules.IsUpgradeEligible(Schedule, levels, 0), Is.False);
             Assert.That(SkillProgressionRules.IsUpgradeEligible(Schedule, levels, 1), Is.True);
-            Assert.That(SkillProgressionRules.CanApply(Schedule, levels, 10, 6, new LevelUpOption(LevelUpOptionKind.UpgradeSkill, 0)), Is.False);
-            for (int seed = 0; seed < 100; seed++)
-            {
-                List<LevelUpOption> offers = SkillProgressionRules.BuildOffers(Schedule, levels, 4, 6, new System.Random(seed));
-                Assert.That(offers, Has.No.Member(new LevelUpOption(LevelUpOptionKind.UpgradeSkill, 0)));
-            }
         }
 
         [Test]
-        public void CanApply_RejectsUnlocksTheServerDidNotEntitle()
+        public void CanLevelUp_NeedsAPoint_AndFollowsTheUnlockSchedule()
         {
-            byte[] levels = { 1, 0, 0, 0 };
+            byte[] start = { 1, 0, 0, 0 };
 
-            Assert.That(SkillProgressionRules.CanApply(Schedule, levels, 2, 6, new LevelUpOption(LevelUpOptionKind.UnlockSkill, 1)), Is.False);
-            Assert.That(SkillProgressionRules.CanApply(Schedule, levels, 3, 6, new LevelUpOption(LevelUpOptionKind.UnlockSkill, 3)), Is.False);
-            Assert.That(SkillProgressionRules.CanApply(Schedule, levels, 3, 6, new LevelUpOption(LevelUpOptionKind.StatBoost, 6)), Is.False);
-            Assert.That(SkillProgressionRules.CanApply(Schedule, levels, 3, 6, new LevelUpOption(LevelUpOptionKind.UnlockSkill, 1)), Is.True);
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, start, 2, 0, 0), Is.False, "no point");
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, start, 2, 1, 0), Is.True, "upgrade skill 1");
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, start, 2, 1, 1), Is.False, "skill 2 before Lv3");
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, start, 3, 1, 1), Is.True);
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, new byte[] { 1, 1, 0, 0 }, 4, 1, 2), Is.False, "second pick waits for Lv5");
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, new byte[] { 1, 1, 1, 0 }, 7, 1, 3), Is.False);
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, new byte[] { 1, 1, 1, 0 }, 8, 1, 3), Is.True);
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, new byte[] { 4, 0, 0, 0 }, 20, 5, 0), Is.False, "cap Lv4");
+            Assert.That(SkillProgressionRules.CanLevelUp(Schedule, start, 20, 5, 4), Is.False, "slot out of range");
         }
 
         [Test]
