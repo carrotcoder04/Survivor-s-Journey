@@ -12,4 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9849c7384eaf4469ea31978eed33155c, type: 3}
   m_Name: ShopCatalog
   m_EditorClassIdentifier: 
-  entries: []
+  entries:
+  - id: 1
+    item: {fileID: 11400000, guid: efdf160836149416fa37c3290d3043eb, type: 2}
+    currency: 0
+    price: 100
+    limit: 0
+    limitPeriod: 0

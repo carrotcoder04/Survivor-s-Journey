@@ -17,13 +17,8 @@ MonoBehaviour:
   type: 0
   rarity: 0
   maxStack: 1
-  texts:
-  - language: 1
-    name: 
-    description: 
-  - language: 0
-    name: 
-    description: 
+  nameKey: 
+  descriptionKey: 
   requiredLevel: 1
   allowedClasses: 0
   stats:
