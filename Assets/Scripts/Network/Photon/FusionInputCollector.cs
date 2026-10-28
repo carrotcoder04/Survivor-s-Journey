@@ -120,7 +120,8 @@ namespace Network.Photon
                     Input.GetAxisRaw("Horizontal"),
                     Input.GetAxisRaw("Vertical")),
                 Aim = ResolveAim(),
-                Buttons = buttons
+                Buttons = buttons,
+                Target = TargetSelection.SelectedId
             };
         }
 
