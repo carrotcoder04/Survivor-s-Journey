@@ -28,6 +28,10 @@ namespace Network
         DiscardItem = 63,
         EquipItem = 64,
         UnequipItem = 65,
+        /// <summary>Request EmptyMessage, response WarehouseInfo.</summary>
+        GetWarehouse = 66,
+        /// <summary>Request EmptyMessage, response ExpandWarehouseResult (trừ Gem, thêm ô kho).</summary>
+        ExpandWarehouse = 67,
 
         // GameState: phòng chơi (Game Session Manager). Request và response dùng chung tag.
         ListRooms = 70,

@@ -16,5 +16,8 @@ namespace Data.Models
         public long Gem { get; set; }
         public CharacterStats Stats { get; set; } = new CharacterStats();
         public List<Item> Items { get; set; } = new List<Item>();
+
+        /// <summary>Số ô kho hiện có (server luôn gửi số thực tế; &lt;= 0 coi như chưa biết).</summary>
+        public int WarehouseSlots { get; set; }
     }
 }

@@ -11,7 +11,7 @@ namespace Network.Editor
 {
     /// <summary>
     /// Menu: Tools > Network > Setup Home Lobby
-    /// Dựng lại UI của scene Home: menu chính (Chơi, Cửa hàng, Túi đồ, Ghép đồ, Nâng cấp), cửa hàng, túi đồ, ghép đồ, nâng cấp, sảnh chờ (danh sách phòng,
+    /// Dựng lại UI của scene Home: menu chính (Chơi, Cửa hàng, Túi đồ, Kho đồ, Ghép đồ, Nâng cấp), cửa hàng, túi đồ, kho đồ, ghép đồ, nâng cấp, sảnh chờ (danh sách phòng,
     /// làm mới, ghép nhanh, tạo phòng, vào bằng mã) và panel phòng (4 slot, Ready/Start/Rời phòng).
     /// Giữ nguyên FusionNetworkRoot, camera và đèn; bỏ component thiếu script (Room API cũ) trên FusionNetworkRoot.
     /// </summary>
@@ -62,13 +62,14 @@ namespace Network.Editor
             UiSkin.Decoration(canvas, "UI_Octopus", new Vector2(660, -40), 2.2f);
 
             // Menu chính.
-            var mainMenu = NetworkServicesSetup.CreateColumn("MainMenu", canvas, resources, new Vector2(720, 950));
+            var mainMenu = NetworkServicesSetup.CreateColumn("MainMenu", canvas, resources, new Vector2(720, 1040));
             NetworkServicesSetup.CreateTitle(mainMenu, "Survivor's Journey", 52, 90);
             var characterText = NetworkServicesSetup.CreateText("Character", mainMenu, string.Empty, 32);
             Height(characterText, 90);
             var playButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "PlayButton", "Chơi");
             var shopButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "ShopButton", "Cửa hàng");
             var inventoryButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "InventoryButton", "Túi đồ");
+            var warehouseButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "WarehouseButton", "Kho đồ");
             var fusionButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "FusionButton", "Ghép đồ");
             var upgradeButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "UpgradeButton", "Nâng cấp");
             var status = NetworkServicesSetup.CreateText("Status", mainMenu, string.Empty, 26);
@@ -100,6 +101,7 @@ namespace Network.Editor
             var inventoryPanel = CreateInventoryPanel(canvas, resources);
             var fusionPanel = CreateFusionPanel(canvas, resources);
             var upgradePanel = CreateUpgradePanel(canvas, resources);
+            var warehousePanel = CreateWarehousePanel(canvas, resources);
 
             // Panel phòng.
             var roomPanel = CreateRoomPanel(canvas, resources, lobby.gameObject);
@@ -116,6 +118,8 @@ namespace Network.Editor
             Set(controller, "fusionPanel", fusionPanel);
             Set(controller, "upgradeButton", upgradeButton);
             Set(controller, "upgradePanel", upgradePanel);
+            Set(controller, "warehouseButton", warehouseButton);
+            Set(controller, "warehousePanel", warehousePanel);
             Set(controller, "statusText", status);
             Set(controller, "lobbyRoot", lobby.gameObject);
             Set(controller, "roomListContent", listContent);
@@ -357,6 +361,61 @@ namespace Network.Editor
             Set(panel, "statusText", status);
             view.gameObject.SetActive(false);
             return panel;
+        }
+
+        /// <summary>Kho đồ: lưới túi bên trái, lưới kho bên phải; dòng dưới là vật phẩm đang chọn, Chuyển và Mở rộng.</summary>
+        private static WarehousePanelController CreateWarehousePanel(Transform canvas, DefaultControls.Resources resources)
+        {
+            var (container, view) = CreatePanelRoot("WarehousePanel", canvas, resources);
+            var panel = container.gameObject.AddComponent<WarehousePanelController>();
+            var (currency, close) = CreateHeader(view, resources, "Kho đồ");
+
+            var body = CreateBody(view);
+            var (bagGrid, template) = CreateLabeledGrid(body, resources, "Bag", "Túi đồ", out _);
+            var (warehouseGrid, _) = CreateLabeledGrid(body, resources, "Warehouse", "Kho", out var warehouseTitle, withTemplate: false);
+
+            var actions = NetworkServicesSetup.CreateRow("Actions", view, 70);
+            actions.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+            var selected = NetworkServicesSetup.CreateText("Selected", actions, string.Empty, 26);
+            selected.alignment = TextAnchor.MiddleLeft;
+            selected.GetComponent<LayoutElement>().flexibleWidth = 1;
+            var transfer = NetworkServicesSetup.CreateButton(actions, resources, "TransferButton", "Cất vào kho");
+            transfer.GetComponent<LayoutElement>().preferredWidth = 280;
+            var expand = NetworkServicesSetup.CreateButton(actions, resources, "ExpandButton", "Mở rộng");
+            expand.GetComponent<LayoutElement>().preferredWidth = 440;
+            var status = NetworkServicesSetup.CreateText("Status", view, string.Empty, 24);
+            Height(status, 44);
+
+            Set(panel, "root", view.gameObject);
+            Set(panel, "currencyText", currency);
+            Set(panel, "bagContent", bagGrid);
+            Set(panel, "warehouseContent", warehouseGrid);
+            Set(panel, "slotTemplate", template);
+            Set(panel, "warehouseTitle", warehouseTitle);
+            Set(panel, "selectedText", selected);
+            Set(panel, "transferButton", transfer);
+            Set(panel, "transferButtonLabel", transfer.GetComponentInChildren<Text>());
+            Set(panel, "expandButton", expand);
+            Set(panel, "expandButtonLabel", expand.GetComponentInChildren<Text>());
+            Set(panel, "closeButton", close);
+            Set(panel, "statusText", status);
+            view.gameObject.SetActive(false);
+            return panel;
+        }
+
+        /// <summary>Cột gồm nhãn và lưới ô vật phẩm (ô 120x140); ô mẫu (ẩn) nằm trong lưới đầu tiên.</summary>
+        private static (RectTransform, ItemSlotView) CreateLabeledGrid(Transform body, DefaultControls.Resources resources,
+            string name, string title, out Text titleText, bool withTemplate = true)
+        {
+            var column = NetworkServicesSetup.CreateColumn(name, body, resources, Vector2.zero, withBackground: false);
+            column.GetComponent<LayoutElement>().flexibleWidth = 1;
+            column.GetComponent<VerticalLayoutGroup>().spacing = 8;
+            titleText = NetworkServicesSetup.CreateText("Title", column, title, 30);
+            Height(titleText, 44);
+            var (grid, emptyLabel) = CreateGrid(column, resources, new Vector2(120, 140));
+            Object.DestroyImmediate(emptyLabel.gameObject);
+            var template = withTemplate ? CreateItemSlot("SlotTemplate", grid, 80, 16, 18) : null;
+            return (grid, template);
         }
 
         /// <summary>Object chứa controller luôn bật (để nhận event), panel hiển thị là con của nó.</summary>

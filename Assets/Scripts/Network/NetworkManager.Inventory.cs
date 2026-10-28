@@ -24,6 +24,8 @@ namespace Network
         public event Action<FuseResult> OnFuseResult;
         public event Action<UpgradeRulesInfo> OnUpgradeRules;
         public event Action<UpgradeResult> OnUpgradeResult;
+        public event Action<WarehouseInfo> OnWarehouseInfo;
+        public event Action<ExpandWarehouseResult> OnExpandWarehouseResult;
 
         /// <summary>Luật nâng cấp server gửi lần gần nhất (null khi chưa hỏi), dùng để tính chỉ số đồ đã nâng cấp.</summary>
         public UpgradeRulesInfo UpgradeRules { get; private set; }
@@ -61,6 +63,11 @@ namespace Network
         /// <summary>Nâng trang bị (trong túi hoặc đang mặc) lên một cấp.</summary>
         public bool UpgradeItem(uint itemId) => SendGame(MessageTag.UpgradeItem, new UpgradeItemRequest { ItemId = itemId });
 
+        public bool GetWarehouse() => SendGame(MessageTag.GetWarehouse, new EmptyMessage());
+
+        /// <summary>Trả Gem để thêm ô kho (số ô và giá do server quyết định).</summary>
+        public bool ExpandWarehouse() => SendGame(MessageTag.ExpandWarehouse, new EmptyMessage());
+
         private bool SendGame<T>(MessageTag tag, T request)
         {
             return IsReady && Client.State is GameState state && state.Send(tag, request);
@@ -76,6 +83,8 @@ namespace Network
             OnFuseResult = null;
             OnUpgradeRules = null;
             OnUpgradeResult = null;
+            OnWarehouseInfo = null;
+            OnExpandWarehouseResult = null;
             OnCharacterItemsChanged = null;
         }
 
@@ -122,6 +131,28 @@ namespace Network
         {
             ApplyInventory(result);
             OnUpgradeResult?.Invoke(result);
+        }
+
+        internal void RaiseWarehouseInfo(WarehouseInfo info)
+        {
+            if (MyCharacter != null && info.Slots > 0)
+            {
+                MyCharacter.WarehouseSlots = info.Slots;
+            }
+
+            OnWarehouseInfo?.Invoke(info);
+        }
+
+        internal void RaiseExpandWarehouseResult(ExpandWarehouseResult result)
+        {
+            // Đặt số ô trước khi ApplyInventory gọi OnCharacterItemsChanged để UI vẽ đủ ô mới.
+            if (result.Success && MyCharacter != null && result.Warehouse != null && result.Warehouse.Slots > 0)
+            {
+                MyCharacter.WarehouseSlots = result.Warehouse.Slots;
+            }
+
+            ApplyInventory(result);
+            OnExpandWarehouseResult?.Invoke(result);
         }
 
         /// <summary>Thay item theo Id, xóa item đã mất và cập nhật tiền. Kết quả lỗi thì không đổi gì.</summary>
