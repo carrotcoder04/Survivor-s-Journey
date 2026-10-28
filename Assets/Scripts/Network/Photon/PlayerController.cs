@@ -1,3 +1,4 @@
+using Fusion;
 using Gameplay;
 using Gameplay.Stats;
 using UnityEngine;
@@ -122,6 +123,19 @@ namespace Network.Photon
         {
             CacheReferences();
             return vitals != null ? vitals.ApplyDamage(amount) : 0f;
+        }
+
+        /// <summary>Server: instant move (respawn); NetworkTransform snaps instead of interpolating.</summary>
+        public void ServerTeleport(Vector2 position)
+        {
+            CacheReferences();
+            Vector3 target = new Vector3(position.x, position.y, transform.position.z);
+            if (body != null)
+                body.position = position;
+            transform.position = target;
+            NetworkTransform networkTransform = GetComponent<NetworkTransform>();
+            if (networkTransform != null)
+                networkTransform.Teleport(target, null);
         }
 
         public float Heal(float amount)

@@ -23,3 +23,4 @@ MonoBehaviour:
   attackInterval: 1.5
   attackWindup: 0.35
   bodyRadius: 0.2
+  aggroRadius: 1

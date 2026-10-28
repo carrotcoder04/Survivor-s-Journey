@@ -26,6 +26,10 @@ namespace Gameplay
         private readonly List<Projectile> _projectiles = new List<Projectile>();
         private readonly List<Chain> _chains = new List<Chain>();
         private Collider2D[] _targetBuffer;
+        private static readonly List<Collider2D> PreferredColliders = new List<Collider2D>();
+
+        /// <summary>Enemy selected by this player (from input); single-target hits prefer it when in range.</summary>
+        public CharacterVitals PreferredTarget { get; set; }
         private PlayerController _playerController;
         private NetworkObject _networkObject;
 
@@ -301,6 +305,9 @@ namespace Gameplay
         {
             CacheReferences();
             EnsureTargetBuffer();
+            if (skill != null && CanHitPreferred(skill, GetHitCenter(skill, Vector2.zero)))
+                return true;
+
             return skill != null && SkillTargetResolver.ResolveClosest(
                 GetHitCenter(skill, Vector2.zero),
                 skill.HitRadius,
@@ -350,6 +357,12 @@ namespace Gameplay
                 return;
             }
 
+            if (CanHitPreferred(skill, center))
+            {
+                _targets.Add(PreferredTarget);
+                return;
+            }
+
             CharacterVitals closest = SkillTargetResolver.ResolveClosest(
                 center,
                 skill.HitRadius,
@@ -359,6 +372,36 @@ namespace Gameplay
                 _targetBuffer);
             if (closest != null)
                 _targets.Add(closest);
+        }
+
+        /// <summary>Single-target hits prefer the enemy the player selected while it is inside the hit circle.</summary>
+        private bool CanHitPreferred(SkillDefinition skill, Vector2 center)
+        {
+            CharacterVitals preferred = PreferredTarget;
+            float sqrDistance = float.PositiveInfinity;
+            bool exists = false;
+            if (preferred != null && preferred.Object != null && preferred.Object.IsValid)
+            {
+                // Enemy colliders live on child objects; use the ones the skill can target.
+                preferred.Object.transform.GetComponentsInChildren(false, PreferredColliders);
+                foreach (Collider2D body in PreferredColliders)
+                {
+                    if (!body.enabled || (skill.TargetLayers.value & (1 << body.gameObject.layer)) == 0)
+                        continue;
+
+                    exists = true;
+                    sqrDistance = Mathf.Min(sqrDistance, (body.ClosestPoint(center) - center).sqrMagnitude);
+                }
+
+                PreferredColliders.Clear();
+            }
+
+            return AttackTargetRules.CanUseSelected(
+                exists,
+                exists && !preferred.IsDead,
+                exists && SkillTargetResolver.IsHostile(vitals, preferred),
+                sqrDistance,
+                skill.HitRadius);
         }
 
         private Vector2 GetHitCenter(SkillDefinition skill, Vector2 aim)

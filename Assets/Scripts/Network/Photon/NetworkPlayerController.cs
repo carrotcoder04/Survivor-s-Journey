@@ -27,6 +27,8 @@ namespace Network.Photon
         /// <summary>Normalized skill aim direction, or zero when the player is not aiming.</summary>
         public Vector2 Aim;
         public NetworkButtons Buttons;
+        /// <summary>Enemy the player selected (TargetSelection); default when nothing is selected.</summary>
+        public NetworkId Target;
     }
 
     /// <summary>

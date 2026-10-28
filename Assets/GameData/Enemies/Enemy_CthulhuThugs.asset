@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
+  m_Name: Enemy_CthulhuThugs
+  m_EditorClassIdentifier: 
+  displayName: Tay Sai Cthulhu
+  prefab: {fileID: 1706875213041511146, guid: b40c1e0dfdc50d249a229149df22ee0e, type: 3}
+  tier: 0
+  experience: 28
+  dropChance: 0.3
+  dropTable: {fileID: 11400000, guid: 747855feaecd0ca499d1d8974a53ae1d, type: 2}
+  chestTable: {fileID: 0}
+  attackRange: 0.17
+  attackInterval: 1.2
+  attackWindup: 0.35
+  bodyRadius: 0.12
+  aggroRadius: 1

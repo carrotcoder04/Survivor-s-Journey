@@ -71,6 +71,29 @@ public static class GameplayVerticalSliceSetup
         EditorApplication.Exit(Report.Any(line => line.StartsWith("ERROR")) ? 1 : 0);
     }
 
+    /// <summary>
+    /// Defend-core mode only: enemies, the 20-wave plan (overwritten), the core and selection HUD in the
+    /// Multiplayer scene. Hero, Player.prefab and skill buttons are left untouched.
+    /// </summary>
+    [MenuItem("Tools/Gameplay/Setup Defend Core Mode")]
+    public static void RunDefendCoreFromMenu()
+    {
+        RunDefendCore();
+        EditorUtility.DisplayDialog("Defend core setup", string.Join("\n", Report.Take(40)), "OK");
+    }
+
+    public static void RunDefendCore()
+    {
+        Report.Clear();
+        PrepareFolders();
+        Dictionary<string, RewardTable> tables = SetupRewardTables();
+        Dictionary<string, NetworkObject> loot = SetupLootPrefabs();
+        List<EnemyDefinition> enemies = SetupEnemies(tables);
+        MatchConfig config = SetupMatchConfig(enemies, tables, loot, forceWavePlan: true);
+        SetupMultiplayerScene(config);
+        FinishRun("Defend core setup");
+    }
+
     [MenuItem("Tools/Gameplay/Validate Match Config")]
     public static void ValidateMatchConfig()
     {
@@ -87,26 +110,35 @@ public static class GameplayVerticalSliceSetup
     private static void Run()
     {
         Report.Clear();
-        EnsureFolder(DataRoot);
-        foreach (string folder in new[] { "Heroes", "Skills", "Enemies", "Rewards", "Match", "Stats" })
-            EnsureFolder($"{DataRoot}/{folder}");
-
+        PrepareFolders();
         HeroDefinition hero = SetupHero();
         Dictionary<string, RewardTable> tables = SetupRewardTables();
         Dictionary<string, NetworkObject> loot = SetupLootPrefabs();
         List<EnemyDefinition> enemies = SetupEnemies(tables);
-        MatchConfig config = SetupMatchConfig(enemies, tables, loot);
+        MatchConfig config = SetupMatchConfig(enemies, tables, loot, forceWavePlan: false);
         SetupPlayerPrefab(hero);
         SetupSkillButtonPrefab(SkillButtonPrefabPath, true);
         SetupSkillButtonPrefab(BasicAttackButtonPrefabPath, false);
         SetupMultiplayerScene(config);
+        FinishRun("Vertical slice setup");
+    }
 
+    private static void PrepareFolders()
+    {
+        EnsureFolder(DataRoot);
+        foreach (string folder in new[] { "Heroes", "Skills", "Enemies", "Rewards", "Match", "Stats" })
+            EnsureFolder($"{DataRoot}/{folder}");
+    }
+
+    private static void FinishRun(string title)
+    {
         AssetDatabase.SaveAssets();
+        MatchConfig config = AssetDatabase.LoadAssetAtPath<MatchConfig>($"{DataRoot}/Match/MatchConfig_CoopRun.asset");
         List<string> problems = new List<string>();
-        if (!config.Validate(problems))
+        if (config != null && !config.Validate(problems))
             problems.ForEach(problem => Report.Add("ERROR config: " + problem));
 
-        Debug.Log("[SETUP] Vertical slice setup finished:\n" + string.Join("\n", Report));
+        Debug.Log($"[SETUP] {title} finished:\n" + string.Join("\n", Report));
     }
 
     // ------------------------------------------------------------------ hero & skills
@@ -326,7 +358,22 @@ public static class GameplayVerticalSliceSetup
             new EnemySpec { Key = "MiniBossLizard", DisplayName = "Thằn Lằn Vàng", PrefabPath = $"{AvatarRoot}/miniboss/Lizard_Yellow_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 700, Attack = 18, Defense = 6, MoveSpeed = 0.5f, Experience = 150, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.22f, AttackInterval = 1.4f, BodyRadius = 0.18f },
             new EnemySpec { Key = "MiniBossGiant", DisplayName = "Người Khổng Lồ Xanh", PrefabPath = $"{AvatarRoot}/miniboss/Giant_Blue_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 1600, Attack = 26, Defense = 10, MoveSpeed = 0.48f, Experience = 250, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.25f, AttackInterval = 1.5f, BodyRadius = 0.2f },
             new EnemySpec { Key = "BossWorld1", DisplayName = "Chúa Tể Rừng Xanh", PrefabPath = $"{AvatarRoot}/boss/World1_Boss.prefab", Tier = EnemyTier.Boss, Health = 2200, Attack = 24, Defense = 8, MoveSpeed = 0.45f, Experience = 400, DropChance = 1f, DropTable = "Boss", AttackRange = 0.3f, AttackInterval = 1.6f, BodyRadius = 0.28f },
-            new EnemySpec { Key = "BossFireSlime", DisplayName = "Vua Slime Lửa", PrefabPath = $"{AvatarRoot}/boss/FireSlimeBoss.prefab", Tier = EnemyTier.Boss, Health = 6000, Attack = 34, Defense = 12, MoveSpeed = 0.45f, Experience = 800, DropChance = 1f, DropTable = "Boss", AttackRange = 0.32f, AttackInterval = 1.5f, BodyRadius = 0.3f }
+            new EnemySpec { Key = "BossFireSlime", DisplayName = "Vua Slime Lửa", PrefabPath = $"{AvatarRoot}/boss/FireSlimeBoss.prefab", Tier = EnemyTier.Boss, Health = 6000, Attack = 34, Defense = 12, MoveSpeed = 0.45f, Experience = 800, DropChance = 1f, DropTable = "Boss", AttackRange = 0.32f, AttackInterval = 1.5f, BodyRadius = 0.3f },
+
+            // Defend-core mode: one normal type per wave (waves 4-19), stronger each wave. TEMP values.
+            new EnemySpec { Key = "FlyingGoblin", DisplayName = "Goblin Bay", PrefabPath = $"{AvatarRoot}/w1/FlyingGoblin_Green.prefab", Tier = EnemyTier.Normal, Health = 65, Attack = 11, Defense = 2, MoveSpeed = 0.65f, Experience = 15, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.2f, BodyRadius = 0.1f },
+            new EnemySpec { Key = "Yeti", DisplayName = "Người Tuyết", PrefabPath = $"{AvatarRoot}/w2/Yeti_Blue.prefab", Tier = EnemyTier.Normal, Health = 85, Attack = 13, Defense = 3, MoveSpeed = 0.6f, Experience = 18, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.25f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "Battery", DisplayName = "Pin Điện", PrefabPath = $"{AvatarRoot}/w2/Battery_Blue.prefab", Tier = EnemyTier.Normal, Health = 95, Attack = 14, Defense = 3, MoveSpeed = 0.62f, Experience = 19, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.2f, BodyRadius = 0.11f },
+            new EnemySpec { Key = "SmallDemon", DisplayName = "Tiểu Quỷ", PrefabPath = $"{AvatarRoot}/w3/SmallDemon_Red.prefab", Tier = EnemyTier.Normal, Health = 105, Attack = 15, Defense = 4, MoveSpeed = 0.7f, Experience = 20, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.15f, AttackInterval = 1.1f, BodyRadius = 0.1f },
+            new EnemySpec { Key = "FatDemon", DisplayName = "Quỷ Béo", PrefabPath = $"{AvatarRoot}/w3/FatDemon_Green.prefab", Tier = EnemyTier.Normal, Health = 130, Attack = 17, Defense = 5, MoveSpeed = 0.5f, Experience = 22, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.4f, BodyRadius = 0.14f },
+            new EnemySpec { Key = "Lizard", DisplayName = "Thằn Lằn Đỏ", PrefabPath = $"{AvatarRoot}/w4/Lizard_Red.prefab", Tier = EnemyTier.Normal, Health = 150, Attack = 19, Defense = 5, MoveSpeed = 0.66f, Experience = 25, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.2f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "Stud", DisplayName = "Chiến Binh Thằn Lằn", PrefabPath = $"{AvatarRoot}/w4/Stud_Black.prefab", Tier = EnemyTier.Normal, Health = 165, Attack = 20, Defense = 6, MoveSpeed = 0.64f, Experience = 26, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.17f, AttackInterval = 1.2f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "CthulhuThugs", DisplayName = "Tay Sai Cthulhu", PrefabPath = $"{AvatarRoot}/w5/CthulhuThugs_Black.prefab", Tier = EnemyTier.Normal, Health = 185, Attack = 22, Defense = 6, MoveSpeed = 0.62f, Experience = 28, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.17f, AttackInterval = 1.2f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "Aliens", DisplayName = "Người Ngoài Hành Tinh", PrefabPath = $"{AvatarRoot}/w6/Aliens_Green.prefab", Tier = EnemyTier.Normal, Health = 200, Attack = 23, Defense = 7, MoveSpeed = 0.66f, Experience = 30, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.17f, AttackInterval = 1.15f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "EliteTreant", DisplayName = "Kiếm Sĩ Cây", PrefabPath = $"{AvatarRoot}/w8/TreantSwordsman_Red.prefab", Tier = EnemyTier.Elite, Health = 550, Attack = 30, Defense = 9, MoveSpeed = 0.68f, Experience = 70, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.0f, BodyRadius = 0.13f },
+            new EnemySpec { Key = "EliteMonk", DisplayName = "Sát Thủ Thầy Tu", PrefabPath = $"{AvatarRoot}/w5/MonkAssassin_Purple.prefab", Tier = EnemyTier.Elite, Health = 600, Attack = 32, Defense = 9, MoveSpeed = 0.75f, Experience = 75, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.17f, AttackInterval = 0.95f, BodyRadius = 0.12f },
+            new EnemySpec { Key = "EliteDefender", DisplayName = "Vệ Binh Mỏ", PrefabPath = $"{AvatarRoot}/w7/Defender_Red.prefab", Tier = EnemyTier.Elite, Health = 680, Attack = 33, Defense = 12, MoveSpeed = 0.6f, Experience = 80, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.1f, BodyRadius = 0.14f },
+            new EnemySpec { Key = "EliteZombie", DisplayName = "Xác Sống Lực Sĩ", PrefabPath = $"{AvatarRoot}/w9/ZombieMuscleMan.prefab", Tier = EnemyTier.Elite, Health = 750, Attack = 35, Defense = 11, MoveSpeed = 0.65f, Experience = 85, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.19f, AttackInterval = 1.05f, BodyRadius = 0.14f }
         };
 
         List<EnemyDefinition> definitions = new List<EnemyDefinition>();
@@ -423,6 +470,8 @@ public static class GameplayVerticalSliceSetup
         string found = string.Join(",", wanted.Where(states.Contains));
         string missing = string.Join(",", wanted.Where(name => !states.Contains(name)));
         Report.Add($"{Path.GetFileName(prefabPath)} -> {controller.name}: uses [{found}]" + (missing.Length > 0 ? $" fallback for [{missing}]" : string.Empty));
+        if (!states.Contains("Run") || !states.Contains("Normal_Attack1"))
+            Report.Add($"WARN {Path.GetFileName(prefabPath)} lacks Run/Normal_Attack1 - consider another prefab.");
     }
 
     // ------------------------------------------------------------------ match config
@@ -430,7 +479,8 @@ public static class GameplayVerticalSliceSetup
     private static MatchConfig SetupMatchConfig(
         List<EnemyDefinition> enemies,
         Dictionary<string, RewardTable> tables,
-        Dictionary<string, NetworkObject> loot)
+        Dictionary<string, NetworkObject> loot,
+        bool forceWavePlan)
     {
         EnemyDefinition Get(string key) => enemies.First(enemy => enemy.name == $"Enemy_{key}");
         string path = $"{DataRoot}/Match/MatchConfig_CoopRun.asset";
@@ -450,7 +500,7 @@ public static class GameplayVerticalSliceSetup
         SetProperty(serialized, "finalChestPrefab", loot["FinalChest"]);
         SetProperty(serialized, "finalBossChestTable", tables["FinalBossChest"]);
 
-        if (!existed || serialized.FindProperty("waves").arraySize != WavePlanRules.WaveCount)
+        if (forceWavePlan || !existed || serialized.FindProperty("waves").arraySize != WavePlanRules.WaveCount)
         {
             List<(WaveKind kind, (string key, int count)[] spawns, float health, float damage)> plan = BuildWavePlan();
             SerializedProperty waves = serialized.FindProperty("waves");
@@ -480,33 +530,33 @@ public static class GameplayVerticalSliceSetup
         return config;
     }
 
-    /// <summary>Waves 1-4 normal, 5 mini boss, 6-9 stronger, 10 boss, 11-14 stronger, 15 mini boss, 16-19 more + elites, 20 final boss.</summary>
+    /// <summary>
+    /// Defend-core plan: each normal wave is one enemy type (a new type every wave, elites on 16-19);
+    /// waves 5/10/15/20 are the mini boss / boss plus six of the previous wave's type. Counts are per gate.
+    /// </summary>
     private static List<(WaveKind, (string, int)[], float, float)> BuildWavePlan()
     {
+        Dictionary<int, string> normals = new Dictionary<int, string>
+        {
+            [1] = "Slime", [2] = "GoblinShield", [3] = "SlimeSorcerer", [4] = "FlyingGoblin",
+            [6] = "Yeti", [7] = "Battery", [8] = "SmallDemon", [9] = "FatDemon",
+            [11] = "Lizard", [12] = "Stud", [13] = "CthulhuThugs", [14] = "Aliens",
+            [16] = "EliteTreant", [17] = "EliteMonk", [18] = "EliteDefender", [19] = "EliteZombie"
+        };
+        Dictionary<int, string> bosses = new Dictionary<int, string>
+        {
+            [5] = "MiniBossLizard", [10] = "BossWorld1", [15] = "MiniBossGiant", [20] = "BossFireSlime"
+        };
+
         List<(WaveKind, (string, int)[], float, float)> plan = new List<(WaveKind, (string, int)[], float, float)>();
         for (int wave = 1; wave <= WavePlanRules.WaveCount; wave++)
         {
             WaveKind kind = WavePlanRules.GetExpectedKind(wave);
             float health = 1f + (wave - 1) * 0.1f;
             float damage = 1f + (wave - 1) * 0.05f;
-            (string, int)[] spawns;
-            if (wave <= 4)
-                spawns = new[] { ("Slime", 4 + wave * 2) };
-            else if (wave == 5)
-                spawns = new[] { ("Slime", 6), ("MiniBossLizard", 1) };
-            else if (wave <= 9)
-                spawns = new[] { ("GoblinShield", 4 + (wave - 5) * 2), ("Slime", 4) };
-            else if (wave == 10)
-                spawns = new[] { ("GoblinShield", 6), ("BossWorld1", 1) };
-            else if (wave <= 14)
-                spawns = new[] { ("SlimeSorcerer", 6 + (wave - 10) * 2), ("GoblinShield", 4) };
-            else if (wave == 15)
-                spawns = new[] { ("SlimeSorcerer", 8), ("MiniBossGiant", 1) };
-            else if (wave <= 19)
-                spawns = new[] { ("SlimeSorcerer", 10 + (wave - 15) * 2), ("GoblinShield", 6), ("EliteSlime", wave - 14), ("EliteGoblin", wave - 15) };
-            else
-                spawns = new[] { ("EliteSlime", 3), ("EliteGoblin", 3), ("SlimeSorcerer", 8), ("BossFireSlime", 1) };
-
+            (string, int)[] spawns = bosses.TryGetValue(wave, out string boss)
+                ? new[] { (normals[wave - 1], 6), (boss, 1) }
+                : new[] { (normals[wave], 4 + wave) };
             plan.Add((kind, spawns, health, damage));
         }
 
@@ -592,7 +642,13 @@ public static class GameplayVerticalSliceSetup
 
     private static void SetupMultiplayerScene(MatchConfig config)
     {
-        Scene scene = EditorSceneManager.OpenScene(MultiplayerScenePath, OpenSceneMode.Single);
+        // Additive, so whatever the user has open (even unsaved) is left alone.
+        Scene scene = SceneManager.GetSceneByPath(MultiplayerScenePath);
+        bool wasOpen = scene.IsValid() && scene.isLoaded;
+        if (!wasOpen)
+            scene = EditorSceneManager.OpenScene(MultiplayerScenePath, OpenSceneMode.Additive);
+        Scene previousActive = SceneManager.GetActiveScene();
+        SceneManager.SetActiveScene(scene); // new GameObjects below must land in this scene
         GameObject[] roots = scene.GetRootGameObjects();
 
         GameObject directorObject = roots.FirstOrDefault(root => root.GetComponent<MatchDirector>() != null)
@@ -600,19 +656,9 @@ public static class GameplayVerticalSliceSetup
         NetworkObject networkObject = EnsureComponent<NetworkObject>(directorObject);
         MatchDirector director = EnsureComponent<MatchDirector>(directorObject);
         SetObjectField(director, "config", config);
-        int maxSortKey = roots
-            .Select(root => root.GetComponent<NetworkObject>())
-            .Where(no => no != null && no != networkObject)
-            .Select(no => new SerializedObject(no).FindProperty("SortKey")?.intValue ?? 0)
-            .DefaultIfEmpty(0)
-            .Max();
-        SerializedObject networkObjectData = new SerializedObject(networkObject);
-        SerializedProperty sortKey = networkObjectData.FindProperty("SortKey");
-        if (sortKey != null && sortKey.intValue <= maxSortKey)
-        {
-            sortKey.intValue = maxSortKey + 1;
-            networkObjectData.ApplyModifiedPropertiesWithoutUndo();
-        }
+        EnsureUniqueSortKey(networkObject, scene);
+        SetupDefenseCore(scene);
+        SetupTargetSelection(scene);
 
         GameObject hud = roots.SelectMany(root => root.GetComponentsInChildren<Transform>(true))
             .FirstOrDefault(transform => transform.name == "GameplayHUD")?.gameObject;
@@ -628,7 +674,120 @@ public static class GameplayVerticalSliceSetup
 
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
+        if (previousActive.IsValid() && previousActive != scene)
+            SceneManager.SetActiveScene(previousActive);
+        if (!wasOpen)
+            EditorSceneManager.CloseScene(scene, true);
         Report.Add("Multiplayer.unity: + MatchDirector scene NetworkObject, HUD panels wired to GameplayHudController.");
+    }
+
+    private static void EnsureUniqueSortKey(NetworkObject networkObject, Scene scene)
+    {
+        int maxSortKey = scene.GetRootGameObjects()
+            .Select(root => root.GetComponent<NetworkObject>())
+            .Where(no => no != null && no != networkObject)
+            .Select(no => new SerializedObject(no).FindProperty("SortKey")?.intValue ?? 0)
+            .DefaultIfEmpty(0)
+            .Max();
+        SerializedObject networkObjectData = new SerializedObject(networkObject);
+        SerializedProperty sortKey = networkObjectData.FindProperty("SortKey");
+        if (sortKey != null && sortKey.intValue <= maxSortKey)
+        {
+            sortKey.intValue = maxSortKey + 1;
+            networkObjectData.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    /// <summary>Placeholder core at the map centre: circle sprite + a copy of the player head bar (HP only).</summary>
+    private static void SetupDefenseCore(Scene scene)
+    {
+        CharacterStatProfile profile = LoadOrCreate<CharacterStatProfile>($"{DataRoot}/Stats/DefenseCore.asset");
+        WriteStatProfile(profile, new EnemySpec { Health = 3000, Attack = 0, Defense = 5, MoveSpeed = 0f });
+
+        GameObject core = scene.GetRootGameObjects().FirstOrDefault(root => root.GetComponent<DefenseCore>() != null)
+            ?? new GameObject("DefenseCore");
+        core.transform.position = Vector3.zero;
+        NetworkObject networkObject = EnsureComponent<NetworkObject>(core);
+        CharacterStats stats = EnsureComponent<CharacterStats>(core);
+        SetObjectField(stats, "profile", profile);
+        CharacterVitals vitals = EnsureComponent<CharacterVitals>(core);
+        SetObjectFields(vitals, new Dictionary<string, object>
+        {
+            ["stats"] = stats,
+            ["team"] = (int)CombatTeam.Players,
+            ["regenerateMana"] = false
+        });
+        DefenseCore defenseCore = EnsureComponent<DefenseCore>(core);
+        SetObjectFields(defenseCore, new Dictionary<string, object> { ["vitals"] = vitals, ["radius"] = 0.35f });
+        EnsureUniqueSortKey(networkObject, scene);
+
+        Transform visual = Recreate3D(core.transform, "Visual");
+        visual.localScale = Vector3.one * 0.7f;
+        SpriteRenderer sprite = visual.gameObject.AddComponent<SpriteRenderer>();
+        sprite.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        sprite.color = new Color(0.35f, 0.85f, 1f);
+
+        Transform playerHeadBar = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath)?.transform.Find("HeadBar");
+        Transform oldBar = core.transform.Find("HeadBar");
+        if (oldBar != null)
+            Object.DestroyImmediate(oldBar.gameObject);
+        if (playerHeadBar == null)
+        {
+            Report.Add("WARN core hp bar: Player.prefab has no HeadBar.");
+        }
+        else
+        {
+            GameObject bar = Object.Instantiate(playerHeadBar.gameObject, core.transform);
+            bar.name = "HeadBar";
+            foreach (string unused in new[] { "ManaBar", "Level" })
+            {
+                Transform child = bar.transform.Find(unused);
+                if (child != null)
+                    Object.DestroyImmediate(child.gameObject);
+            }
+
+            TMP_Text label = bar.transform.Find("Name")?.GetComponent<TMP_Text>();
+            if (label != null)
+                label.text = "TRỤ";
+            SetObjectFields(bar.GetComponent<PlayerHeadBarView>(), new Dictionary<string, object>
+            {
+                ["vitals"] = vitals,
+                ["healthFill"] = bar.transform.Find("HpBar/Fill")?.GetComponent<Image>(),
+                ["manaFill"] = null,
+                ["nameText"] = null,
+                ["levelText"] = null
+            });
+        }
+
+        Report.Add("Multiplayer.unity: + DefenseCore at (0,0) (HP 3000 / DEF 5 TEMP, placeholder circle).");
+    }
+
+    private static void SetupTargetSelection(Scene scene)
+    {
+        GameObject root = scene.GetRootGameObjects().FirstOrDefault(go => go.GetComponent<TargetSelection>() != null)
+            ?? new GameObject("TargetSelection");
+        TargetSelection selection = EnsureComponent<TargetSelection>(root);
+
+        Transform marker = Recreate3D(root.transform, "Marker");
+        marker.localScale = new Vector3(0.35f, 0.18f, 1f);
+        SpriteRenderer ring = marker.gameObject.AddComponent<SpriteRenderer>();
+        ring.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        ring.color = new Color(1f, 0.85f, 0.2f, 0.6f);
+        ring.sortingOrder = -1;
+        ring.enabled = false;
+        SetObjectField(selection, "marker", ring);
+        Report.Add("Multiplayer.unity: + TargetSelection (tap enemy to select, ring marker).");
+    }
+
+    private static Transform Recreate3D(Transform parent, string name)
+    {
+        Transform existing = parent.Find(name);
+        if (existing != null)
+            Object.DestroyImmediate(existing.gameObject);
+
+        GameObject created = new GameObject(name);
+        created.transform.SetParent(parent, false);
+        return created.transform;
     }
 
     private static void ConfigureSkillButtons(GameObject[] roots)
@@ -674,10 +833,10 @@ public static class GameplayVerticalSliceSetup
         Image mp = Bar(vitals, "MpBar", background, manaFill, Color.white, new Vector2(0f, 1f), new Vector2(0f, -50f), new Vector2(440f, 20f));
         Text mpText = Label(vitals, "MpText", font, 18, TextAnchor.MiddleLeft, new Vector2(0f, 1f), new Vector2(8f, -46f), new Vector2(440f, 26f));
 
-        // Boss bar.
-        RectTransform boss = Panel(root, "BossBar", new Vector2(0.5f, 1f), new Vector2(0f, -150f), new Vector2(900f, 70f), null);
-        Text bossName = Label(boss, "BossName", font, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(900f, 36f));
-        Image bossFill = Bar(boss, "BossHp", background, healthFill, Color.white, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(880f, 24f));
+        // Selected enemy (top right, local only).
+        RectTransform boss = Panel(root, "TargetBar", new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(360f, 70f), null);
+        Text bossName = Label(boss, "TargetName", font, 26, TextAnchor.MiddleRight, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(360f, 34f));
+        Image bossFill = Bar(boss, "TargetHp", background, healthFill, Color.white, new Vector2(0.5f, 1f), new Vector2(0f, -38f), new Vector2(340f, 22f));
 
         // Result.
         RectTransform result = Panel(root, "ResultPanel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 520f), background, new Color(0f, 0f, 0f, 0.88f));
@@ -695,9 +854,9 @@ public static class GameplayVerticalSliceSetup
             ["healthText"] = hpText,
             ["manaFill"] = mp,
             ["manaText"] = mpText,
-            ["bossRoot"] = boss.gameObject,
-            ["bossNameText"] = bossName,
-            ["bossHealthFill"] = bossFill,
+            ["targetRoot"] = boss.gameObject,
+            ["targetNameText"] = bossName,
+            ["targetHealthFill"] = bossFill,
             ["resultRoot"] = result.gameObject,
             ["resultTitleText"] = resultTitle,
             ["resultBodyText"] = resultBody

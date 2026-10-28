@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51e9d98426014ea3b1b5690b616facf3, type: 3}
+  m_Name: Enemy_EliteZombie
+  m_EditorClassIdentifier: 
+  entries:
+  - statId: 0
+    baseValue: 750
+  - statId: 1
+    baseValue: 0
+  - statId: 2
+    baseValue: 35
+  - statId: 3
+    baseValue: 11
+  - statId: 4
+    baseValue: 0
+  - statId: 5
+    baseValue: 1.5
+  - statId: 6
+    baseValue: 1
+  - statId: 7
+    baseValue: 0.65
+  - statId: 8
+    baseValue: 0
+  - statId: 9
+    baseValue: 1
+  - statId: 10
+    baseValue: 0

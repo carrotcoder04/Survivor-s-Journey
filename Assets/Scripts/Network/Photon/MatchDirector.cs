@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using Gameplay.Combat;
 using Gameplay.Data;
 using Gameplay.Progression;
 using UnityEngine;
@@ -41,13 +42,18 @@ namespace Network.Photon
         [Networked] public int TeamLevel { get; private set; }
         [Networked] public int TeamExperience { get; private set; }
         [Networked] public int ExperienceToNext { get; private set; }
-        [Networked] public NetworkId BossId { get; private set; }
+        /// <summary>Defend-core mode: open enemy gates as a SpawnGate bitmask, picked once at wave 1.</summary>
+        [Networked] public int ActiveGates { get; private set; }
         [Networked] private TickTimer _phaseTimer { get; set; }
         [Networked] private TickTimer _spawnTimer { get; set; }
         [Networked] private TickTimer _resultTimer { get; set; }
         [Networked] private NetworkBool _resultReported { get; set; }
 
-        private readonly Queue<int> _spawnQueue = new Queue<int>();
+        private const int RingSpawn = -1;
+
+        // Catalog index + gate (SpawnGate, or RingSpawn around the players when there is no core).
+        private readonly Queue<(int catalogIndex, int gate)> _spawnQueue = new Queue<(int, int)>();
+        private readonly List<SpawnGate> _gates = new List<SpawnGate>();
         private readonly OneTimeGrantRegistry _grants = new OneTimeGrantRegistry();
         private System.Random _random;
         private int _nextSpawnSerial;
@@ -114,7 +120,6 @@ namespace Network.Photon
             ExperienceToNext = config.ExperienceCurve.ExpToNext(1);
             Phase = MatchPhase.WaitingForPlayers;
             _phaseTimer = TickTimer.CreateFromSeconds(Runner, WaitForPlayersTimeoutSeconds);
-            BossId = default;
         }
 
         public override void Render()
@@ -152,6 +157,16 @@ namespace Network.Photon
 
             EnemiesAlive = CountLivingEnemies();
             LogServerSummary();
+
+            // Checked before the wave tick so a core that falls with the last enemy is still a defeat.
+            DefenseCore core = DefenseCore.Current;
+            bool running = !IsFinished && Phase != MatchPhase.WaitingForPlayers;
+            if (running && core != null && !core.IsAlive)
+            {
+                FinishMatch(MatchPhase.Defeat);
+                return;
+            }
+
             switch (Phase)
             {
                 case MatchPhase.WaitingForPlayers:
@@ -174,10 +189,48 @@ namespace Network.Photon
             if (IsFinished || Phase == MatchPhase.WaitingForPlayers)
                 return;
 
+            if (core != null)
+            {
+                TickRespawns(core);
+                return;
+            }
+
             if (AreAllPlayersDead())
             {
                 FinishMatch(MatchPhase.Defeat);
                 return;
+            }
+        }
+
+        /// <summary>Defend-core mode: a dead player comes back next to the core after RespawnSeconds.</summary>
+        private void TickRespawns(DefenseCore core)
+        {
+            foreach (PlayerProgression player in PlayerProgression.All)
+            {
+                if (player == null || player.Controller == null)
+                    continue;
+
+                if (!player.Controller.IsDead)
+                {
+                    player.RespawnTimer = TickTimer.None;
+                    continue;
+                }
+
+                if (!player.RespawnTimer.IsRunning)
+                {
+                    player.RespawnTimer = TickTimer.CreateFromSeconds(Runner, config.RespawnSeconds);
+                    continue;
+                }
+
+                if (!player.RespawnTimer.Expired(Runner))
+                    continue;
+
+                double angle = _random.NextDouble() * Math.PI * 2d;
+                Vector2 offset = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * (core.Radius + 0.3f);
+                player.Controller.ServerTeleport(core.Position + offset);
+                player.Controller.Vitals.TryRevive(config.ReviveHealthFraction);
+                player.RespawnTimer = TickTimer.None;
+                player.SpawnProtection = TickTimer.CreateFromSeconds(Runner, config.RespawnProtectionSeconds);
             }
         }
 
@@ -209,12 +262,18 @@ namespace Network.Photon
 
             WaveNumber = waveNumber;
             Phase = MatchPhase.WaveActive;
-            BossId = default;
+            if (DefenseCore.Current != null && ActiveGates == 0)
+            {
+                ActiveGates = SpawnGateRules.PickGates(PlayerProgression.All.Count, _random);
+                SpawnGateRules.GetGates(ActiveGates, _gates);
+                Debug.Log($"[MATCH] Gates open: {string.Join(", ", _gates)}.");
+            }
+
             BuildSpawnQueue(wave);
             EnemiesLeftToSpawn = _spawnQueue.Count;
             _spawnTimer = TickTimer.CreateFromSeconds(Runner, 0.5f);
 
-            if (config.ReviveDeadPlayersBetweenWaves && waveNumber > 1)
+            if (DefenseCore.Current == null && config.ReviveDeadPlayersBetweenWaves && waveNumber > 1)
                 ReviveDeadPlayers();
 
             Debug.Log($"[MATCH] Wave {waveNumber}/{WaveCount} ({wave.kind}) started: {_spawnQueue.Count} enemies.");
@@ -222,10 +281,12 @@ namespace Network.Photon
 
         /// <summary>
         /// Regular enemies are shuffled; the mini boss / boss is queued last, so it appears after its adds.
+        /// Every open gate spawns the whole wave (two gates = twice the enemies), alternating gates.
         /// </summary>
         private void BuildSpawnQueue(WaveDefinition wave)
         {
             _spawnQueue.Clear();
+            bool useGates = DefenseCore.Current != null && _gates.Count > 0;
             List<int> regular = new List<int>();
             List<int> bosses = new List<int>();
             foreach (WaveSpawnEntry entry in wave.spawns)
@@ -245,10 +306,23 @@ namespace Network.Photon
                 (regular[index], regular[swap]) = (regular[swap], regular[index]);
             }
 
-            foreach (int index in regular)
-                _spawnQueue.Enqueue(index);
-            foreach (int index in bosses)
-                _spawnQueue.Enqueue(index);
+            EnqueueForGates(regular, useGates);
+            EnqueueForGates(bosses, useGates);
+        }
+
+        private void EnqueueForGates(List<int> catalogIndices, bool useGates)
+        {
+            foreach (int index in catalogIndices)
+            {
+                if (!useGates)
+                {
+                    _spawnQueue.Enqueue((index, RingSpawn));
+                    continue;
+                }
+
+                foreach (SpawnGate gate in _gates)
+                    _spawnQueue.Enqueue((index, (int)gate));
+            }
         }
 
         private void TickWave()
@@ -258,7 +332,8 @@ namespace Network.Photon
                 && _spawnTimer.ExpiredOrNotRunning(Runner)
                 && EnemiesAlive < config.MaxAliveEnemies)
             {
-                SpawnEnemy(_spawnQueue.Dequeue(), wave);
+                (int catalogIndex, int gate) = _spawnQueue.Dequeue();
+                SpawnEnemy(catalogIndex, gate, wave);
                 EnemiesLeftToSpawn = _spawnQueue.Count;
                 _spawnTimer = TickTimer.CreateFromSeconds(Runner, wave != null ? wave.spawnInterval : 0.6f);
             }
@@ -267,14 +342,17 @@ namespace Network.Photon
                 CompleteWave();
         }
 
-        private void SpawnEnemy(int catalogIndex, WaveDefinition wave)
+        private void SpawnEnemy(int catalogIndex, int gate, WaveDefinition wave)
         {
             EnemyDefinition definition = config.GetEnemy(catalogIndex);
             if (definition == null || definition.Prefab == null)
                 return;
 
             int serial = ++_nextSpawnSerial;
-            Vector2 position = PickSpawnPosition();
+            DefenseCore core = DefenseCore.Current;
+            Vector2 position = gate == RingSpawn || core == null
+                ? PickSpawnPosition()
+                : PickGatePosition((SpawnGate)gate, core.Position);
             float healthMultiplier = wave != null ? wave.healthMultiplier : 1f;
             float damageMultiplier = wave != null ? wave.damageMultiplier : 1f;
             int waveNumber = WaveNumber;
@@ -297,10 +375,7 @@ namespace Network.Photon
             }
 
             if (definition.IsBossLike)
-            {
-                BossId = spawned.Id;
                 Debug.Log($"[MATCH] {definition.Tier} '{definition.DisplayName}' appeared in wave {WaveNumber}.");
-            }
         }
 
         private Vector2 PickSpawnPosition()
@@ -324,6 +399,14 @@ namespace Network.Photon
             return center + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius;
         }
 
+        private Vector2 PickGatePosition(SpawnGate gate, Vector2 coreCenter)
+        {
+            double angle = _random.NextDouble() * Math.PI * 2d;
+            float spread = config.GateSpread * (float)Math.Sqrt(_random.NextDouble());
+            Vector2 jitter = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * spread;
+            return SpawnGateRules.GetGatePosition(gate, coreCenter, config.GateDistance) + jitter;
+        }
+
         private void CompleteWave()
         {
             if (!_grants.TryGrant(WaveCompletionGrantBase + WaveNumber))
@@ -331,7 +414,6 @@ namespace Network.Photon
 
             WaveDefinition wave = config.GetWave(WaveNumber);
             WavesCleared = WaveNumber;
-            BossId = default;
             AddExperience(wave != null ? wave.completionExperience : 0);
             Debug.Log($"[MATCH] Wave {WaveNumber} cleared.");
 

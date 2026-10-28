@@ -180,6 +180,9 @@ namespace Network.Photon
             bool cancelAim = hasInput && input.Buttons.IsSet((int)PlayerInputButton.CancelAim);
             if (hasInput)
                 TrackAim(input);
+            // Cleared on input-less ticks so a deselected or despawned enemy is never kept.
+            if (skillCaster != null)
+                skillCaster.PreferredTarget = hasInput ? ResolveSelectedTarget(input.Target) : null;
 
             if (_cancelledSlot >= 0 && hasInput && !input.Buttons.IsSet(_cancelledSlot))
                 _cancelledSlot = -1;
@@ -426,6 +429,16 @@ namespace Network.Photon
             _castActive = false;
             _activeSlot = -1;
             _castTimer = TickTimer.None;
+        }
+
+        /// <summary>The enemy this player selected, or null when unset, despawned or not an enemy.</summary>
+        private CharacterVitals ResolveSelectedTarget(NetworkId id)
+        {
+            if (!id.IsValid || Runner == null || !Runner.TryFindObject(id, out NetworkObject selected) || selected == null)
+                return null;
+
+            EnemyController enemy = selected.GetComponent<EnemyController>();
+            return enemy != null ? enemy.Vitals : null;
         }
 
         private void CacheReferences()
