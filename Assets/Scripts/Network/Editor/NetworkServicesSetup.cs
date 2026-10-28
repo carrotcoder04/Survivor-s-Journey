@@ -126,6 +126,7 @@ namespace Network.Editor
             CreateGameServices(languageManager, networkManager);
 
             AssetDatabase.SaveAssets();
+            UiSkin.EnsureImportSettings();
             CreateBootScene();
             CreateAuthScene();
             AddScenesFirst(BootScenePath, AuthScenePath);
@@ -244,10 +245,13 @@ namespace Network.Editor
             var canvas = CreateCanvas();
             var resources = GetUiResources();
             CreateBackground(canvas);
+            UiSkin.Decoration(canvas, "UI_mailMan", new Vector2(-660, -60), 1.6f);
+            UiSkin.Decoration(canvas, "UI_RechargeDeco", new Vector2(660, -40), 3f);
 
-            var root = CreateColumn("Auth", canvas, resources, new Vector2(720, 860));
-            var title = CreateText("Title", root, "Survivor's Journey", 52);
-            title.GetComponent<LayoutElement>().preferredHeight = 90;
+            var root = CreateColumn("Auth", canvas, resources, new Vector2(760, 900));
+            // Khung ôm vừa nội dung của từng màn (đăng nhập, đăng ký, tạo nhân vật).
+            root.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            CreateTitle(root, "Survivor's Journey", 52, 90);
 
             var tabs = CreateRow("Tabs", root, 70);
             var loginTab = CreateButton(tabs, resources, "LoginTab", Vietnamese[TextKeys.AuthLogin]);
@@ -276,14 +280,14 @@ namespace Network.Editor
             characterName.characterLimit = 20;
             var classTitle = CreateText("ClassTitle", characterPanel, Vietnamese[TextKeys.CharacterClassTitle], 28);
             classTitle.GetComponent<LayoutElement>().preferredHeight = 40;
-            var classRow = CreateRow("Classes", characterPanel, 70);
+            var classRow = CreateRow("Classes", characterPanel, 130);
             // Theo đúng thứ tự enum CharacterClass.
             var classButtons = new[]
             {
-                CreateButton(classRow, resources, "Mage", Vietnamese[TextKeys.ClassMage]),
-                CreateButton(classRow, resources, "Marksman", Vietnamese[TextKeys.ClassMarksman]),
-                CreateButton(classRow, resources, "Fighter", Vietnamese[TextKeys.ClassFighter]),
-                CreateButton(classRow, resources, "Tank", Vietnamese[TextKeys.ClassTank]),
+                CreateClassButton(classRow, resources, "Mage", Vietnamese[TextKeys.ClassMage], "Icon_QT_Mage"),
+                CreateClassButton(classRow, resources, "Marksman", Vietnamese[TextKeys.ClassMarksman], "Icon_QT_Hunter"),
+                CreateClassButton(classRow, resources, "Fighter", Vietnamese[TextKeys.ClassFighter], "Icon_QT_Messenger"),
+                CreateClassButton(classRow, resources, "Tank", Vietnamese[TextKeys.ClassTank], "Icon_QT_Devil"),
             };
             var createButton = CreateButton(characterPanel, resources, "CreateCharacterButton", Vietnamese[TextKeys.CharacterCreate]);
             characterPanel.gameObject.SetActive(false);
@@ -355,7 +359,9 @@ namespace Network.Editor
             var go = new GameObject("Background", typeof(RectTransform), typeof(Image));
             go.transform.SetParent(canvas, false);
             Stretch((RectTransform)go.transform);
-            go.GetComponent<Image>().color = BackgroundColor;
+            var image = go.GetComponent<Image>();
+            if (!UiSkin.Tiled(image, UiSkin.BackgroundTile, 3f))
+                image.color = BackgroundColor;
             go.transform.SetAsFirstSibling();
         }
 
@@ -395,7 +401,10 @@ namespace Network.Editor
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            go.GetComponent<LayoutElement>().preferredHeight = height;
+            var element = go.GetComponent<LayoutElement>();
+            element.preferredHeight = height;
+            // Không cho hàng giãn theo chỗ trống của cột (childForceExpandHeight khiến hàng tự nhận flexible).
+            element.flexibleHeight = 0;
             var layout = go.AddComponent<HorizontalLayoutGroup>();
             layout.spacing = 16;
             layout.childControlWidth = true;
@@ -427,12 +436,27 @@ namespace Network.Editor
             go.name = name;
             go.transform.SetParent(parent, false);
             go.AddComponent<LayoutElement>().preferredHeight = 40;
+            var toggle = go.GetComponent<Toggle>();
+            var box = (Image)toggle.targetGraphic;
+            if (UiSkin.CheckBox != null)
+            {
+                box.sprite = UiSkin.CheckBox;
+                box.type = Image.Type.Simple;
+                var boxRect = box.rectTransform;
+                boxRect.sizeDelta = new Vector2(28, 32);
+                boxRect.anchoredPosition = new Vector2(14, -16);
+                var check = (Image)toggle.graphic;
+                check.sprite = UiSkin.CheckMark;
+                check.rectTransform.sizeDelta = new Vector2(16, 18);
+                ((RectTransform)go.transform.Find("Label")).offsetMin = new Vector2(40, 0);
+            }
+
             var text = go.GetComponentInChildren<Text>();
             text.text = label;
             text.fontSize = 26;
-            text.color = Color.white;
+            text.color = UiSkin.TextColor;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
-            return go.GetComponent<Toggle>();
+            return toggle;
         }
 
         internal static void Stretch(RectTransform rect)
@@ -454,7 +478,9 @@ namespace Network.Editor
             {
                 rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
                 rect.sizeDelta = size;
-                go.GetComponent<Image>().color = PanelColor;
+                var image = go.GetComponent<Image>();
+                if (!UiSkin.Sliced(image, UiSkin.Panel, UiSkin.PanelScale))
+                    image.color = PanelColor;
             }
             else
             {
@@ -462,7 +488,7 @@ namespace Network.Editor
             }
 
             var layout = go.AddComponent<VerticalLayoutGroup>();
-            layout.padding = withBackground ? new RectOffset(40, 40, 40, 40) : new RectOffset(0, 0, 0, 0);
+            layout.padding = withBackground ? new RectOffset(40, 40, UiSkin.PanelTopPadding, 40) : new RectOffset(0, 0, 0, 0);
             layout.spacing = 20;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
@@ -481,7 +507,7 @@ namespace Network.Editor
             text.text = value;
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
+            text.color = UiSkin.TextColor;
             go.AddComponent<LayoutElement>();
             return text;
         }
@@ -497,9 +523,20 @@ namespace Network.Editor
             input.contentType = contentType;
             input.characterLimit = 32;
             input.textComponent.fontSize = 30;
+            input.textComponent.color = UiSkin.TextColor;
             var placeholderText = (Text)input.placeholder;
+            // Chữ căn giữa theo chiều dọc, lùi vào khỏi viền khung.
+            foreach (var label in new[] { input.textComponent, placeholderText })
+            {
+                label.alignment = TextAnchor.MiddleLeft;
+                label.rectTransform.offsetMin = new Vector2(18, 6);
+                label.rectTransform.offsetMax = new Vector2(-18, -6);
+            }
+
             placeholderText.text = placeholder;
             placeholderText.fontSize = 30;
+            placeholderText.color = UiSkin.PlaceholderColor;
+            UiSkin.Sliced(go.GetComponent<Image>(), UiSkin.InputFrame, 1.5f);
             return input;
         }
 
@@ -512,7 +549,48 @@ namespace Network.Editor
             var text = go.GetComponentInChildren<Text>();
             text.text = label;
             text.fontSize = 30;
+            text.color = UiSkin.TextColor;
+            UiSkin.Sliced(go.GetComponent<Image>(), UiSkin.Button);
             return go.GetComponent<Button>();
+        }
+
+        /// <summary>Nút chọn hệ: chân dung ở trên, tên hệ ở dưới.</summary>
+        private static Button CreateClassButton(Transform parent, DefaultControls.Resources resources, string name,
+            string label, string iconName)
+        {
+            var button = CreateButton(parent, resources, name, label);
+            var text = button.GetComponentInChildren<Text>();
+            text.fontSize = 24;
+            var textRect = text.rectTransform;
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = new Vector2(1f, 0.34f);
+            textRect.offsetMin = textRect.offsetMax = Vector2.zero;
+
+            var icon = UiSkin.Icon(button.transform, UiSkin.BigIcon(iconName), 0);
+            Object.DestroyImmediate(icon.GetComponent<LayoutElement>());
+            var iconRect = icon.rectTransform;
+            iconRect.anchorMin = new Vector2(0f, 0.3f);
+            iconRect.anchorMax = Vector2.one;
+            iconRect.offsetMin = new Vector2(8, 0);
+            iconRect.offsetMax = new Vector2(-8, -12);
+            return button;
+        }
+
+        /// <summary>Tiêu đề đặt trên dải trang trí (hai cánh hai bên).</summary>
+        internal static Text CreateTitle(Transform parent, string value, int fontSize, float height)
+        {
+            var banner = new GameObject("TitleBanner", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            banner.transform.SetParent(parent, false);
+            banner.GetComponent<LayoutElement>().preferredHeight = height;
+            var image = banner.GetComponent<Image>();
+            image.raycastTarget = false;
+            if (!UiSkin.Sliced(image, UiSkin.TitleBanner))
+                image.enabled = false;
+
+            var title = CreateText("Title", banner.transform, value, fontSize);
+            Object.DestroyImmediate(title.GetComponent<LayoutElement>());
+            Stretch(title.rectTransform);
+            return title;
         }
 
         internal static DefaultControls.Resources GetUiResources()

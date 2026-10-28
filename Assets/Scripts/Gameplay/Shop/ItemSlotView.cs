@@ -9,8 +9,9 @@ namespace Gameplay.Shop
     [DisallowMultipleComponent]
     public sealed class ItemSlotView : MonoBehaviour
     {
-        private static readonly Color NormalColor = new Color(1f, 1f, 1f, 0.08f);
-        private static readonly Color SelectedColor = new Color(1f, 0.75f, 0.2f, 0.45f);
+        // Nền ô là sprite khung (HomeSceneSetup), nên giữ nguyên màu khi thường và nhuộm vàng khi chọn.
+        private static readonly Color NormalColor = Color.white;
+        private static readonly Color SelectedColor = new Color(1f, 0.8f, 0.3f);
 
         [SerializeField] private Image background;
         [SerializeField] private Image icon;

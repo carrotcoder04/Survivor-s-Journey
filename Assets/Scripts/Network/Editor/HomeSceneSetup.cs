@@ -53,14 +53,17 @@ namespace Network.Editor
                 clientLauncher = networkRoot.AddComponent<ClientLauncher>();
             Set(clientLauncher, "fusionLauncher", fusionLauncher);
 
+            UiSkin.EnsureImportSettings();
             var resources = NetworkServicesSetup.GetUiResources();
             var canvas = NetworkServicesSetup.CreateCanvas();
             canvas.name = "HomeCanvas";
             NetworkServicesSetup.CreateBackground(canvas);
+            UiSkin.Decoration(canvas, "UI_oldman", new Vector2(-660, -60), 3f);
+            UiSkin.Decoration(canvas, "UI_Octopus", new Vector2(660, -40), 2.2f);
 
             // Menu chính.
             var mainMenu = NetworkServicesSetup.CreateColumn("MainMenu", canvas, resources, new Vector2(720, 950));
-            Height(NetworkServicesSetup.CreateText("Title", mainMenu, "Survivor's Journey", 52), 90);
+            NetworkServicesSetup.CreateTitle(mainMenu, "Survivor's Journey", 52, 90);
             var characterText = NetworkServicesSetup.CreateText("Character", mainMenu, string.Empty, 32);
             Height(characterText, 90);
             var playButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "PlayButton", "Chơi");
@@ -72,8 +75,8 @@ namespace Network.Editor
             Height(status, 80);
 
             // Sảnh chờ.
-            var lobby = NetworkServicesSetup.CreateColumn("LobbyPanel", canvas, resources, new Vector2(1100, 920));
-            Height(NetworkServicesSetup.CreateText("Title", lobby, "Sảnh chờ", 44), 70);
+            var lobby = NetworkServicesSetup.CreateColumn("LobbyPanel", canvas, resources, new Vector2(1100, 1030));
+            NetworkServicesSetup.CreateTitle(lobby, "Sảnh chờ", 44, 70);
             var emptyLabel = NetworkServicesSetup.CreateText("EmptyLabel", lobby, "Chưa có phòng nào đang mở", 26);
             Height(emptyLabel, 40);
             var (listContent, itemTemplate) = CreateRoomList(lobby, resources);
@@ -139,9 +142,8 @@ namespace Network.Editor
             var scrollObject = DefaultControls.CreateScrollView(resources);
             scrollObject.name = "RoomList";
             scrollObject.transform.SetParent(parent, false);
-            scrollObject.AddComponent<LayoutElement>().preferredHeight = 420;
-            scrollObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.3f);
-            var scroll = scrollObject.GetComponent<ScrollRect>();
+            scrollObject.AddComponent<LayoutElement>().preferredHeight = 360;
+            var scroll = SkinScrollView(scrollObject);
             scroll.horizontal = false;
             if (scroll.horizontalScrollbar != null)
             {
@@ -160,7 +162,7 @@ namespace Network.Editor
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             var item = NetworkServicesSetup.CreateRow("RoomItemTemplate", content, 64);
-            item.gameObject.AddComponent<Image>().color = SlotColor;
+            SkinOrTint(item.gameObject.AddComponent<Image>(), UiSkin.InputFrame, 1.5f);
             item.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
             item.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(16, 8, 4, 4);
             var label = NetworkServicesSetup.CreateText("Label", item, "#000000", 26);
@@ -285,8 +287,9 @@ namespace Network.Editor
             var template = CreateItemSlot("SlotTemplate", grid, 80, 16, 18);
 
             var detail = NetworkServicesSetup.CreateColumn("Detail", body, resources, Vector2.zero, withBackground: false);
-            detail.gameObject.AddComponent<Image>().color = SlotColor;
+            SkinOrTint(detail.gameObject.AddComponent<Image>(), UiSkin.Inset, 1f);
             detail.GetComponent<LayoutElement>().preferredWidth = 620;
+            detail.GetComponent<LayoutElement>().flexibleWidth = 0;
             var layout = detail.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(20, 20, 20, 20);
             layout.spacing = 12;
@@ -363,7 +366,7 @@ namespace Network.Editor
             container.transform.SetParent(canvas, false);
             NetworkServicesSetup.Stretch((RectTransform)container.transform);
             var view = NetworkServicesSetup.CreateColumn("View", container.transform, resources, new Vector2(1700, 980));
-            view.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(32, 32, 24, 24);
+            view.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(48, 48, UiSkin.PanelTopPadding, 36);
             view.GetComponent<VerticalLayoutGroup>().spacing = 14;
             return ((RectTransform)container.transform, view);
         }
@@ -375,11 +378,34 @@ namespace Network.Editor
             var titleText = NetworkServicesSetup.CreateText("Title", header, title, 40);
             titleText.alignment = TextAnchor.MiddleLeft;
             titleText.GetComponent<LayoutElement>().flexibleWidth = 1;
-            var currency = NetworkServicesSetup.CreateText("Currency", header, string.Empty, 28);
+
+            // Ô tiền: khung tối, icon vàng bên trái, chữ (vàng + kim cương) bên phải.
+            var currencyBox = NetworkServicesSetup.CreateRow("CurrencyBox", header, 70);
+            currencyBox.GetComponent<LayoutElement>().preferredWidth = 600;
+            var boxLayout = currencyBox.GetComponent<HorizontalLayoutGroup>();
+            boxLayout.childForceExpandWidth = false;
+            boxLayout.padding = new RectOffset(16, 20, 8, 8);
+            boxLayout.spacing = 10;
+            var boxImage = currencyBox.gameObject.AddComponent<Image>();
+            boxImage.raycastTarget = false;
+            if (!UiSkin.Sliced(boxImage, UiSkin.InputFrame, 1.5f))
+                boxImage.enabled = false;
+            UiSkin.Icon(currencyBox, UiSkin.Coin, 40);
+            var currency = NetworkServicesSetup.CreateText("Currency", currencyBox, string.Empty, 28);
             currency.alignment = TextAnchor.MiddleRight;
-            currency.GetComponent<LayoutElement>().preferredWidth = 600;
+            currency.GetComponent<LayoutElement>().flexibleWidth = 1;
+
+            // Nút đóng chỉ có dấu X.
             var close = NetworkServicesSetup.CreateButton(header, resources, "CloseButton", "Đóng");
-            close.GetComponent<LayoutElement>().preferredWidth = 160;
+            close.GetComponent<LayoutElement>().preferredWidth = 90;
+            if (UiSkin.CloseIcon != null)
+            {
+                close.GetComponentInChildren<Text>().text = string.Empty;
+                var x = UiSkin.Icon(close.transform, UiSkin.CloseIcon, 0);
+                Object.DestroyImmediate(x.GetComponent<LayoutElement>());
+                x.rectTransform.sizeDelta = new Vector2(36, 36);
+            }
+
             return (currency, close);
         }
 
@@ -402,8 +428,7 @@ namespace Network.Editor
             var element = scrollObject.AddComponent<LayoutElement>();
             element.flexibleWidth = 1;
             element.flexibleHeight = 1;
-            scrollObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.3f);
-            var scroll = scrollObject.GetComponent<ScrollRect>();
+            var scroll = SkinScrollView(scrollObject);
             scroll.horizontal = false;
             if (scroll.horizontalScrollbar != null)
             {
@@ -432,7 +457,7 @@ namespace Network.Editor
             var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var background = go.GetComponent<Image>();
-            background.color = SlotColor;
+            SkinOrTint(background, UiSkin.ItemSlot, 1f);
             go.GetComponent<Button>().targetGraphic = background;
             var layout = go.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(6, 6, 8, 6);
@@ -449,6 +474,8 @@ namespace Network.Editor
             var iconImage = icon.GetComponent<Image>();
             iconImage.preserveAspect = true;
             iconImage.raycastTarget = false;
+            // Chưa có vật phẩm thì ẩn, tránh ô trắng (ItemSlotView bật lại khi có icon).
+            iconImage.enabled = false;
 
             var itemName = NetworkServicesSetup.CreateText("Name", go.transform, string.Empty, nameSize);
             itemName.GetComponent<LayoutElement>().preferredHeight = nameSize * 2.2f;
@@ -470,8 +497,10 @@ namespace Network.Editor
             out Image icon, out Text itemName, out Text info)
         {
             var detail = NetworkServicesSetup.CreateColumn("Detail", body, resources, Vector2.zero, withBackground: false);
-            detail.gameObject.AddComponent<Image>().color = SlotColor;
+            SkinOrTint(detail.gameObject.AddComponent<Image>(), UiSkin.Inset, 1f);
+            // Rộng cố định, phần còn lại dành cho lưới vật phẩm.
             detail.GetComponent<LayoutElement>().preferredWidth = 460;
+            detail.GetComponent<LayoutElement>().flexibleWidth = 0;
             var layout = detail.GetComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(20, 20, 20, 20);
             layout.spacing = 12;
@@ -481,6 +510,7 @@ namespace Network.Editor
             iconObject.GetComponent<LayoutElement>().preferredHeight = 128;
             icon = iconObject.GetComponent<Image>();
             icon.preserveAspect = true;
+            icon.enabled = false;
 
             itemName = NetworkServicesSetup.CreateText("Name", detail, string.Empty, 32);
             Height(itemName, 50);
@@ -549,7 +579,7 @@ namespace Network.Editor
         private static RoomPlayerSlotView CreateSlot(Transform parent, DefaultControls.Resources resources, int number)
         {
             var slot = NetworkServicesSetup.CreateColumn($"PlayerSlot_{number}", parent, resources, Vector2.zero, withBackground: false);
-            slot.gameObject.AddComponent<Image>().color = SlotColor;
+            SkinOrTint(slot.gameObject.AddComponent<Image>(), UiSkin.PlayerSlot, 1.5f);
             slot.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(12, 12, 24, 24);
             slot.GetComponent<VerticalLayoutGroup>().childAlignment = TextAnchor.MiddleCenter;
             var name = NetworkServicesSetup.CreateText("PlayerName", slot, string.Empty, 30);
@@ -560,6 +590,30 @@ namespace Network.Editor
             Set(view, "contentText", content);
             Set(view, "playerNameText", name);
             return view;
+        }
+
+        /// <summary>Nền ScrollView dùng khung tối, thanh cuộn dùng sprite; trả về ScrollRect.</summary>
+        private static ScrollRect SkinScrollView(GameObject scrollObject)
+        {
+            var image = scrollObject.GetComponent<Image>();
+            if (!UiSkin.Sliced(image, UiSkin.Inset))
+                image.color = new Color(0f, 0f, 0f, 0.3f);
+
+            var scroll = scrollObject.GetComponent<ScrollRect>();
+            var scrollbar = scroll.verticalScrollbar;
+            if (scrollbar != null && UiSkin.ScrollHandle != null)
+            {
+                scrollbar.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.35f);
+                UiSkin.Sliced((Image)scrollbar.targetGraphic, UiSkin.ScrollHandle, 2f);
+            }
+
+            return scroll;
+        }
+
+        private static void SkinOrTint(Image image, Sprite sprite, float scale)
+        {
+            if (!UiSkin.Sliced(image, sprite, scale))
+                image.color = SlotColor;
         }
 
         private static void Height(Text text, float height)
