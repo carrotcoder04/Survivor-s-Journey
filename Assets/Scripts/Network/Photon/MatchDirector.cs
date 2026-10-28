@@ -42,7 +42,6 @@ namespace Network.Photon
         [Networked] public int TeamLevel { get; private set; }
         [Networked] public int TeamExperience { get; private set; }
         [Networked] public int ExperienceToNext { get; private set; }
-        [Networked] public NetworkId BossId { get; private set; }
         /// <summary>Defend-core mode: open enemy gates as a SpawnGate bitmask, picked once at wave 1.</summary>
         [Networked] public int ActiveGates { get; private set; }
         [Networked] private TickTimer _phaseTimer { get; set; }
@@ -121,7 +120,6 @@ namespace Network.Photon
             ExperienceToNext = config.ExperienceCurve.ExpToNext(1);
             Phase = MatchPhase.WaitingForPlayers;
             _phaseTimer = TickTimer.CreateFromSeconds(Runner, WaitForPlayersTimeoutSeconds);
-            BossId = default;
         }
 
         public override void Render()
@@ -263,7 +261,6 @@ namespace Network.Photon
 
             WaveNumber = waveNumber;
             Phase = MatchPhase.WaveActive;
-            BossId = default;
             if (DefenseCore.Current != null && ActiveGates == 0)
             {
                 ActiveGates = SpawnGateRules.PickGates(PlayerProgression.All.Count, _random);
@@ -377,10 +374,7 @@ namespace Network.Photon
             }
 
             if (definition.IsBossLike)
-            {
-                BossId = spawned.Id;
                 Debug.Log($"[MATCH] {definition.Tier} '{definition.DisplayName}' appeared in wave {WaveNumber}.");
-            }
         }
 
         private Vector2 PickSpawnPosition()
@@ -419,7 +413,6 @@ namespace Network.Photon
 
             WaveDefinition wave = config.GetWave(WaveNumber);
             WavesCleared = WaveNumber;
-            BossId = default;
             AddExperience(wave != null ? wave.completionExperience : 0);
             Debug.Log($"[MATCH] Wave {WaveNumber} cleared.");
 

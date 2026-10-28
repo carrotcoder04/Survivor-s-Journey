@@ -4,13 +4,14 @@ using Gameplay.Data;
 using Gameplay.Progression;
 using Network.Photon;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 namespace Gameplay.UI
 {
     /// <summary>
     /// Gameplay HUD. It only reads replicated state (MatchDirector, local PlayerProgression/vitals,
-    /// boss vitals); it never changes HP, EXP, waves or rewards. Skill level-ups live on the skill buttons.
+    /// the locally selected enemy); it never changes HP, EXP, waves or rewards. Skill level-ups live on the skill buttons.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GameplayHudController : MonoBehaviour
@@ -28,10 +29,13 @@ namespace Gameplay.UI
         [SerializeField] private Image manaFill;
         [SerializeField] private Text manaText;
 
-        [Header("Boss")]
-        [SerializeField] private GameObject bossRoot;
-        [SerializeField] private Text bossNameText;
-        [SerializeField] private Image bossHealthFill;
+        [Header("Selected target (top right, local only)")]
+        [FormerlySerializedAs("bossRoot")]
+        [SerializeField] private GameObject targetRoot;
+        [FormerlySerializedAs("bossNameText")]
+        [SerializeField] private Text targetNameText;
+        [FormerlySerializedAs("bossHealthFill")]
+        [SerializeField] private Image targetHealthFill;
 
         [Header("Result")]
         [SerializeField] private GameObject resultRoot;
@@ -42,7 +46,7 @@ namespace Gameplay.UI
 
         private void Awake()
         {
-            SetActive(bossRoot, false);
+            SetActive(targetRoot, false);
             SetActive(resultRoot, false);
         }
 
@@ -59,7 +63,7 @@ namespace Gameplay.UI
             }
 
             UpdateTopBar(director);
-            UpdateBoss(director);
+            UpdateTarget();
             UpdateResult(director, local);
         }
 
@@ -102,27 +106,43 @@ namespace Gameplay.UI
                 healthFill.fillAmount = vitals.HealthRatio;
             if (manaFill != null)
                 manaFill.fillAmount = vitals.ManaRatio;
-            SetText(healthText, vitals.IsDead ? "ĐÃ GỤC - hồi sinh ở wave sau" : $"HP {Mathf.CeilToInt(vitals.CurrentHealth)}/{Mathf.CeilToInt(vitals.MaxHealth)}");
+            SetText(healthText, vitals.IsDead ? DeadText(local) : $"HP {Mathf.CeilToInt(vitals.CurrentHealth)}/{Mathf.CeilToInt(vitals.MaxHealth)}");
             SetText(manaText, $"MP {Mathf.FloorToInt(vitals.CurrentMana)}/{Mathf.CeilToInt(vitals.MaxMana)}");
         }
 
-        private void UpdateBoss(MatchDirector director)
+        private static string DeadText(PlayerProgression local)
         {
-            EnemyController boss = null;
-            NetworkRunner runner = director.Runner;
-            if (runner != null && director.BossId.IsValid && runner.TryFindObject(director.BossId, out NetworkObject bossObject))
-                boss = bossObject.GetComponent<EnemyController>();
+            NetworkRunner runner = local.Runner;
+            if (runner == null || !local.RespawnTimer.IsRunning)
+                return "ĐÃ GỤC - hồi sinh ở wave sau";
 
-            bool visible = boss != null && boss.IsAlive;
-            SetActive(bossRoot, visible);
+            float remaining = local.RespawnTimer.RemainingTime(runner) ?? 0f;
+            return $"ĐÃ GỤC - hồi sinh sau {Mathf.CeilToInt(remaining)}s";
+        }
+
+        private void UpdateTarget()
+        {
+            EnemyController target = TargetSelection.Selected;
+            bool visible = target != null && target.IsAlive;
+            SetActive(targetRoot, visible);
             if (!visible)
                 return;
 
-            EnemyDefinition definition = boss.Definition;
-            string tier = definition != null && definition.Tier == EnemyTier.Boss ? "BOSS" : "MINI BOSS";
-            SetText(bossNameText, $"{tier}: {(definition != null ? definition.DisplayName : "?")}");
-            if (bossHealthFill != null)
-                bossHealthFill.fillAmount = boss.Vitals != null ? boss.Vitals.HealthRatio : 0f;
+            EnemyDefinition definition = target.Definition;
+            SetText(targetNameText, TierPrefix(definition) + (definition != null ? definition.DisplayName : "?"));
+            if (targetHealthFill != null)
+                targetHealthFill.fillAmount = target.Vitals != null ? target.Vitals.HealthRatio : 0f;
+        }
+
+        private static string TierPrefix(EnemyDefinition definition)
+        {
+            switch (definition != null ? definition.Tier : EnemyTier.Normal)
+            {
+                case EnemyTier.Boss: return "BOSS: ";
+                case EnemyTier.MiniBoss: return "MINI BOSS: ";
+                case EnemyTier.Elite: return "TINH ANH: ";
+                default: return string.Empty;
+            }
         }
 
         private void UpdateResult(MatchDirector director, PlayerProgression local)

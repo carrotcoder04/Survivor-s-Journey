@@ -695,9 +695,9 @@ public static class GameplayVerticalSliceSetup
             ["healthText"] = hpText,
             ["manaFill"] = mp,
             ["manaText"] = mpText,
-            ["bossRoot"] = boss.gameObject,
-            ["bossNameText"] = bossName,
-            ["bossHealthFill"] = bossFill,
+            ["targetRoot"] = boss.gameObject,
+            ["targetNameText"] = bossName,
+            ["targetHealthFill"] = bossFill,
             ["resultRoot"] = result.gameObject,
             ["resultTitleText"] = resultTitle,
             ["resultBodyText"] = resultBody
