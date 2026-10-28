@@ -50,6 +50,9 @@ namespace Gameplay.Environment
         [Min(1f)] public float chunkSize = 16f;
         [Tooltip("0 = unlimited")] public float maxDrawDistance = 120f;
         public ShadowCastingMode castShadows = ShadowCastingMode.On;
+        [Tooltip("Extra rotation on every instance. 2D top-down: lean blades so the camera sees their side.")]
+        public Vector3 instanceTilt;
+        [Min(0.01f)] public float globalScale = 1f;
         [HideInInspector] public List<Instance> instances = new List<Instance>();
 
         private Part[] parts = Array.Empty<Part>();
@@ -120,6 +123,7 @@ namespace Gameplay.Environment
 
             var buckets = new Dictionary<(int, Vector2Int), List<Matrix4x4>>();
             Matrix4x4 root = transform.localToWorldMatrix;
+            Quaternion tilt = Quaternion.Euler(instanceTilt);
             foreach (var inst in instances)
             {
                 if (inst.prototype < 0 || inst.prototype >= parts.Length || parts[inst.prototype] == null) continue;
@@ -127,7 +131,7 @@ namespace Gameplay.Environment
                 var key = (inst.prototype, new Vector2Int(Mathf.FloorToInt(inst.position.x / chunkSize), Mathf.FloorToInt(inst.position.z / chunkSize)));
                 if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new List<Matrix4x4>();
 
-                Matrix4x4 trs = Matrix4x4.TRS(inst.position, Quaternion.Euler(0f, inst.rotationY, 0f), Vector3.one * inst.scale);
+                Matrix4x4 trs = Matrix4x4.TRS(inst.position, tilt * Quaternion.Euler(0f, inst.rotationY, 0f), Vector3.one * (inst.scale * globalScale));
                 list.Add(root * trs * parts[inst.prototype].offset);
             }
 
