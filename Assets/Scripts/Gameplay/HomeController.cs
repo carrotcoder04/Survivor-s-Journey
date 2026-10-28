@@ -27,6 +27,7 @@ namespace Gameplay
         [SerializeField] private Button inventoryButton;
         [SerializeField] private Button fusionButton;
         [SerializeField] private Button upgradeButton;
+        [SerializeField] private Button warehouseButton;
         [SerializeField] private Text statusText;
 
         [Header("Lobby")]
@@ -48,6 +49,7 @@ namespace Gameplay
         [SerializeField] private InventoryPanelController inventoryPanel;
         [SerializeField] private EquipmentFusionPanelController fusionPanel;
         [SerializeField] private UpgradePanelController upgradePanel;
+        [SerializeField] private WarehousePanelController warehousePanel;
 
         [Header("Room")]
         [SerializeField] private RoomPanelController roomPanel;
@@ -86,10 +88,12 @@ namespace Gameplay
             inventoryButton.onClick.AddListener(OpenInventory);
             fusionButton.onClick.AddListener(OpenFusion);
             upgradeButton.onClick.AddListener(OpenUpgrade);
+            warehouseButton.onClick.AddListener(OpenWarehouse);
             shopPanel.Closed += ShowMainMenu;
             inventoryPanel.Closed += ShowMainMenu;
             fusionPanel.Closed += ShowMainMenu;
             upgradePanel.Closed += ShowMainMenu;
+            warehousePanel.Closed += ShowMainMenu;
             NetworkManager.OnCharacterItemsChanged += RefreshCharacterText;
             backButton.onClick.AddListener(CloseLobby);
             refreshButton.onClick.AddListener(RequestRoomList);
@@ -144,10 +148,13 @@ namespace Gameplay
             inventoryButton?.onClick.RemoveListener(OpenInventory);
             fusionButton?.onClick.RemoveListener(OpenFusion);
             upgradeButton?.onClick.RemoveListener(OpenUpgrade);
+            warehouseButton?.onClick.RemoveListener(OpenWarehouse);
             if (fusionPanel != null)
                 fusionPanel.Closed -= ShowMainMenu;
             if (upgradePanel != null)
                 upgradePanel.Closed -= ShowMainMenu;
+            if (warehousePanel != null)
+                warehousePanel.Closed -= ShowMainMenu;
             if (shopPanel != null)
                 shopPanel.Closed -= ShowMainMenu;
             if (inventoryPanel != null)
@@ -188,6 +195,7 @@ namespace Gameplay
             if (mainMenuRoot != null && characterText != null && playButton != null && statusText != null
                 && shopButton != null && inventoryButton != null && shopPanel != null && inventoryPanel != null
                 && fusionButton != null && fusionPanel != null && upgradeButton != null && upgradePanel != null
+                && warehouseButton != null && warehousePanel != null
                 && lobbyRoot != null && roomListContent != null && roomItemTemplate != null
                 && refreshButton != null && quickMatchButton != null && createButton != null
                 && roomCodeInput != null && joinButton != null && backButton != null && lobbyStatusText != null
@@ -222,6 +230,12 @@ namespace Gameplay
         {
             mainMenuRoot.SetActive(false);
             upgradePanel.Open();
+        }
+
+        private void OpenWarehouse()
+        {
+            mainMenuRoot.SetActive(false);
+            warehousePanel.Open();
         }
 
         private void ShowMainMenu()
