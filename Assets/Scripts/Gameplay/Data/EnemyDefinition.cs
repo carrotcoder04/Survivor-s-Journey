@@ -36,6 +36,8 @@ namespace Gameplay.Data
         [Tooltip("Telegraph before the hit lands (seconds).")]
         [SerializeField, Min(0f)] private float attackWindup = 0.35f;
         [SerializeField, Min(0.01f)] private float bodyRadius = 0.12f;
+        [Tooltip("Defend-core mode: a living player this close pulls the enemy off the core.")]
+        [SerializeField, Min(0f)] private float aggroRadius = 1f;
 
         public string DisplayName => displayName;
         public NetworkObject Prefab => prefab;
@@ -48,6 +50,7 @@ namespace Gameplay.Data
         public float AttackInterval => attackInterval;
         public float AttackWindup => attackWindup;
         public float BodyRadius => bodyRadius;
+        public float AggroRadius => aggroRadius;
         public bool IsBossLike => tier == EnemyTier.MiniBoss || tier == EnemyTier.Boss;
     }
 }

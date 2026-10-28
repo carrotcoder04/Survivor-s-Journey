@@ -46,8 +46,16 @@ namespace Gameplay.Data
         [SerializeField] private SkillUnlockSchedule skillSchedule = SkillUnlockSchedule.Default;
 
         [Header("Players")]
+        [Tooltip("Không dùng trong chế độ giữ trụ (có DefenseCore): người chết hồi sau Respawn Seconds.")]
         [SerializeField] private bool reviveDeadPlayersBetweenWaves = true;
         [SerializeField, Range(0.05f, 1f)] private float reviveHealthFraction = 0.5f;
+
+        [Header("Defend core (temporary balancing values)")]
+        [SerializeField, Min(0f)] private float respawnSeconds = 5f;
+        [Tooltip("Distance from the core to each of the four enemy gates.")]
+        [SerializeField, Min(0.5f)] private float gateDistance = 3f;
+        [Tooltip("Random spread around a gate point where enemies appear.")]
+        [SerializeField, Min(0f)] private float gateSpread = 0.3f;
 
         [Header("Loot")]
         [SerializeField] private NetworkObject goldDropPrefab;
@@ -86,6 +94,9 @@ namespace Gameplay.Data
         public SkillUnlockSchedule SkillSchedule => skillSchedule;
         public bool ReviveDeadPlayersBetweenWaves => reviveDeadPlayersBetweenWaves;
         public float ReviveHealthFraction => reviveHealthFraction;
+        public float RespawnSeconds => respawnSeconds;
+        public float GateDistance => gateDistance;
+        public float GateSpread => gateSpread;
         public NetworkObject GoldDropPrefab => goldDropPrefab;
         public NetworkObject FragmentDropPrefab => fragmentDropPrefab;
         public NetworkObject EquipmentDropPrefab => equipmentDropPrefab;
