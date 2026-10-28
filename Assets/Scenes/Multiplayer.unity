@@ -2260,7 +2260,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f0c3d5e8a2147b9c4d3e2f1a0b9c8d7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  playerPrefab: {fileID: 2155963776977136734, guid: 93f949592921d45de8e6e988b4bc49a2, type: 3}
+  prefabCatalog: {fileID: 11400000, guid: fe3e363bcb854fee9a909e35a3c182e7, type: 2}
   spawnPoints:
   - {fileID: 1900001001}
   - {fileID: 1900001003}

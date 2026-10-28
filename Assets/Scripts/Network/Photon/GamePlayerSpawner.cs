@@ -5,11 +5,14 @@ namespace Network.Photon
 {
     /// <summary>
     /// Spawns one NetworkObject character per occupied lobby slot in GameScene.
+    /// The prefab is chosen by the player's class from a shared PlayerPrefabCatalog asset, and the backend's
+    /// combat stats are written into PlayerServerStats before the object spawns.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GamePlayerSpawner : NetworkBehaviour
     {
-        [SerializeField] private NetworkObject playerPrefab;
+        [Tooltip("Prefab nhân vật theo hệ (Assets/GameData/Players/PlayerPrefabCatalog), dùng chung giữa các scene.")]
+        [SerializeField] private PlayerPrefabCatalog prefabCatalog;
         [SerializeField] private Transform[] spawnPoints = new Transform[LobbyManager.MaxPlayers];
         [SerializeField] private Vector3[] fallbackSpawnOffsets =
         {
@@ -100,11 +103,13 @@ namespace Network.Photon
                 }
 
                 Vector3 spawnPosition = GetSpawnPosition(slotIndex);
+                int characterId = player.CharacterId;
                 NetworkObject spawnedObject = Runner.Spawn(
-                    playerPrefab,
+                    prefabCatalog.Get(player.CharacterClass),
                     spawnPosition,
                     Quaternion.identity,
-                    player.PlayerRef);
+                    player.PlayerRef,
+                    (runner, obj) => ApplyServerStats(obj, characterId));
 
                 if (spawnedObject == null)
                 {
@@ -135,19 +140,39 @@ namespace Network.Photon
             return true;
         }
 
+        /// <summary>
+        /// Writes the backend's combat stats (base + equipment) before the object spawns, so every peer applies them
+        /// in Spawned(). Without stats (backend error, local test) the character keeps the prefab's stats.
+        /// </summary>
+        private static void ApplyServerStats(NetworkObject obj, int characterId)
+        {
+            var bootstrap = DedicatedServerBootstrap.Active;
+            if (bootstrap == null || !bootstrap.TryGetCombatSnapshot(characterId, out var snapshot))
+            {
+                Debug.LogWarning($"[SPAWN] No backend stats for character {characterId}; using prefab stats.");
+                return;
+            }
+
+            var serverStats = obj.GetComponent<PlayerServerStats>();
+            if (serverStats == null)
+            {
+                Debug.LogWarning($"[SPAWN] {obj.name} has no PlayerServerStats; backend stats are not applied.", obj);
+                return;
+            }
+
+            serverStats.ServerApply(snapshot.Stats);
+        }
+
         public bool ValidateConfiguration(out string error)
         {
-            if (playerPrefab == null)
+            if (prefabCatalog == null)
             {
-                error = "Player prefab is not assigned on GamePlayerSpawner.";
+                error = "Prefab Catalog is not assigned on GamePlayerSpawner.";
                 return false;
             }
 
-            if (playerPrefab.GetComponent<NetworkObject>() == null)
-            {
-                error = "Assigned player prefab does not contain a NetworkObject.";
+            if (!prefabCatalog.Validate(out error))
                 return false;
-            }
 
             if ((spawnPoints == null || spawnPoints.Length < LobbyManager.MaxPlayers)
                 && (fallbackSpawnOffsets == null || fallbackSpawnOffsets.Length < LobbyManager.MaxPlayers))

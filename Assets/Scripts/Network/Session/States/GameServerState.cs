@@ -47,6 +47,19 @@ namespace Network.Session.States
             client.MemSend(MessageTag.MatchStarted, new MatchEventMessage { MatchId = matchId });
         }
 
+        /// <summary>
+        /// Hỏi backend chỉ số chiến đấu của nhân vật <paramref name="characterId"/> trong phòng <paramref name="matchId"/>.
+        /// Backend trả lời bằng <see cref="CombatSnapshotResult"/> cùng tag (xử lý trong <see cref="Handle"/>).
+        /// </summary>
+        public void RequestCombatSnapshot(string matchId, int characterId)
+        {
+            client.MemSend(MessageTag.GetCombatSnapshot, new CombatSnapshotRequest
+            {
+                MatchId = matchId ?? string.Empty,
+                CharacterId = characterId,
+            });
+        }
+
         public void ReportClosed(string matchId)
         {
             client.MemSend(MessageTag.MatchClosed, new MatchEventMessage { MatchId = matchId });
@@ -54,19 +67,30 @@ namespace Network.Session.States
 
         public void Handle(Message<MessageTag> message)
         {
-            if (message.Tag != MessageTag.AssignMatch)
-            {
-                return;
-            }
-
-            var assignment = message.Reader.MemRead<AssignMatchMessage>();
-            if (assignment == null)
-            {
-                return;
-            }
-
             var manager = client.Manager;
-            manager.Invoke(() => manager.RaiseAssignMatch(assignment));
+            switch (message.Tag)
+            {
+                case MessageTag.AssignMatch:
+                {
+                    var assignment = message.Reader.MemRead<AssignMatchMessage>();
+                    if (assignment != null)
+                    {
+                        manager.Invoke(() => manager.RaiseAssignMatch(assignment));
+                    }
+
+                    break;
+                }
+                case MessageTag.GetCombatSnapshot:
+                {
+                    var result = message.Reader.MemRead<CombatSnapshotResult>();
+                    if (result != null)
+                    {
+                        manager.Invoke(() => manager.RaiseCombatSnapshot(result));
+                    }
+
+                    break;
+                }
+            }
         }
 
         public void OnLeave()
