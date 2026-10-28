@@ -230,6 +230,7 @@ namespace Network.Photon
                 player.Controller.ServerTeleport(core.Position + offset);
                 player.Controller.Vitals.TryRevive(config.ReviveHealthFraction);
                 player.RespawnTimer = TickTimer.None;
+                player.SpawnProtection = TickTimer.CreateFromSeconds(Runner, config.RespawnProtectionSeconds);
             }
         }
 

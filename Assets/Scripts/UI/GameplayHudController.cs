@@ -123,7 +123,7 @@ namespace Gameplay.UI
         private void UpdateTarget()
         {
             EnemyController target = TargetSelection.Selected;
-            bool visible = target != null && target.IsAlive;
+            bool visible = target != null && target.Object != null && target.Object.IsValid && target.IsAlive;
             SetActive(targetRoot, visible);
             if (!visible)
                 return;

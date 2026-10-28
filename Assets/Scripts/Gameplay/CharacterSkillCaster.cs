@@ -380,10 +380,10 @@ namespace Gameplay
             CharacterVitals preferred = PreferredTarget;
             float sqrDistance = float.PositiveInfinity;
             bool exists = false;
-            if (preferred != null)
+            if (preferred != null && preferred.Object != null && preferred.Object.IsValid)
             {
                 // Enemy colliders live on child objects; use the ones the skill can target.
-                preferred.transform.root.GetComponentsInChildren(false, PreferredColliders);
+                preferred.Object.transform.GetComponentsInChildren(false, PreferredColliders);
                 foreach (Collider2D body in PreferredColliders)
                 {
                     if (!body.enabled || (skill.TargetLayers.value & (1 << body.gameObject.layer)) == 0)

@@ -39,6 +39,10 @@ namespace Network.Photon
         [Networked]
         public TickTimer RespawnTimer { get; set; }
 
+        /// <summary>Defend-core mode: enemies ignore this player while it runs (set on respawn).</summary>
+        [Networked]
+        public TickTimer SpawnProtection { get; set; }
+
         private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
         private readonly byte[] _skillLevelBuffer = new byte[SkillProgressionRules.SkillSlotCount];
 

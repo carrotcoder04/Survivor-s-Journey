@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using Network.Photon;
 using UnityEngine;
@@ -19,6 +20,8 @@ namespace Gameplay
         [SerializeField] private SpriteRenderer marker;
 
         private static readonly Collider2D[] PickBuffer = new Collider2D[16];
+        private static readonly List<RaycastResult> UiHits = new List<RaycastResult>();
+        private static PointerEventData UiPointer;
 
         public static EnemyController Selected { get; private set; }
 
@@ -35,7 +38,8 @@ namespace Gameplay
             if (TryGetTap(out Vector2 screenPoint))
                 Select(PickEnemy(screenPoint));
 
-            if (Selected != null && (!Selected.IsAlive || Selected.Object == null || !Selected.Object.IsValid))
+            // Object validity first: networked state must not be read after despawn.
+            if (Selected != null && (Selected.Object == null || !Selected.Object.IsValid || !Selected.IsAlive))
                 Select(null);
 
             UpdateMarker();
@@ -44,29 +48,38 @@ namespace Gameplay
         private static bool TryGetTap(out Vector2 screenPoint)
         {
             screenPoint = default;
-            EventSystem eventSystem = EventSystem.current;
             for (int index = 0; index < Input.touchCount; index++)
             {
                 Touch touch = Input.GetTouch(index);
-                if (touch.phase != TouchPhase.Began)
-                    continue;
-
-                // Joystick, skill buttons and other HUD widgets never change the selection.
-                if (eventSystem != null && eventSystem.IsPointerOverGameObject(touch.fingerId))
+                if (touch.phase != TouchPhase.Began || IsOverUi(touch.position))
                     continue;
 
                 screenPoint = touch.position;
                 return true;
             }
 
-            if (Input.touchCount > 0 || !Input.GetMouseButtonDown(0))
-                return false;
-
-            if (eventSystem != null && eventSystem.IsPointerOverGameObject())
+            if (Input.touchCount > 0 || !Input.GetMouseButtonDown(0) || IsOverUi(Input.mousePosition))
                 return false;
 
             screenPoint = Input.mousePosition;
             return true;
+        }
+
+        /// <summary>
+        /// Joystick, skill buttons and other HUD widgets never change the selection. Raycasts the UI
+        /// directly: IsPointerOverGameObject(fingerId) is unreliable for touches on their Began frame.
+        /// </summary>
+        private static bool IsOverUi(Vector2 screenPoint)
+        {
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
+                return false;
+
+            UiPointer ??= new PointerEventData(eventSystem);
+            UiPointer.position = screenPoint;
+            UiHits.Clear();
+            eventSystem.RaycastAll(UiPointer, UiHits);
+            return UiHits.Count > 0;
         }
 
         private EnemyController PickEnemy(Vector2 screenPoint)

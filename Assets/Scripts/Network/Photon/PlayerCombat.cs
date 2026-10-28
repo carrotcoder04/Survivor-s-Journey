@@ -179,11 +179,10 @@ namespace Network.Photon
             bool isDead = characterVitals != null && characterVitals.IsDead;
             bool cancelAim = hasInput && input.Buttons.IsSet((int)PlayerInputButton.CancelAim);
             if (hasInput)
-            {
                 TrackAim(input);
-                if (skillCaster != null)
-                    skillCaster.PreferredTarget = ResolveSelectedTarget(input.Target);
-            }
+            // Cleared on input-less ticks so a deselected or despawned enemy is never kept.
+            if (skillCaster != null)
+                skillCaster.PreferredTarget = hasInput ? ResolveSelectedTarget(input.Target) : null;
 
             if (_cancelledSlot >= 0 && hasInput && !input.Buttons.IsSet(_cancelledSlot))
                 _cancelledSlot = -1;

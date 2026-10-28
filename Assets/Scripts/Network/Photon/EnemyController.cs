@@ -253,6 +253,10 @@ namespace Network.Photon
                 if (playerVitals == null || playerVitals.IsDead || !SkillTargetResolver.IsHostile(vitals, playerVitals))
                     continue;
 
+                // Freshly respawned players next to a besieged core are ignored for a moment.
+                if (player.SpawnProtection.IsRunning && !player.SpawnProtection.Expired(Runner))
+                    continue;
+
                 CandidateVitals.Add(playerVitals);
                 CandidatePositions.Add(playerVitals.transform.position);
             }

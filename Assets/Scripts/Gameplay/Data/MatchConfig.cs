@@ -56,6 +56,8 @@ namespace Gameplay.Data
         [SerializeField, Min(0.5f)] private float gateDistance = 3f;
         [Tooltip("Random spread around a gate point where enemies appear.")]
         [SerializeField, Min(0f)] private float gateSpread = 0.3f;
+        [Tooltip("After respawning next to the core, enemies ignore the player for this long.")]
+        [SerializeField, Min(0f)] private float respawnProtectionSeconds = 3f;
 
         [Header("Loot")]
         [SerializeField] private NetworkObject goldDropPrefab;
@@ -97,6 +99,7 @@ namespace Gameplay.Data
         public float RespawnSeconds => respawnSeconds;
         public float GateDistance => gateDistance;
         public float GateSpread => gateSpread;
+        public float RespawnProtectionSeconds => respawnProtectionSeconds;
         public NetworkObject GoldDropPrefab => goldDropPrefab;
         public NetworkObject FragmentDropPrefab => fragmentDropPrefab;
         public NetworkObject EquipmentDropPrefab => equipmentDropPrefab;
