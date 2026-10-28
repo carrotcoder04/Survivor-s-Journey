@@ -1,3 +1,4 @@
+using Data.Models;
 using MemoryPack;
 
 namespace Network.Messages
@@ -55,5 +56,55 @@ namespace Network.Messages
     public partial class MatchEventMessage
     {
         public string MatchId { get; set; } = string.Empty;
+    }
+
+    // Khớp SurvivalsJourneyServer (GameServerMessages, Game/Stats/CharacterCombatSnapshot), cùng thứ tự field.
+
+    /// <summary>Dedicated Server hỏi chỉ số chiến đấu của nhân vật đang ở trong phòng (MessageTag.GetCombatSnapshot).</summary>
+    [MemoryPackable]
+    public partial class CombatSnapshotRequest
+    {
+        public string MatchId { get; set; } = string.Empty;
+        public int CharacterId { get; set; }
+    }
+
+    /// <summary>
+    /// Trả lời MessageTag.GetCombatSnapshot. Success = false (Snapshot null) khi phòng không khớp, nhân vật
+    /// không thuộc phòng hoặc không tìm thấy: khi đó dùng chỉ số mặc định của prefab.
+    /// </summary>
+    [MemoryPackable]
+    public partial class CombatSnapshotResult : Result
+    {
+        public string MatchId { get; set; } = string.Empty;
+        public int CharacterId { get; set; }
+        public CharacterCombatSnapshot Snapshot { get; set; }
+    }
+
+    /// <summary>Dữ liệu chiến đấu của nhân vật do backend tính, chỉ đọc.</summary>
+    [MemoryPackable]
+    public partial class CharacterCombatSnapshot
+    {
+        public int CharId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int Level { get; set; }
+
+        /// <summary>Chỉ số cuối cùng: chỉ số gốc cộng đồ đang mặc (đã tính cấp nâng cấp). Không cộng đồ thêm lần nữa.</summary>
+        public CharacterStats Stats { get; set; } = new CharacterStats();
+
+        /// <summary>Đồ đang mặc, chỉ để hiển thị (model vũ khí, hiệu ứng).</summary>
+        public EquippedItemInfo[] Equipment { get; set; } = System.Array.Empty<EquippedItemInfo>();
+
+        public System.DateTime CreatedAt { get; set; }
+    }
+
+    [MemoryPackable]
+    public partial class EquippedItemInfo
+    {
+        public EquipSlot Slot { get; set; }
+        public uint ItemId { get; set; }
+        public ushort TemplateId { get; set; }
+
+        /// <summary>Cấp nâng cấp (+N).</summary>
+        public ushort Level { get; set; }
     }
 }

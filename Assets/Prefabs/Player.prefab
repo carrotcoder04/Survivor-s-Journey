@@ -45,6 +45,7 @@ GameObject:
   - component: {fileID: 5104907169252926623}
   - component: {fileID: 3664470599366144519}
   - component: {fileID: 777000000000000006}
+  - component: {fileID: 691333510348557666}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -89,6 +90,7 @@ MonoBehaviour:
   NestedObjects: []
   NetworkedBehaviours:
   - {fileID: 4242747254082833857}
+  - {fileID: 691333510348557666}
   - {fileID: 5294093330037567225}
   - {fileID: 3206180817199548605}
   - {fileID: 777000000000000004}
@@ -218,6 +220,19 @@ MonoBehaviour:
   stats: {fileID: 777000000000000003}
   vitals: {fileID: 777000000000000004}
   skillCaster: {fileID: 777000000000000005}
+--- !u!114 &691333510348557666
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 396367440014685644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b54802ba7e55c40b5ac65ec64ec6b59e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  characterStats: {fileID: 0}
 --- !u!1 &870000000000000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -490,7 +505,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 97ff19d50c299cc45be4dc3eba32f42f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  characterStats: {fileID: 0}
 --- !u!1 &870000000000000501
 GameObject:
   m_ObjectHideFlags: 0

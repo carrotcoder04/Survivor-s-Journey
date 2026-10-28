@@ -15,6 +15,9 @@ namespace Network
         /// <summary>Backend giao một phòng cho server này.</summary>
         public event Action<AssignMatchMessage> OnAssignMatch;
 
+        /// <summary>Backend trả chỉ số chiến đấu của một nhân vật (trả lời <see cref="RequestCombatSnapshot"/>).</summary>
+        public event Action<CombatSnapshotResult> OnCombatSnapshot;
+
         /// <summary>Đã đăng nhập với vai trò Dedicated Server (Client đang ở GameServerState).</summary>
         public bool IsGameServer => IsReady && Client.State is GameServerState;
 
@@ -47,6 +50,15 @@ namespace Network
             }
         }
 
+        /// <summary>Hỏi backend chỉ số chiến đấu của nhân vật trong phòng. Kết quả về qua <see cref="OnCombatSnapshot"/>.</summary>
+        public void RequestCombatSnapshot(string matchId, int characterId)
+        {
+            if (IsReady && Client.State is GameServerState state)
+            {
+                state.RequestCombatSnapshot(matchId, characterId);
+            }
+        }
+
         public void ReportMatchClosed(string matchId)
         {
             if (IsReady && Client.State is GameServerState state)
@@ -59,11 +71,17 @@ namespace Network
         {
             OnServerLoginResult = null;
             OnAssignMatch = null;
+            OnCombatSnapshot = null;
         }
 
         internal void RaiseServerLoginResult(ServerLoginResult result)
         {
             OnServerLoginResult?.Invoke(result);
+        }
+
+        internal void RaiseCombatSnapshot(CombatSnapshotResult result)
+        {
+            OnCombatSnapshot?.Invoke(result);
         }
 
         internal void RaiseAssignMatch(AssignMatchMessage assignment)

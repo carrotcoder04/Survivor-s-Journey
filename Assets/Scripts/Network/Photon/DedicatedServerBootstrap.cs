@@ -34,6 +34,10 @@ namespace Network.Photon
         private float _nextLoginAt;
         private Coroutine _emptyRoomCoroutine;
 
+        // Chỉ số backend trả cho trận hiện tại, theo CharacterId; và các id đã hỏi (đang chờ hoặc đã có).
+        private readonly Dictionary<int, CharacterCombatSnapshot> _combatSnapshots = new Dictionary<int, CharacterCombatSnapshot>();
+        private readonly HashSet<int> _requestedSnapshots = new HashSet<int>();
+
         public static DedicatedServerBootstrap Active { get; private set; }
 
         /// <summary>The room this server is running, or null when idle.</summary>
@@ -82,6 +86,7 @@ namespace Network.Photon
 
             _network.OnServerLoginResult += HandleLoginResult;
             _network.OnAssignMatch += HandleAssignMatch;
+            _network.OnCombatSnapshot += HandleCombatSnapshot;
             Debug.Log($"[SERVER] Dedicated server mode. Waiting for backend login as '{DedicatedServerLaunchOptions.ServerName}'.");
         }
 
@@ -109,6 +114,7 @@ namespace Network.Photon
             {
                 _network.OnServerLoginResult -= HandleLoginResult;
                 _network.OnAssignMatch -= HandleAssignMatch;
+                _network.OnCombatSnapshot -= HandleCombatSnapshot;
             }
         }
 
@@ -307,6 +313,53 @@ namespace Network.Photon
             }
 
             _network?.ReportMatchPlayers(_currentMatch.MatchId, leaderId, characterIds.ToArray());
+            RequestMissingCombatSnapshots(characterIds);
+        }
+
+        /// <summary>
+        /// Hỏi backend chỉ số của các nhân vật chưa có trong <see cref="_combatSnapshots"/>.
+        /// Gọi ở cuối <see cref="HandleServerPlayersChanged"/>, sau ReportMatchPlayers.
+        /// </summary>
+        private void RequestMissingCombatSnapshots(IReadOnlyList<int> characterIds)
+        {
+            if (_currentMatch == null || _network == null)
+                return;
+
+            foreach (int characterId in characterIds)
+            {
+                if (_requestedSnapshots.Add(characterId))
+                    _network.RequestCombatSnapshot(_currentMatch.MatchId, characterId);
+            }
+        }
+
+        /// <summary>
+        /// Nhận chỉ số từ backend (đăng ký vào _network.OnCombatSnapshot trong Start, gỡ trong OnDestroy).
+        /// Bỏ qua kết quả của trận khác; Success thì lưu vào <see cref="_combatSnapshots"/>.
+        /// </summary>
+        private void HandleCombatSnapshot(CombatSnapshotResult result)
+        {
+            if (_currentMatch == null || !string.Equals(result.MatchId, _currentMatch.MatchId, StringComparison.Ordinal))
+                return;
+
+            if (result.Success && result.Snapshot != null)
+            {
+                _combatSnapshots[result.CharacterId] = result.Snapshot;
+                Debug.Log($"[SERVER] Combat stats for character {result.CharacterId} received.");
+                return;
+            }
+
+            // Cho phép hỏi lại khi người chơi vào lại phòng; trong lúc đó nhân vật dùng chỉ số của prefab.
+            _requestedSnapshots.Remove(result.CharacterId);
+            Debug.LogWarning($"[SERVER] Backend has no combat stats for character {result.CharacterId}; using prefab stats.");
+        }
+
+        /// <summary>
+        /// Chỉ số backend tính cho nhân vật trong trận hiện tại. False khi chưa về hoặc backend từ chối.
+        /// GamePlayerSpawner gọi hàm này lúc spawn người chơi.
+        /// </summary>
+        public bool TryGetCombatSnapshot(int characterId, out CharacterCombatSnapshot snapshot)
+        {
+            return _combatSnapshots.TryGetValue(characterId, out snapshot);
         }
 
         private void HandleServerBecameEmpty()
@@ -346,6 +399,8 @@ namespace Network.Photon
         private void ClearCurrentMatch()
         {
             StopEmptyRoomTimer();
+            _combatSnapshots.Clear();
+            _requestedSnapshots.Clear();
             _currentMatch = null;
             _currentMatchReady = false;
             _hasEverAcceptedClient = false;

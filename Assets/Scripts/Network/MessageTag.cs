@@ -43,6 +43,8 @@ namespace Network
         MatchPlayers = 83,
         MatchStarted = 84,
         MatchClosed = 85,
+        /// <summary>Dedicated Server hỏi backend chỉ số chiến đấu của một nhân vật trong phòng. Request và response dùng chung tag.</summary>
+        GetCombatSnapshot = 86,
 
         // GameState: shop. Request và response dùng chung tag.
         GetShop = 90,

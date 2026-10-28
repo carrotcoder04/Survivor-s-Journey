@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Gameplay.Stats
@@ -13,6 +14,7 @@ namespace Gameplay.Stats
         [SerializeField] private CharacterStatProfile profile;
 
         private CharacterStatSet _runtimeSet;
+        private BaseValueProvider _baseValues;
 
         public CharacterStatProfile Profile => profile;
 
@@ -64,18 +66,80 @@ namespace Gameplay.Stats
             return _runtimeSet.RemoveModifiersFromSource(sourceId);
         }
 
+        /// <summary>
+        /// Thay chỉ số gốc lấy từ <see cref="Profile"/> bằng chỉ số backend gửi (gốc + trang bị). Stat không có trong
+        /// <paramref name="values"/> (ví dụ ManaRegen) vẫn lấy từ profile; modifier trong trận vẫn cộng lên trên.
+        /// Gọi trên mọi máy (server và client) để chỉ số giống nhau, xem PlayerServerStats.
+        /// </summary>
+        public void SetBaseValues(IReadOnlyDictionary<CharacterStatId, float> values)
+        {
+            EnsureInitialized();
+            _baseValues.Overrides.Clear();
+            if (values != null)
+            {
+                foreach (var pair in values)
+                    _baseValues.Overrides[pair.Key] = pair.Value;
+            }
+
+            RaiseAllChanged();
+        }
+
+        /// <summary>Bỏ chỉ số backend, quay về dùng <see cref="Profile"/>.</summary>
+        public void ClearBaseValues()
+        {
+            EnsureInitialized();
+            if (_baseValues.Overrides.Count == 0)
+                return;
+
+            _baseValues.Overrides.Clear();
+            RaiseAllChanged();
+        }
+
         private void EnsureInitialized()
         {
             if (_runtimeSet != null)
                 return;
 
-            _runtimeSet = new CharacterStatSet(profile, CharacterStatDefaults.Get);
+            _baseValues = new BaseValueProvider(profile);
+            _runtimeSet = new CharacterStatSet(_baseValues, CharacterStatDefaults.Get);
             _runtimeSet.Changed += OnRuntimeStatChanged;
         }
 
         private void OnRuntimeStatChanged(CharacterStatId statId)
         {
             StatChanged?.Invoke(statId);
+        }
+
+        private void RaiseAllChanged()
+        {
+            _runtimeSet.InvalidateAll();
+            foreach (CharacterStatId statId in Enum.GetValues(typeof(CharacterStatId)))
+                StatChanged?.Invoke(statId);
+        }
+
+        /// <summary>Chỉ số gốc: giá trị đã SetBaseValues trước, không có thì lấy từ profile.</summary>
+        private sealed class BaseValueProvider : ICharacterStatBaseValueProvider
+        {
+            private readonly CharacterStatProfile _profile;
+
+            public BaseValueProvider(CharacterStatProfile profile)
+            {
+                _profile = profile;
+            }
+
+            public Dictionary<CharacterStatId, float> Overrides { get; } = new Dictionary<CharacterStatId, float>();
+
+            public bool TryGetBaseValue(CharacterStatId statId, out float value)
+            {
+                if (Overrides.TryGetValue(statId, out value))
+                    return true;
+
+                if (_profile != null)
+                    return _profile.TryGetBaseValue(statId, out value);
+
+                value = 0f;
+                return false;
+            }
         }
     }
 }
