@@ -44,7 +44,18 @@ trụ; mỗi đợt thường là một loại quái khác nhau; qua đợt 20 �
 - Mỗi tick (đang trong trận): `DefenseCore.Current != null && DefenseCore.Current.Vitals.IsDead` → `FinishMatch(Defeat)`.
 - Có trụ → **bỏ** `AreAllPlayersDead()` → Defeat. Scene không có trụ → giữ luật cũ (cả đội chết = thua).
 - Victory sau đợt 20: giữ nguyên.
-- `PickSpawnPosition`: tâm sinh quái = vị trí trụ (thay vì trung bình người chơi). Không có trụ → giữ cách cũ.
+- Không có trụ → sinh quái theo cách cũ.
+
+## C2. Cửa ra quái (Đông/Tây/Nam/Bắc)
+
+- 4 cửa cố định: Bắc/Đông/Nam/Tây, cách trụ `gateDistance` (`MatchConfig`, TEMP 3.0), quái sinh lệch ngẫu
+  nhiên ±`gateSpread` (TEMP 0.3) quanh điểm cửa.
+- Khi bắt đầu đợt 1, server bốc ngẫu nhiên **N cửa = số người chơi lúc đó** (kẹp 1..4). Dùng cố định cả trận.
+  Lưu vào `[Networked]` bitmask `ActiveGates` để client biết (sau này hiện mũi tên/hiệu ứng cửa).
+- **Mỗi cửa đang mở sinh đủ danh sách quái của đợt** (2 người = 2 cửa = gấp đôi quái, kể cả boss/mini boss:
+  mỗi cửa 1 con). `maxAliveEnemies` vẫn giới hạn tổng.
+- Luật thuần test được: `SpawnGateRules.PickGates(playerCount, random)` → bitmask; `GetGatePosition(gate, center, distance)`.
+- `BossId` hiện chỉ giữ 1 boss cho HUD: giữ boss sinh đầu tiên (HUD vẫn hiện 1 thanh máu boss).
 
 ## D. Hồi sinh — `MatchDirector` + `MatchConfig`
 
@@ -82,7 +93,7 @@ trụ; mỗi đợt thường là một loại quái khác nhau; qua đợt 20 �
 ## F. Kiểm thử
 
 - EditMode test (`Assets/Tests`): `EnemyTargetRules` — người trong bán kính / ngoài bán kính / trụ chết /
-  nhiều người chọn gần nhất.
+  nhiều người chọn gần nhất. `SpawnGateRules` — 1..4 người ra đúng số cửa khác nhau, >4 kẹp về 4, vị trí 4 hướng.
 - `MatchConfig.Validate` chạy qua menu `Validate Match Config` sau khi setup: 0 lỗi.
 - Play test scene Multiplayer (host 1 người): trụ có máu, quái đi về trụ, đứng gần bị quái đánh, chết hồi
   sau 5s, để trụ vỡ → Defeat.
