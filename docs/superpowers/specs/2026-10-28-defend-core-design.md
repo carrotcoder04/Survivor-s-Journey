@@ -55,7 +55,29 @@ trụ; mỗi đợt thường là một loại quái khác nhau; qua đợt 20 �
 - **Mỗi cửa đang mở sinh đủ danh sách quái của đợt** (2 người = 2 cửa = gấp đôi quái, kể cả boss/mini boss:
   mỗi cửa 1 con). `maxAliveEnemies` vẫn giới hạn tổng.
 - Luật thuần test được: `SpawnGateRules.PickGates(playerCount, random)` → bitmask; `GetGatePosition(gate, center, distance)`.
-- `BossId` hiện chỉ giữ 1 boss cho HUD: giữ boss sinh đầu tiên (HUD vẫn hiện 1 thanh máu boss).
+- HUD boss tự động bị bỏ (xem mục G); `BossId` trong director xoá nếu không còn chỗ nào dùng.
+
+## G. Chọn quái (click/tap) + khung máu góc trên phải
+
+**Client (chỉ người chọn thấy):**
+- `TargetSelection` (mới, gắn cạnh `FusionInputCollector` trên client local): click/tap trong world
+  (bỏ qua khi con trỏ đang trên UI — `EventSystem.IsPointerOverGameObject`, kể cả joystick/nút skill) →
+  `Physics2D.OverlapPoint` lấy `EnemyController` còn sống.
+  - Trúng quái → chọn con đó (chọn con khác thì chuyển sang).
+  - Trúng chỗ trống → bỏ chọn.
+  - Quái đang chọn chết/biến mất → tự bỏ chọn.
+- `GameplayHudController`: thay khối Boss bằng khối **Target** ở góc trên phải: tên (+ "BOSS"/"MINI BOSS"/
+  "TINH ANH" theo tier) và thanh máu `HealthRatio` của quái đang chọn. Không chọn → ẩn.
+  Dùng lại GameObject `bossRoot`/text/fill hiện có, đổi tên field thành `targetRoot`… và dời anchor lên
+  góc trên phải trong `BuildHud` của setup tool.
+- Đánh dấu quái đang chọn trong world: vòng tròn đơn giản dưới chân (SpriteRenderer local, không mạng).
+
+**Ưu tiên đánh (server-authoritative):**
+- `NetworkPlayerInput` thêm `NetworkId Target` (default = không chọn). `TargetSelection` ghi id vào input mỗi tick.
+- `CharacterSkillCaster` khi đòn **thường** (`SkillTargeting` đơn mục tiêu, không phải AllInRadius) resolve mục tiêu:
+  nếu `Target` hợp lệ, còn sống, thù địch và nằm trong `HitRadius` quanh tâm đánh → đánh con đó;
+  không thì rơi về `ResolveClosest` như cũ. Skill AoE không đổi.
+- Nhân vật không tự chạy tới quái đang chọn (ngoài phạm vi).
 
 ## D. Hồi sinh — `MatchDirector` + `MatchConfig`
 
@@ -93,7 +115,8 @@ trụ; mỗi đợt thường là một loại quái khác nhau; qua đợt 20 �
 ## F. Kiểm thử
 
 - EditMode test (`Assets/Tests`): `EnemyTargetRules` — người trong bán kính / ngoài bán kính / trụ chết /
-  nhiều người chọn gần nhất. `SpawnGateRules` — 1..4 người ra đúng số cửa khác nhau, >4 kẹp về 4, vị trí 4 hướng.
+  nhiều người chọn gần nhất. Luật chọn mục tiêu đòn thường (đang chọn trong tầm / ngoài tầm / đã chết →
+  gần nhất) tách thành hàm thuần để test. `SpawnGateRules` — 1..4 người ra đúng số cửa khác nhau, >4 kẹp về 4, vị trí 4 hướng.
 - `MatchConfig.Validate` chạy qua menu `Validate Match Config` sau khi setup: 0 lỗi.
 - Play test scene Multiplayer (host 1 người): trụ có máu, quái đi về trụ, đứng gần bị quái đánh, chết hồi
   sau 5s, để trụ vỡ → Defeat.
