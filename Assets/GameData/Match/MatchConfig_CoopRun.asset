@@ -16,38 +16,38 @@ MonoBehaviour:
   - kind: 0
     spawns:
     - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 6
+      count: 5
     spawnInterval: 0.6
     healthMultiplier: 1
     damageMultiplier: 1
     completionExperience: 25
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 8
+    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
+      count: 6
     spawnInterval: 0.6
     healthMultiplier: 1.1
     damageMultiplier: 1.05
     completionExperience: 30
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 10
+    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
+      count: 7
     spawnInterval: 0.6
     healthMultiplier: 1.2
     damageMultiplier: 1.1
     completionExperience: 35
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 12
+    - enemy: {fileID: 11400000, guid: ae7e9a9ee12407941b9d20e3d660be79, type: 2}
+      count: 8
     spawnInterval: 0.6
     healthMultiplier: 1.3
     damageMultiplier: 1.15
     completionExperience: 40
   - kind: 1
     spawns:
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
+    - enemy: {fileID: 11400000, guid: ae7e9a9ee12407941b9d20e3d660be79, type: 2}
       count: 6
     - enemy: {fileID: 11400000, guid: 6b07638d473d95a4ea92995e97f2e73e, type: 2}
       count: 1
@@ -57,47 +57,39 @@ MonoBehaviour:
     completionExperience: 45
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 6
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: 6a561ab492bfbd140a20f0be575f10c7, type: 2}
+      count: 10
     spawnInterval: 0.6
     healthMultiplier: 1.5
     damageMultiplier: 1.25
     completionExperience: 50
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 8
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: d47984b8bb3153f4fbed46925b04c9f4, type: 2}
+      count: 11
     spawnInterval: 0.6
     healthMultiplier: 1.6
     damageMultiplier: 1.3
     completionExperience: 55
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 10
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: c49a63e8c7ecd4740aa58910d22c45a8, type: 2}
+      count: 12
     spawnInterval: 0.6
     healthMultiplier: 1.7
     damageMultiplier: 1.35
     completionExperience: 60
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 12
-    - enemy: {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: da6a7c66512d36d4cba4352aaac1070c, type: 2}
+      count: 13
     spawnInterval: 0.6
     healthMultiplier: 1.8
     damageMultiplier: 1.4
     completionExperience: 65
   - kind: 2
     spawns:
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
+    - enemy: {fileID: 11400000, guid: da6a7c66512d36d4cba4352aaac1070c, type: 2}
       count: 6
     - enemy: {fileID: 11400000, guid: 0794d29f0ad6fa246b9669d17f214d78, type: 2}
       count: 1
@@ -107,48 +99,40 @@ MonoBehaviour:
     completionExperience: 70
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 8
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: 7741ea5dd057d3b4aafa93bd7fec3312, type: 2}
+      count: 15
     spawnInterval: 0.6
     healthMultiplier: 2
     damageMultiplier: 1.5
     completionExperience: 75
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 10
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: 9acf50f956a5f0d45af3c797c186af8b, type: 2}
+      count: 16
     spawnInterval: 0.6
     healthMultiplier: 2.1
     damageMultiplier: 1.55
     completionExperience: 80
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 12
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: 7ca4b1270cda0fc41983904fbe375bf7, type: 2}
+      count: 17
     spawnInterval: 0.6
     healthMultiplier: 2.2
     damageMultiplier: 1.6
     completionExperience: 85
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 14
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: f9b01ce4837c62545a48f4d7b92ae13c, type: 2}
+      count: 18
     spawnInterval: 0.6
     healthMultiplier: 2.3
     damageMultiplier: 1.65
     completionExperience: 90
   - kind: 1
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 8
+    - enemy: {fileID: 11400000, guid: f9b01ce4837c62545a48f4d7b92ae13c, type: 2}
+      count: 6
     - enemy: {fileID: 11400000, guid: d251e51213808a442be32716cb8c05b8, type: 2}
       count: 1
     spawnInterval: 0.6
@@ -157,68 +141,40 @@ MonoBehaviour:
     completionExperience: 95
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 12
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 6
-    - enemy: {fileID: 11400000, guid: 632249ca3f1bcd0438a11f712bb42df8, type: 2}
-      count: 2
-    - enemy: {fileID: 11400000, guid: d9152e8b2bba1a749ae8124e59b9d073, type: 2}
-      count: 1
+    - enemy: {fileID: 11400000, guid: c2da6854679cbc040a861d52c1fb67dd, type: 2}
+      count: 20
     spawnInterval: 0.45
     healthMultiplier: 2.5
     damageMultiplier: 1.75
     completionExperience: 100
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 14
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 6
-    - enemy: {fileID: 11400000, guid: 632249ca3f1bcd0438a11f712bb42df8, type: 2}
-      count: 3
-    - enemy: {fileID: 11400000, guid: d9152e8b2bba1a749ae8124e59b9d073, type: 2}
-      count: 2
+    - enemy: {fileID: 11400000, guid: de0c1d3a48f42764f8141f52f6f42ce4, type: 2}
+      count: 21
     spawnInterval: 0.45
     healthMultiplier: 2.6
     damageMultiplier: 1.8
     completionExperience: 105
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 16
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 6
-    - enemy: {fileID: 11400000, guid: 632249ca3f1bcd0438a11f712bb42df8, type: 2}
-      count: 4
-    - enemy: {fileID: 11400000, guid: d9152e8b2bba1a749ae8124e59b9d073, type: 2}
-      count: 3
+    - enemy: {fileID: 11400000, guid: 16a920f8c213a4641a743f1114eed732, type: 2}
+      count: 22
     spawnInterval: 0.45
     healthMultiplier: 2.7
     damageMultiplier: 1.85
     completionExperience: 110
   - kind: 0
     spawns:
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 18
-    - enemy: {fileID: 11400000, guid: 9a6146ee1fcd90b47b07a912b5217c5f, type: 2}
-      count: 6
-    - enemy: {fileID: 11400000, guid: 632249ca3f1bcd0438a11f712bb42df8, type: 2}
-      count: 5
-    - enemy: {fileID: 11400000, guid: d9152e8b2bba1a749ae8124e59b9d073, type: 2}
-      count: 4
+    - enemy: {fileID: 11400000, guid: eb415fbf5126b54448a6e6016bee3b1e, type: 2}
+      count: 23
     spawnInterval: 0.45
     healthMultiplier: 2.8
     damageMultiplier: 1.9
     completionExperience: 115
   - kind: 2
     spawns:
-    - enemy: {fileID: 11400000, guid: 632249ca3f1bcd0438a11f712bb42df8, type: 2}
-      count: 3
-    - enemy: {fileID: 11400000, guid: d9152e8b2bba1a749ae8124e59b9d073, type: 2}
-      count: 3
-    - enemy: {fileID: 11400000, guid: cdc5821f43688dd4db173d9ce5ca43c9, type: 2}
-      count: 8
+    - enemy: {fileID: 11400000, guid: eb415fbf5126b54448a6e6016bee3b1e, type: 2}
+      count: 6
     - enemy: {fileID: 11400000, guid: 344947f90e9b35c4f9987ec9888491d8, type: 2}
       count: 1
     spawnInterval: 0.45
@@ -235,6 +191,19 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d251e51213808a442be32716cb8c05b8, type: 2}
   - {fileID: 11400000, guid: 0794d29f0ad6fa246b9669d17f214d78, type: 2}
   - {fileID: 11400000, guid: 344947f90e9b35c4f9987ec9888491d8, type: 2}
+  - {fileID: 11400000, guid: ae7e9a9ee12407941b9d20e3d660be79, type: 2}
+  - {fileID: 11400000, guid: 6a561ab492bfbd140a20f0be575f10c7, type: 2}
+  - {fileID: 11400000, guid: d47984b8bb3153f4fbed46925b04c9f4, type: 2}
+  - {fileID: 11400000, guid: c49a63e8c7ecd4740aa58910d22c45a8, type: 2}
+  - {fileID: 11400000, guid: da6a7c66512d36d4cba4352aaac1070c, type: 2}
+  - {fileID: 11400000, guid: 7741ea5dd057d3b4aafa93bd7fec3312, type: 2}
+  - {fileID: 11400000, guid: 9acf50f956a5f0d45af3c797c186af8b, type: 2}
+  - {fileID: 11400000, guid: 7ca4b1270cda0fc41983904fbe375bf7, type: 2}
+  - {fileID: 11400000, guid: f9b01ce4837c62545a48f4d7b92ae13c, type: 2}
+  - {fileID: 11400000, guid: c2da6854679cbc040a861d52c1fb67dd, type: 2}
+  - {fileID: 11400000, guid: de0c1d3a48f42764f8141f52f6f42ce4, type: 2}
+  - {fileID: 11400000, guid: 16a920f8c213a4641a743f1114eed732, type: 2}
+  - {fileID: 11400000, guid: eb415fbf5126b54448a6e6016bee3b1e, type: 2}
   firstWaveDelaySeconds: 3
   intermissionSeconds: 5
   maxAliveEnemies: 40
@@ -251,6 +220,9 @@ MonoBehaviour:
     maxSkillLevel: 4
   reviveDeadPlayersBetweenWaves: 1
   reviveHealthFraction: 0.5
+  respawnSeconds: 5
+  gateDistance: 3
+  gateSpread: 0.3
   goldDropPrefab: {fileID: 356878026115900027, guid: cb3db94cee66de443947efccba38eef2, type: 3}
   fragmentDropPrefab: {fileID: 5868296395493603656, guid: 70665a461409a17439b556c0cbe6ec30, type: 3}
   equipmentDropPrefab: {fileID: 5492759085943957586, guid: 91ff2d888313ae647b7294cbf171e4e4, type: 3}

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
+  m_Name: Enemy_EliteTreant
+  m_EditorClassIdentifier: 
+  displayName: "Ki\u1EBFm S\u0129 C\xE2y"
+  prefab: {fileID: 2548774018576877388, guid: 9f30c9948e8247b428a8cd8f5894e7dd, type: 3}
+  tier: 1
+  experience: 70
+  dropChance: 0.6
+  dropTable: {fileID: 11400000, guid: 747855feaecd0ca499d1d8974a53ae1d, type: 2}
+  chestTable: {fileID: 0}
+  attackRange: 0.18
+  attackInterval: 1
+  attackWindup: 0.35
+  bodyRadius: 0.13
+  aggroRadius: 1
