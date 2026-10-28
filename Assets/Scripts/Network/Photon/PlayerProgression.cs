@@ -35,6 +35,10 @@ namespace Network.Photon
         [Networked]
         private int _chestsOpened { get; set; }
 
+        /// <summary>Defend-core mode: running while this player is dead; written by MatchDirector (server).</summary>
+        [Networked]
+        public TickTimer RespawnTimer { get; set; }
+
         private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
         private readonly byte[] _skillLevelBuffer = new byte[SkillProgressionRules.SkillSlotCount];
 
