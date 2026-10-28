@@ -30,6 +30,9 @@ namespace Network.Photon
         private const float DeathDespawnSeconds = 1.5f;
 
         private static readonly List<EnemyController> ActiveEnemies = new List<EnemyController>();
+        // Scratch buffers for target selection (server tick only, never held across calls).
+        private static readonly List<CharacterVitals> CandidateVitals = new List<CharacterVitals>();
+        private static readonly List<Vector2> CandidatePositions = new List<Vector2>();
 
         // Animator state names used by the Clone enemy controllers, in fallback order.
         private static readonly string[] IdleStates = { "Idle" };
@@ -133,12 +136,12 @@ namespace Network.Photon
             if (definition == null)
                 return;
 
-            CharacterVitals target = FindClosestLivingPlayer(out Vector2 toTarget);
+            CharacterVitals target = FindTarget(definition, out Vector2 toTarget, out float targetRadius);
             switch (State)
             {
                 case EnemyState.Windup:
                     if (_stateTimer.ExpiredOrNotRunning(Runner))
-                        ResolveStrike(definition, target, toTarget);
+                        ResolveStrike(definition, target, toTarget, targetRadius);
                     return;
                 case EnemyState.Strike:
                     if (_stateTimer.ExpiredOrNotRunning(Runner))
@@ -153,7 +156,7 @@ namespace Network.Photon
             }
 
             _facingLeft = toTarget.x < 0f;
-            float reach = definition.AttackRange + definition.BodyRadius;
+            float reach = definition.AttackRange + definition.BodyRadius + targetRadius;
             if (toTarget.sqrMagnitude <= reach * reach)
             {
                 if (_attackCooldown.ExpiredOrNotRunning(Runner))
@@ -194,14 +197,14 @@ namespace Network.Photon
             PlayFirstAvailable(GetStateNames(state));
         }
 
-        private void ResolveStrike(EnemyDefinition definition, CharacterVitals target, Vector2 toTarget)
+        private void ResolveStrike(EnemyDefinition definition, CharacterVitals target, Vector2 toTarget, float targetRadius)
         {
             SetState(EnemyState.Strike);
             _stateTimer = TickTimer.CreateFromSeconds(Runner, StrikePresentationSeconds);
             _attackCooldown = TickTimer.CreateFromSeconds(Runner, definition.AttackInterval);
 
             // The server re-checks range at the moment of impact: dodging during the windup works.
-            float reach = (definition.AttackRange + definition.BodyRadius) * 1.25f;
+            float reach = (definition.AttackRange + definition.BodyRadius) * 1.25f + targetRadius;
             if (target == null || target.IsDead || toTarget.sqrMagnitude > reach * reach)
                 return;
 
@@ -233,29 +236,44 @@ namespace Network.Photon
             transform.position = new Vector3(next.x, next.y, transform.position.z);
         }
 
-        private CharacterVitals FindClosestLivingPlayer(out Vector2 toTarget)
+        /// <summary>
+        /// Defend-core mode: the core, or a living player inside the aggro radius. Without a core the
+        /// enemy chases the closest living player anywhere (original co-op behaviour).
+        /// </summary>
+        private CharacterVitals FindTarget(EnemyDefinition definition, out Vector2 toTarget, out float targetRadius)
         {
             toTarget = Vector2.zero;
-            CharacterVitals closest = null;
-            float closestDistance = float.PositiveInfinity;
+            targetRadius = 0f;
             Vector2 position = transform.position;
+            CandidateVitals.Clear();
+            CandidatePositions.Clear();
             foreach (PlayerProgression player in PlayerProgression.All)
             {
                 CharacterVitals playerVitals = player != null && player.Controller != null ? player.Controller.Vitals : null;
                 if (playerVitals == null || playerVitals.IsDead || !SkillTargetResolver.IsHostile(vitals, playerVitals))
                     continue;
 
-                Vector2 offset = (Vector2)playerVitals.transform.position - position;
-                float distance = offset.sqrMagnitude;
-                if (distance < closestDistance)
-                {
-                    closestDistance = distance;
-                    closest = playerVitals;
-                    toTarget = offset;
-                }
+                CandidateVitals.Add(playerVitals);
+                CandidatePositions.Add(playerVitals.transform.position);
             }
 
-            return closest;
+            DefenseCore core = DefenseCore.Current;
+            int choice = core != null
+                ? EnemyTargetRules.ChooseTarget(position, core.Position, core.IsAlive, CandidatePositions, definition.AggroRadius)
+                : EnemyTargetRules.ChooseTarget(position, position, false, CandidatePositions, float.PositiveInfinity);
+
+            if (choice == EnemyTargetRules.CoreTarget)
+            {
+                toTarget = core.Position - position;
+                targetRadius = core.Radius;
+                return core.Vitals;
+            }
+
+            if (choice < 0)
+                return null;
+
+            toTarget = CandidatePositions[choice] - position;
+            return CandidateVitals[choice];
         }
 
         private void EnterDeath()
