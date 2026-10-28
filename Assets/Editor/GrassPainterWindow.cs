@@ -29,6 +29,12 @@ public class GrassPainterWindow : EditorWindow
     [SerializeField] private float strength = 0.5f;
     [SerializeField] private LayerMask groundMask = ~0;
     [SerializeField] private float fallbackHeight;
+    [SerializeField] private bool topDown2D;
+
+    // 2D top-down (camera looks along +Z at the XY plane): field lies on XY behind the sprites, blades lean toward screen-up.
+    private const float TopDownDepth = 3f;
+    private const float TopDownScale = 0.15f;
+    private static readonly Vector3 TopDownTilt = new Vector3(55f, 0f, 0f);
 
     private readonly Dictionary<Vector2Int, List<int>> grid = new Dictionary<Vector2Int, List<int>>();
 
@@ -57,11 +63,22 @@ public class GrassPainterWindow : EditorWindow
     {
         EditorGUILayout.BeginHorizontal();
         field = (GrassField)EditorGUILayout.ObjectField("Grass Field", field, typeof(GrassField), true);
-        if (GUILayout.Button("New", GUILayout.Width(50))) field = CreateField();
+        if (GUILayout.Button("New", GUILayout.Width(50)))
+        {
+            field = CreateField(topDown2D);
+            MatchBrushToScale();
+        }
         EditorGUILayout.EndHorizontal();
+        topDown2D = EditorGUILayout.Toggle("2D Top-Down (XY plane)", topDown2D);
+        if (field != null && GUILayout.Button(topDown2D ? "Apply 2D Top-Down To Field" : "Apply 3D (XZ) To Field"))
+        {
+            Undo.RecordObjects(new Object[] { field, field.transform }, "Grass Field Orientation");
+            ApplyOrientation(field, topDown2D);
+            MatchBrushToScale();
+        }
 
-        brushRadius = EditorGUILayout.Slider("Brush Radius", brushRadius, 0.2f, 30f);
-        spacing = EditorGUILayout.Slider("Spacing (min distance)", spacing, 0.1f, 5f);
+        brushRadius = EditorGUILayout.Slider("Brush Radius", brushRadius, 0.05f, 30f);
+        spacing = EditorGUILayout.Slider("Spacing (min distance)", spacing, 0.02f, 5f);
         strength = EditorGUILayout.Slider("Strength", strength, 0.01f, 1f);
         groundMask = LayerMaskField("Ground Layers", groundMask);
         fallbackHeight = EditorGUILayout.FloatField("Fallback Height (no hit)", fallbackHeight);
@@ -93,7 +110,7 @@ public class GrassPainterWindow : EditorWindow
         EditorGUILayout.HelpBox("Hold LMB = paint\nShift + LMB = erase\n[ / ] = brush size\nAlt + LMB = orbit camera\nPrefabs & weights: edit on the GrassField component.", MessageType.Info);
     }
 
-    private static GrassField CreateField()
+    private static GrassField CreateField(bool topDown)
     {
         var go = new GameObject("GrassField");
         Undo.RegisterCreatedObjectUndo(go, "Create Grass Field");
@@ -103,8 +120,36 @@ public class GrassPainterWindow : EditorWindow
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabFolder + path);
             if (prefab != null) newField.prototypes.Add(new GrassField.Prototype { prefab = prefab, weight = weight });
         }
-        newField.MarkDirty();
+        ApplyOrientation(newField, topDown);
         return newField;
+    }
+
+    private void MatchBrushToScale()
+    {
+        float s = field != null ? field.globalScale : 1f;
+        spacing = 0.6f * s;
+        brushRadius = 3f * s;
+    }
+
+    private static void ApplyOrientation(GrassField target, bool topDown)
+    {
+        Transform t = target.transform;
+        if (topDown)
+        {
+            // Local Y (blade up) -> world -Z (toward camera), local XZ -> world XY.
+            t.SetPositionAndRotation(new Vector3(t.position.x, t.position.y, TopDownDepth), Quaternion.Euler(-90f, 0f, 0f));
+            target.instanceTilt = TopDownTilt;
+            target.globalScale = TopDownScale;
+            target.castShadows = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        else
+        {
+            t.rotation = Quaternion.identity;
+            target.instanceTilt = Vector3.zero;
+            target.globalScale = 1f;
+        }
+        target.MarkDirty();
+        EditorUtility.SetDirty(target);
     }
 
     private void OnSceneGUI(SceneView view)
@@ -122,7 +167,7 @@ public class GrassPainterWindow : EditorWindow
 
         if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.LeftBracket || e.keyCode == KeyCode.RightBracket))
         {
-            brushRadius = Mathf.Clamp(brushRadius * (e.keyCode == KeyCode.RightBracket ? 1.15f : 1f / 1.15f), 0.2f, 30f);
+            brushRadius = Mathf.Clamp(brushRadius * (e.keyCode == KeyCode.RightBracket ? 1.15f : 1f / 1.15f), 0.05f, 30f);
             Repaint();
             e.Use();
         }
@@ -131,7 +176,7 @@ public class GrassPainterWindow : EditorWindow
 
         bool erase = e.shift;
         Handles.color = erase ? Color.red : Color.green;
-        Handles.DrawWireDisc(center, Vector3.up, brushRadius);
+        Handles.DrawWireDisc(center, field != null ? field.transform.up : Vector3.up, brushRadius);
         if (e.type == EventType.MouseMove) view.Repaint();
 
         if (e.button != 0 || e.alt) return;
@@ -141,8 +186,9 @@ public class GrassPainterWindow : EditorWindow
             case EventType.MouseDown:
                 if (field == null)
                 {
-                    field = CreateField();
+                    field = CreateField(topDown2D);
                     Repaint();
+                    if (!TryGetGroundPoint(HandleUtility.GUIPointToWorldRay(e.mousePosition), out center)) return;
                 }
                 Undo.RegisterCompleteObjectUndo(field, erase ? "Erase Grass" : "Paint Grass");
                 RebuildGrid();
@@ -182,15 +228,17 @@ public class GrassPainterWindow : EditorWindow
         float area = Mathf.PI * brushRadius * brushRadius;
         int attempts = Mathf.Clamp(Mathf.CeilToInt(area / (spacing * spacing) * strength), 1, 300);
 
+        Transform t = field.transform;
+        Vector3 localCenter = t.InverseTransformPoint(center);
+
         for (int i = 0; i < attempts; i++)
         {
             Vector2 offset = Random.insideUnitCircle * brushRadius;
-            Vector3 probe = new Vector3(center.x + offset.x, center.y + 50f, center.z + offset.y);
-            Vector3 world = Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 200f, groundMask)
-                ? hit.point
-                : new Vector3(probe.x, center.y, probe.z);
+            Vector3 local = localCenter + new Vector3(offset.x, 0f, offset.y);
+            Vector3 world = t.TransformPoint(local);
+            if (Physics.Raycast(world + t.up * 50f, -t.up, out RaycastHit hit, 200f, groundMask))
+                local = t.InverseTransformPoint(hit.point);
 
-            Vector3 local = field.transform.InverseTransformPoint(world);
             if (IsOccupied(local)) continue;
 
             int protoIndex = PickPrototype(totalWeight);
@@ -271,7 +319,9 @@ public class GrassPainterWindow : EditorWindow
             return true;
         }
 
-        var plane = new Plane(Vector3.up, new Vector3(0f, fallbackHeight, 0f));
+        var plane = field != null
+            ? new Plane(field.transform.up, field.transform.position + field.transform.up * fallbackHeight)
+            : new Plane(Vector3.up, new Vector3(0f, fallbackHeight, 0f));
         if (plane.Raycast(ray, out float enter))
         {
             point = ray.GetPoint(enter);

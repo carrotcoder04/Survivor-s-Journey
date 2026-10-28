@@ -223,6 +223,7 @@ MonoBehaviour:
   respawnSeconds: 5
   gateDistance: 3
   gateSpread: 0.3
+  respawnProtectionSeconds: 3
   goldDropPrefab: {fileID: 356878026115900027, guid: cb3db94cee66de443947efccba38eef2, type: 3}
   fragmentDropPrefab: {fileID: 5868296395493603656, guid: 70665a461409a17439b556c0cbe6ec30, type: 3}
   equipmentDropPrefab: {fileID: 5492759085943957586, guid: 91ff2d888313ae647b7294cbf171e4e4, type: 3}
@@ -233,5 +234,5 @@ MonoBehaviour:
   dropLifetimeSeconds: 90
   resultScreenSeconds: 10
   freeSkillMana: 1
-  disableEnemies: 1
-  unlockAllSkills: 0
+  disableEnemies: 0
+  unlockAllSkills: 1
