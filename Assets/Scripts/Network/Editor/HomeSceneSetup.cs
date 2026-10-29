@@ -1,25 +1,75 @@
 using System.Collections.Generic;
 using Gameplay;
+using Gameplay.Home;
 using Gameplay.Shop;
 using Network.Photon;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace Network.Editor
 {
     /// <summary>
     /// Menu: Tools > Network > Setup Home Lobby
-    /// Dựng lại UI của scene Home: menu chính (Chơi, Cửa hàng, Túi đồ, Kho đồ, Ghép đồ, Nâng cấp), cửa hàng, túi đồ, kho đồ, ghép đồ, nâng cấp, sảnh chờ (danh sách phòng,
-    /// làm mới, ghép nhanh, tạo phòng, vào bằng mã) và panel phòng (4 slot, Ready/Start/Rời phòng).
-    /// Giữ nguyên FusionNetworkRoot, camera và đèn; bỏ component thiếu script (Room API cũ) trên FusionNetworkRoot.
+    /// Dựng lại scene Home: map trại (ghép từ texture/camp) với nhân vật của người chơi và các NPC, mỗi NPC mở một tính năng
+    /// (cổng: Chơi, thương nhân: Cửa hàng, phòng thay đồ: Túi đồ, rương: Kho đồ, đền: Ghép đồ, máy: Nâng cấp); HUD (tên, tiền,
+    /// nút Tương tác); các panel cửa hàng, túi đồ, kho đồ, ghép đồ, nâng cấp, sảnh chờ và panel phòng.
+    /// Giữ nguyên FusionNetworkRoot và đèn; camera chuyển sang orthographic và đi theo nhân vật.
+    /// Vùng đi được (HomeWalkArea) và vị trí NPC chỉnh tay trong scene sau khi dựng, hoặc sửa số ở đây rồi dựng lại.
     /// </summary>
     public static class HomeSceneSetup
     {
         private const string HomeScenePath = "Assets/Scenes/Home.unity";
         private const string NetworkRootName = "FusionNetworkRoot";
-        private static readonly HashSet<string> OldUiRoots = new HashSet<string> { "HomeCanvas", "HomeController", "EventSystem", "Canvas" };
+        private const string CampFolder = "Assets/Clone/PhysicsMaterial2D/Resources/texture/camp/";
+        private const string NpcFolder = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar/npc/";
+        private const string PlayerCatalogPath = "Assets/GameData/Players/PlayerPrefabCatalog.asset";
+        private const string InteractIconPath = "Assets/Clone/Texture2D/Enteract_Talk.png";
+        private const string MusicPath = "Assets/Clone/PhysicsMaterial2D/Resources/sounds/Campsite_Loop.ogg";
+        private static readonly HashSet<string> OldUiRoots = new HashSet<string> { "HomeCanvas", "HomeController", "EventSystem", "Canvas", "HomeWorld" };
+
+        // Map ghép từ 5 ảnh 100 pixel/unit; toạ độ dưới đây tính bằng pixel trên ảnh ghép 1280x768 (gốc ở góc trên trái).
+        private const float MapWidth = 1280f;
+        private const float MapHeight = 768f;
+        private static readonly (string File, float X, float Y, float W, float H)[] MapTiles =
+        {
+            ("Camp_01", 0, 0, 512, 512),
+            ("Camp_02", 512, 0, 512, 512),
+            ("Camp_03", 1024, 0, 256, 512),
+            ("Camp_04", 0, 512, 512, 256),
+            ("Camp_05", 512, 512, 512, 256),
+        };
+
+        // Phòng trên trái, hành lang, phòng trên phải (có cổng), hai cầu thang, sân dưới.
+        private static readonly Rect[] WalkAreasPx =
+        {
+            new Rect(50, 75, 350, 205),
+            new Rect(400, 140, 300, 60),
+            new Rect(690, 75, 400, 180),
+            new Rect(155, 280, 90, 180),
+            new Rect(705, 250, 80, 200),
+            new Rect(60, 445, 740, 125),
+        };
+
+        private static readonly (string Prefab, HomeFeature Feature, string Name, float X, float Y)[] Npcs =
+        {
+            ("Npc_Challenge", HomeFeature.Play, "Vào trận", 1000, 195),
+            ("Npc_Businessman", HomeFeature.Shop, "Cửa hàng", 800, 170),
+            ("Npc_TalentTree", HomeFeature.Upgrade, "Nâng cấp", 110, 175),
+            ("Npc_Bless", HomeFeature.Fusion, "Ghép đồ", 330, 175),
+            ("Npc_DressingRoom", HomeFeature.Inventory, "Túi đồ", 330, 530),
+            ("Npc_MagicBox", HomeFeature.Warehouse, "Kho đồ", 600, 530),
+            ("Npc_OldMan", HomeFeature.None, string.Empty, 120, 530),
+            ("Npc_Mushroom", HomeFeature.None, string.Empty, 480, 555),
+        };
+
+        private static readonly Vector2 SpawnPx = new Vector2(450, 500);
+
+        // NPC và nhân vật có order = -y*100 (HomeYSort), map cao 7.68 unit nên nằm trong khoảng ±400: nền phải thấp hơn hẳn.
+        private const int SkyOrder = -2000;
+        private const int MapOrder = -1000;
         private static readonly Color SlotColor = new Color(1f, 1f, 1f, 0.08f);
 
         [MenuItem("Tools/Network/Setup Home Lobby")]
@@ -55,25 +105,10 @@ namespace Network.Editor
 
             UiSkin.EnsureImportSettings();
             var resources = NetworkServicesSetup.GetUiResources();
+            var world = CreateWorld();
             var canvas = NetworkServicesSetup.CreateCanvas();
             canvas.name = "HomeCanvas";
-            NetworkServicesSetup.CreateBackground(canvas);
-            UiSkin.Decoration(canvas, "UI_oldman", new Vector2(-660, -60), 3f);
-            UiSkin.Decoration(canvas, "UI_Octopus", new Vector2(660, -40), 2.2f);
-
-            // Menu chính.
-            var mainMenu = NetworkServicesSetup.CreateColumn("MainMenu", canvas, resources, new Vector2(720, 1040));
-            NetworkServicesSetup.CreateTitle(mainMenu, "Survivor's Journey", 52, 90);
-            var characterText = NetworkServicesSetup.CreateText("Character", mainMenu, string.Empty, 32);
-            Height(characterText, 90);
-            var playButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "PlayButton", "Chơi");
-            var shopButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "ShopButton", "Cửa hàng");
-            var inventoryButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "InventoryButton", "Túi đồ");
-            var warehouseButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "WarehouseButton", "Kho đồ");
-            var fusionButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "FusionButton", "Ghép đồ");
-            var upgradeButton = NetworkServicesSetup.CreateButton(mainMenu, resources, "UpgradeButton", "Nâng cấp");
-            var status = NetworkServicesSetup.CreateText("Status", mainMenu, string.Empty, 26);
-            Height(status, 80);
+            var (hud, characterText, status) = CreateHud(canvas, resources, world);
 
             // Sảnh chờ.
             var lobby = NetworkServicesSetup.CreateColumn("LobbyPanel", canvas, resources, new Vector2(1100, 1030));
@@ -107,18 +142,13 @@ namespace Network.Editor
             var roomPanel = CreateRoomPanel(canvas, resources, lobby.gameObject);
 
             var controller = new GameObject("HomeController").AddComponent<HomeController>();
-            Set(controller, "mainMenuRoot", mainMenu.gameObject);
+            Set(controller, "world", world);
+            Set(controller, "hudRoot", hud);
             Set(controller, "characterText", characterText);
-            Set(controller, "playButton", playButton);
-            Set(controller, "shopButton", shopButton);
-            Set(controller, "inventoryButton", inventoryButton);
             Set(controller, "shopPanel", shopPanel);
             Set(controller, "inventoryPanel", inventoryPanel);
-            Set(controller, "fusionButton", fusionButton);
             Set(controller, "fusionPanel", fusionPanel);
-            Set(controller, "upgradeButton", upgradeButton);
             Set(controller, "upgradePanel", upgradePanel);
-            Set(controller, "warehouseButton", warehouseButton);
             Set(controller, "warehousePanel", warehousePanel);
             Set(controller, "statusText", status);
             Set(controller, "lobbyRoot", lobby.gameObject);
@@ -137,7 +167,295 @@ namespace Network.Editor
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            Debug.Log("[Home] Home lobby UI rebuilt.", controller);
+            Debug.Log("[Home] Home map and UI rebuilt.", controller);
+        }
+
+        private static Vector2 MapPoint(float x, float y) => new Vector2((x - MapWidth / 2f) / 100f, (MapHeight / 2f - y) / 100f);
+
+        /// <summary>Map trại, vùng đi được, NPC, nhân vật và camera đi theo. Trả về controller của map.</summary>
+        private static HomeWorldController CreateWorld()
+        {
+            var root = new GameObject("HomeWorld");
+            var controller = root.AddComponent<HomeWorldController>();
+
+            // Nền trời phủ rộng hơn map, rồi 5 mảnh map: đặt sao cho khung ảnh khớp ô của nó (pivot ảnh không ở giữa).
+            var map = new GameObject("Map").transform;
+            map.SetParent(root.transform, false);
+            var sky = CreateSprite("Sky", map, AssetDatabase.LoadAssetAtPath<Sprite>(CampFolder + "Camp_Sky.png"), SkyOrder);
+            if (sky != null)
+                sky.transform.localScale = Vector3.one * 4f;
+            foreach (var tile in MapTiles)
+            {
+                var renderer = CreateSprite(tile.File, map, AssetDatabase.LoadAssetAtPath<Sprite>(CampFolder + tile.File + ".png"), MapOrder);
+                if (renderer == null)
+                    continue;
+
+                Vector2 center = MapPoint(tile.X + tile.W / 2f, tile.Y + tile.H / 2f);
+                renderer.transform.position = center - (Vector2)renderer.sprite.bounds.center;
+            }
+
+            var walkArea = new GameObject("WalkArea").AddComponent<HomeWalkArea>();
+            walkArea.transform.SetParent(root.transform, false);
+            var areas = new Rect[WalkAreasPx.Length];
+            for (int i = 0; i < areas.Length; i++)
+            {
+                Rect px = WalkAreasPx[i];
+                Vector2 min = MapPoint(px.xMin, px.yMax);
+                areas[i] = new Rect(min, px.size / 100f);
+            }
+
+            walkArea.Areas = areas;
+            EditorUtility.SetDirty(walkArea);
+
+            var npcRoot = new GameObject("Npcs").transform;
+            npcRoot.SetParent(root.transform, false);
+            var npcs = new List<HomeNpc>();
+            foreach (var definition in Npcs)
+            {
+                var npc = CreateNpc(npcRoot, definition.Prefab, definition.Feature, definition.Name, MapPoint(definition.X, definition.Y));
+                if (npc != null)
+                    npcs.Add(npc);
+            }
+
+            var spawn = new GameObject("SpawnPoint").transform;
+            spawn.SetParent(root.transform, false);
+            spawn.position = MapPoint(SpawnPx.x, SpawnPx.y);
+
+            var player = CreatePlayer(root.transform, walkArea);
+            player.transform.position = spawn.position;
+
+            var music = AssetDatabase.LoadAssetAtPath<AudioClip>(MusicPath);
+            if (music != null)
+            {
+                var source = root.AddComponent<AudioSource>();
+                source.clip = music;
+                source.loop = true;
+                source.playOnAwake = true;
+                source.volume = 0.5f;
+            }
+
+            var worldCamera = SetupCamera();
+            Set(controller, "player", player);
+            Set(controller, "spawnPoint", spawn);
+            SetArray(controller, "npcs", npcs.ToArray());
+            Set(controller, "playerPrefabs", AssetDatabase.LoadAssetAtPath<Object>(PlayerCatalogPath));
+            Set(controller, "cameraFollow", worldCamera != null ? worldCamera.GetComponent<CameraFollow>() : null);
+            Set(controller, "worldCamera", worldCamera);
+            return controller;
+        }
+
+        private static SpriteRenderer CreateSprite(string name, Transform parent, Sprite sprite, int order)
+        {
+            if (sprite == null)
+            {
+                Debug.LogWarning($"[Home] Missing sprite for {name}.");
+                return null;
+            }
+
+            var go = new GameObject(name, typeof(SpriteRenderer));
+            go.transform.SetParent(parent, false);
+            var renderer = go.GetComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingOrder = order;
+            return renderer;
+        }
+
+        /// <summary>
+        /// NPC lấy từ prefab của Clone (bỏ script thiếu), đặt chân hình tại <paramref name="feet"/>.
+        /// Object cha giữ HomeNpc, collider để chạm, sắp lớp theo y và tên trên đầu.
+        /// </summary>
+        private static HomeNpc CreateNpc(Transform parent, string prefabName, HomeFeature feature, string displayName, Vector2 feet)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(NpcFolder + prefabName + ".prefab");
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[Home] Missing NPC prefab {prefabName}.");
+                return null;
+            }
+
+            var root = new GameObject(feature == HomeFeature.None ? prefabName : "Npc_" + feature, typeof(SortingGroup));
+            root.transform.SetParent(parent, false);
+            root.transform.position = feet;
+
+            var art = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root.transform);
+            PrefabUtility.UnpackPrefabInstance(art, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            foreach (var child in art.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.RemoveMonoBehavioursWithMissingScript(child.gameObject);
+            art.transform.localPosition = Vector3.zero;
+
+            var bounds = RendererBounds(art);
+            art.transform.position += new Vector3(feet.x - bounds.center.x, feet.y - bounds.min.y, 0f);
+            bounds = RendererBounds(art);
+
+            root.AddComponent<HomeYSort>();
+            var collider = root.AddComponent<BoxCollider2D>();
+            collider.isTrigger = true;
+            collider.offset = (Vector2)(bounds.center - root.transform.position);
+            collider.size = bounds.size;
+
+            var npc = root.AddComponent<HomeNpc>();
+            Set(npc, "label", feature == HomeFeature.None ? null : CreateWorldLabel(root.transform, bounds.max.y - feet.y + 0.08f, displayName));
+            var so = new SerializedObject(npc);
+            so.FindProperty("feature").enumValueIndex = (int)feature;
+            so.FindProperty("displayName").stringValue = displayName;
+            so.FindProperty("interactOffset").vector2Value = new Vector2(0f, -0.12f);
+            so.FindProperty("interactRadius").floatValue = Mathf.Max(0.45f, bounds.extents.x + 0.25f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return npc;
+        }
+
+        private static Bounds RendererBounds(GameObject go)
+        {
+            var renderers = go.GetComponentsInChildren<SpriteRenderer>(true);
+            if (renderers.Length == 0)
+                return new Bounds(go.transform.position, Vector3.one * 0.3f);
+
+            var bounds = renderers[0].bounds;
+            foreach (var renderer in renderers)
+                bounds.Encapsulate(renderer.bounds);
+            return bounds;
+        }
+
+        /// <summary>Chữ nhỏ trên đầu (Canvas world space) cho tên NPC và tên nhân vật.</summary>
+        private static Text CreateWorldLabel(Transform parent, float height, string value)
+        {
+            var canvasObject = new GameObject("Label", typeof(RectTransform), typeof(Canvas));
+            canvasObject.transform.SetParent(parent, false);
+            var rect = (RectTransform)canvasObject.transform;
+            rect.localPosition = new Vector3(0f, height, 0f);
+            rect.sizeDelta = new Vector2(400, 60);
+            rect.localScale = Vector3.one * 0.004f;
+            var canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 500;
+
+            var text = NetworkServicesSetup.CreateText("Text", canvasObject.transform, value, 32);
+            Object.DestroyImmediate(text.GetComponent<LayoutElement>());
+            NetworkServicesSetup.Stretch(text.rectTransform);
+            text.raycastTarget = false;
+            text.fontStyle = FontStyle.Bold;
+            var outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            outline.effectDistance = new Vector2(2f, -2f);
+            return text;
+        }
+
+        /// <summary>Nhân vật của người chơi; hình gắn lúc chạy theo hệ nhân vật (HomeWorldController.SpawnPlayer).</summary>
+        private static HomePlayer CreatePlayer(Transform parent, HomeWalkArea walkArea)
+        {
+            var go = new GameObject("Player", typeof(SortingGroup));
+            go.transform.SetParent(parent, false);
+            var sort = go.AddComponent<HomeYSort>();
+            var sortSo = new SerializedObject(sort);
+            sortSo.FindProperty("isStatic").boolValue = false;
+            sortSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var player = go.AddComponent<HomePlayer>();
+            Set(player, "walkArea", walkArea);
+            Set(player, "visualsRoot", go.transform);
+            Set(player, "nameLabel", CreateWorldLabel(go.transform, 0.42f, string.Empty));
+            return player;
+        }
+
+        /// <summary>Camera 2D đi theo nhân vật, không lộ ra ngoài map.</summary>
+        private static Camera SetupCamera()
+        {
+            var camera = Camera.main;
+            if (camera == null)
+            {
+                camera = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
+                camera.tag = "MainCamera";
+            }
+
+            camera.orthographic = true;
+            camera.orthographicSize = 2.6f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.07f, 0.09f, 0.09f, 1f);
+            camera.transform.position = new Vector3(0f, 0f, -10f);
+            camera.transform.rotation = Quaternion.identity;
+
+            var follow = camera.GetComponent<CameraFollow>();
+            if (follow == null)
+                follow = camera.gameObject.AddComponent<CameraFollow>();
+            var so = new SerializedObject(follow);
+            so.FindProperty("clampToBounds").boolValue = true;
+            so.FindProperty("bounds").rectValue = new Rect(-MapWidth / 200f, -MapHeight / 200f, MapWidth / 100f, MapHeight / 100f);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return camera;
+        }
+
+        /// <summary>HUD trên map: khung tên + tiền góc trên trái, trạng thái, gợi ý điều khiển, nút Tương tác góc dưới phải.</summary>
+        private static (GameObject, Text, Text) CreateHud(Transform canvas, DefaultControls.Resources resources, HomeWorldController world)
+        {
+            var hud = new GameObject("Hud", typeof(RectTransform));
+            hud.transform.SetParent(canvas, false);
+            NetworkServicesSetup.Stretch((RectTransform)hud.transform);
+
+            var infoBox = new GameObject("CharacterBox", typeof(RectTransform), typeof(Image));
+            infoBox.transform.SetParent(hud.transform, false);
+            Anchor((RectTransform)infoBox.transform, new Vector2(0f, 1f), new Vector2(30f, -30f), new Vector2(620f, 130f));
+            var boxImage = infoBox.GetComponent<Image>();
+            boxImage.raycastTarget = false;
+            if (!UiSkin.Sliced(boxImage, UiSkin.InputFrame, 1.5f))
+                boxImage.color = new Color(0f, 0f, 0f, 0.5f);
+            var characterText = NetworkServicesSetup.CreateText("Character", infoBox.transform, string.Empty, 30);
+            Object.DestroyImmediate(characterText.GetComponent<LayoutElement>());
+            NetworkServicesSetup.Stretch(characterText.rectTransform);
+            characterText.rectTransform.offsetMin = new Vector2(24f, 10f);
+            characterText.rectTransform.offsetMax = new Vector2(-24f, -10f);
+            characterText.alignment = TextAnchor.MiddleLeft;
+
+            var status = NetworkServicesSetup.CreateText("Status", hud.transform, string.Empty, 28);
+            Object.DestroyImmediate(status.GetComponent<LayoutElement>());
+            Anchor(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 60f));
+
+            var hint = NetworkServicesSetup.CreateText("Hint", hud.transform, "WASD hoặc chạm để di chuyển · E/Space để tương tác", 24);
+            Object.DestroyImmediate(hint.GetComponent<LayoutElement>());
+            Anchor(hint.rectTransform, new Vector2(0f, 0f), new Vector2(30f, 30f), new Vector2(900f, 40f));
+            hint.alignment = TextAnchor.LowerLeft;
+            hint.color = UiSkin.PlaceholderColor;
+
+            EnsureSprite(InteractIconPath);
+            var interact = NetworkServicesSetup.CreateButton(hud.transform, resources, "InteractButton", string.Empty);
+            Object.DestroyImmediate(interact.GetComponent<LayoutElement>());
+            Anchor((RectTransform)interact.transform, new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(320f, 130f));
+            var label = interact.GetComponentInChildren<Text>();
+            label.fontSize = 32;
+            label.alignment = TextAnchor.MiddleRight;
+            label.rectTransform.offsetMin = new Vector2(110f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-24f, 0f);
+            var iconSprite = AssetDatabase.LoadAssetAtPath<Sprite>(InteractIconPath);
+            if (iconSprite != null)
+            {
+                var icon = UiSkin.Icon(interact.transform, iconSprite, 0);
+                Object.DestroyImmediate(icon.GetComponent<LayoutElement>());
+                Anchor(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(84f, 84f));
+                icon.rectTransform.pivot = new Vector2(0f, 0.5f);
+            }
+
+            interact.gameObject.SetActive(false);
+            Set(world, "interactButton", interact);
+            Set(world, "interactLabel", label);
+            return (hud, characterText, status);
+        }
+
+        private static void Anchor(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
+        {
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+        }
+
+        /// <summary>Ảnh trong Texture2D của Clone đa số import dạng Default; đổi sang Sprite để UI dùng được.</summary>
+        private static void EnsureSprite(string path)
+        {
+            if (AssetImporter.GetAtPath(path) is TextureImporter importer && importer.textureType != TextureImporterType.Sprite)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.SaveAndReimport();
+            }
         }
 
         /// <summary>ScrollView dọc, Content tự giãn theo số phòng; một dòng mẫu (ẩn) để HomeController nhân bản.</summary>

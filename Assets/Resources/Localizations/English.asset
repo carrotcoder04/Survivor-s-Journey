@@ -75,4 +75,232 @@ MonoBehaviour:
     <Value>k__BackingField: Fighter
   - <Key>k__BackingField: class.tank
     <Value>k__BackingField: Tank
+  - <Key>k__BackingField: item.1.name
+    <Value>k__BackingField: "Small Health Potion"
+  - <Key>k__BackingField: item.1.desc
+    <Value>k__BackingField: "Restores a little health."
+  - <Key>k__BackingField: item.2.name
+    <Value>k__BackingField: "Small Mana Potion"
+  - <Key>k__BackingField: item.2.desc
+    <Value>k__BackingField: "Restores a little mana."
+  - <Key>k__BackingField: item.3.name
+    <Value>k__BackingField: "Enhancement Stone"
+  - <Key>k__BackingField: item.3.desc
+    <Value>k__BackingField: "Material used to upgrade equipment."
+  - <Key>k__BackingField: item.4.name
+    <Value>k__BackingField: "Wooden Staff"
+  - <Key>k__BackingField: item.4.desc
+    <Value>k__BackingField: "A simple staff for apprentice mages."
+  - <Key>k__BackingField: item.5.name
+    <Value>k__BackingField: "Wooden Slingshot"
+  - <Key>k__BackingField: item.5.desc
+    <Value>k__BackingField: "A light, easy-to-use slingshot."
+  - <Key>k__BackingField: item.6.name
+    <Value>k__BackingField: "Iron Sword"
+  - <Key>k__BackingField: item.6.desc
+    <Value>k__BackingField: "A basic iron sword."
+  - <Key>k__BackingField: item.7.name
+    <Value>k__BackingField: "Iron Hammer"
+  - <Key>k__BackingField: item.7.desc
+    <Value>k__BackingField: "A heavy hammer that keeps you steady."
+  - <Key>k__BackingField: item.8.name
+    <Value>k__BackingField: "Cloth Vest"
+  - <Key>k__BackingField: item.8.desc
+    <Value>k__BackingField: "A thick cloth vest with a bit of protection."
+  - <Key>k__BackingField: item.9.name
+    <Value>k__BackingField: "Iron Helm"
+  - <Key>k__BackingField: item.9.desc
+    <Value>k__BackingField: "An iron helm for the front line."
+  - <Key>k__BackingField: item.10.name
+    <Value>k__BackingField: "Bronze Ring"
+  - <Key>k__BackingField: item.10.desc
+    <Value>k__BackingField: "A bronze ring with a bit of luck."
+  - <Key>k__BackingField: item.11.name
+    <Value>k__BackingField: "Magic Necklace"
+  - <Key>k__BackingField: item.11.desc
+    <Value>k__BackingField: "A necklace brimming with mana."
+  - <Key>k__BackingField: item.12.name
+    <Value>k__BackingField: "Crystal Staff"
+  - <Key>k__BackingField: item.12.desc
+    <Value>k__BackingField: "Its crystal amplifies spells."
+  - <Key>k__BackingField: item.13.name
+    <Value>k__BackingField: "Horn Javelin"
+  - <Key>k__BackingField: item.13.desc
+    <Value>k__BackingField: "A sharp javelin, accurate at range."
+  - <Key>k__BackingField: item.14.name
+    <Value>k__BackingField: "Steel Blade"
+  - <Key>k__BackingField: item.14.desc
+    <Value>k__BackingField: "A keen steel blade that finds weak spots."
+  - <Key>k__BackingField: item.15.name
+    <Value>k__BackingField: "Steel Hammer"
+  - <Key>k__BackingField: item.15.desc
+    <Value>k__BackingField: "A solid steel hammer for offense and defense."
+  - <Key>k__BackingField: item.16.name
+    <Value>k__BackingField: "Silver Ring"
+  - <Key>k__BackingField: item.16.desc
+    <Value>k__BackingField: "A silver ring that quickens your strikes."
+  - <Key>k__BackingField: item.17.name
+    <Value>k__BackingField: "Inferno Staff"
+  - <Key>k__BackingField: item.17.desc
+    <Value>k__BackingField: "Its flame feeds the wielder's mana."
+  - <Key>k__BackingField: item.18.name
+    <Value>k__BackingField: "Storm Javelin"
+  - <Key>k__BackingField: item.18.desc
+    <Value>k__BackingField: "Light as wind, thrown in rapid bursts."
+  - <Key>k__BackingField: item.19.name
+    <Value>k__BackingField: "Fury Gauntlet"
+  - <Key>k__BackingField: item.19.desc
+    <Value>k__BackingField: "Every punch drains the enemy's life."
+  - <Key>k__BackingField: item.20.name
+    <Value>k__BackingField: "Warden Axe"
+  - <Key>k__BackingField: item.20.desc
+    <Value>k__BackingField: "A fortress warden's axe that keeps you going."
+  - <Key>k__BackingField: item.21.name
+    <Value>k__BackingField: "Everfrost Staff"
+  - <Key>k__BackingField: item.21.desc
+    <Value>k__BackingField: "Eternal frost; its magic never runs dry."
+  - <Key>k__BackingField: item.22.name
+    <Value>k__BackingField: "Thunder Javelin"
+  - <Key>k__BackingField: item.22.desc
+    <Value>k__BackingField: "Carries the force of thunder; never misses."
+  - <Key>k__BackingField: item.23.name
+    <Value>k__BackingField: "Dragonblood Fist"
+  - <Key>k__BackingField: item.23.desc
+    <Value>k__BackingField: "Soaked in dragon blood; harder hits heal more."
+  - <Key>k__BackingField: item.24.name
+    <Value>k__BackingField: "Mountain King Hammer"
+  - <Key>k__BackingField: item.24.desc
+    <Value>k__BackingField: "The mountain god's weapon, steady as stone."
+  - <Key>k__BackingField: item.25.name
+    <Value>k__BackingField: "Witch Hat"
+  - <Key>k__BackingField: item.25.desc
+    <Value>k__BackingField: "A hat that steadily restores mana."
+  - <Key>k__BackingField: item.26.name
+    <Value>k__BackingField: "Hunter Hood"
+  - <Key>k__BackingField: item.26.desc
+    <Value>k__BackingField: "A light hood that helps you evade."
+  - <Key>k__BackingField: item.27.name
+    <Value>k__BackingField: "Nightshade Cloak"
+  - <Key>k__BackingField: item.27.desc
+    <Value>k__BackingField: "Blends into shadow, hard to hit."
+  - <Key>k__BackingField: item.28.name
+    <Value>k__BackingField: "Golden Battle Vest"
+  - <Key>k__BackingField: item.28.desc
+    <Value>k__BackingField: "A gilded vest for fighters."
+  - <Key>k__BackingField: item.29.name
+    <Value>k__BackingField: "Silver Warhelm"
+  - <Key>k__BackingField: item.29.desc
+    <Value>k__BackingField: "A silver helm that mends wounds."
+  - <Key>k__BackingField: item.30.name
+    <Value>k__BackingField: "Archmage Robe"
+  - <Key>k__BackingField: item.30.desc
+    <Value>k__BackingField: "A rune-stitched robe overflowing with mana."
+  - <Key>k__BackingField: item.31.name
+    <Value>k__BackingField: "Wind Boots"
+  - <Key>k__BackingField: item.31.desc
+    <Value>k__BackingField: "Boots light as wind for speed and evasion."
+  - <Key>k__BackingField: item.32.name
+    <Value>k__BackingField: "Fire Dragon Shield"
+  - <Key>k__BackingField: item.32.desc
+    <Value>k__BackingField: "Engraved with a fire dragon; nearly impenetrable."
+  - <Key>k__BackingField: item.33.name
+    <Value>k__BackingField: "Void Cloak"
+  - <Key>k__BackingField: item.33.desc
+    <Value>k__BackingField: "Its wearer seems to vanish into the void."
+  - <Key>k__BackingField: item.34.name
+    <Value>k__BackingField: "Bloodwar Armor"
+  - <Key>k__BackingField: item.34.desc
+    <Value>k__BackingField: "Armor of a hundred battles that drinks enemy blood."
+  - <Key>k__BackingField: item.35.name
+    <Value>k__BackingField: "Four-leaf Clover"
+  - <Key>k__BackingField: item.35.desc
+    <Value>k__BackingField: "Brings a little luck."
+  - <Key>k__BackingField: item.36.name
+    <Value>k__BackingField: "Jade Ring"
+  - <Key>k__BackingField: item.36.desc
+    <Value>k__BackingField: "Jade that helps the body recover."
+  - <Key>k__BackingField: item.37.name
+    <Value>k__BackingField: "Mana Ring"
+  - <Key>k__BackingField: item.37.desc
+    <Value>k__BackingField: "A blue-stone ring that stores mana."
+  - <Key>k__BackingField: item.38.name
+    <Value>k__BackingField: "Bloodstone Ring"
+  - <Key>k__BackingField: item.38.desc
+    <Value>k__BackingField: "Bloodstone that drains life with each hit."
+  - <Key>k__BackingField: item.39.name
+    <Value>k__BackingField: "Lucky Cat"
+  - <Key>k__BackingField: item.39.desc
+    <Value>k__BackingField: "A beckoning cat that calls in luck."
+  - <Key>k__BackingField: item.40.name
+    <Value>k__BackingField: "Vampire Ring"
+  - <Key>k__BackingField: item.40.desc
+    <Value>k__BackingField: "The ring of a night count."
+  - <Key>k__BackingField: item.41.name
+    <Value>k__BackingField: "Phoenix Ring"
+  - <Key>k__BackingField: item.41.desc
+    <Value>k__BackingField: "Phoenix flame for endless renewal."
+  - <Key>k__BackingField: item.42.name
+    <Value>k__BackingField: "Overlord Crown"
+  - <Key>k__BackingField: item.42.desc
+    <Value>k__BackingField: "The crown of the battlefield's ruler."
+  - <Key>k__BackingField: item.43.name
+    <Value>k__BackingField: "Dragon Eye"
+  - <Key>k__BackingField: item.43.desc
+    <Value>k__BackingField: "A dragon's eye that sees the flow of mana."
+  - <Key>k__BackingField: item.44.name
+    <Value>k__BackingField: "Large Health Potion"
+  - <Key>k__BackingField: item.44.desc
+    <Value>k__BackingField: "Restores a lot of health."
+  - <Key>k__BackingField: item.45.name
+    <Value>k__BackingField: "Large Mana Potion"
+  - <Key>k__BackingField: item.45.desc
+    <Value>k__BackingField: "Restores a lot of mana."
+  - <Key>k__BackingField: item.46.name
+    <Value>k__BackingField: "Restoration Tonic"
+  - <Key>k__BackingField: item.46.desc
+    <Value>k__BackingField: "Restores both health and mana."
+  - <Key>k__BackingField: item.47.name
+    <Value>k__BackingField: "Fire Core"
+  - <Key>k__BackingField: item.47.desc
+    <Value>k__BackingField: "An energy core from fire monsters."
+  - <Key>k__BackingField: item.48.name
+    <Value>k__BackingField: "Frost Core"
+  - <Key>k__BackingField: item.48.desc
+    <Value>k__BackingField: "An energy core from frost monsters."
+  - <Key>k__BackingField: item.49.name
+    <Value>k__BackingField: "Earth Core"
+  - <Key>k__BackingField: item.49.desc
+    <Value>k__BackingField: "An energy core from earth monsters."
+  - <Key>k__BackingField: item.50.name
+    <Value>k__BackingField: "Water Core"
+  - <Key>k__BackingField: item.50.desc
+    <Value>k__BackingField: "An energy core from water monsters."
+  - <Key>k__BackingField: item.51.name
+    <Value>k__BackingField: "Dark Core"
+  - <Key>k__BackingField: item.51.desc
+    <Value>k__BackingField: "A rare core of dark energy."
+  - <Key>k__BackingField: item.52.name
+    <Value>k__BackingField: "Light Core"
+  - <Key>k__BackingField: item.52.desc
+    <Value>k__BackingField: "A rare core of light energy."
+  - <Key>k__BackingField: item.53.name
+    <Value>k__BackingField: "Emerald"
+  - <Key>k__BackingField: item.53.desc
+    <Value>k__BackingField: "A precious gem worth good gold."
+  - <Key>k__BackingField: item.54.name
+    <Value>k__BackingField: "Topaz"
+  - <Key>k__BackingField: item.54.desc
+    <Value>k__BackingField: "A precious gem worth good gold."
+  - <Key>k__BackingField: item.55.name
+    <Value>k__BackingField: "Wooden Chest"
+  - <Key>k__BackingField: item.55.desc
+    <Value>k__BackingField: "A common reward chest."
+  - <Key>k__BackingField: item.56.name
+    <Value>k__BackingField: "Silver Chest"
+  - <Key>k__BackingField: item.56.desc
+    <Value>k__BackingField: "A precious reward chest."
+  - <Key>k__BackingField: item.57.name
+    <Value>k__BackingField: "Golden Chest"
+  - <Key>k__BackingField: item.57.desc
+    <Value>k__BackingField: "A legendary reward chest."
   <GId>k__BackingField: 0

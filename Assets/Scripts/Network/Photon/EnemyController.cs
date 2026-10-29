@@ -218,6 +218,9 @@ namespace Network.Photon
             if (target == null || target.IsDead || toTarget.sqrMagnitude > reach * reach)
                 return;
 
+            if (Random.value < CharacterStatRules.GetDodgeRate(target.Stats))
+                return;
+
             DamageResult damage = CombatDamageCalculator.CalculateBasicAttack(stats, target.Stats, Random.value);
             target.ApplyDamage(damage.Amount * _damageMultiplier);
         }

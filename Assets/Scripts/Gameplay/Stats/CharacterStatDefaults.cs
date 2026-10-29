@@ -32,6 +32,10 @@ namespace Gameplay.Stats
                 case CharacterStatId.ManaRegen:
                     // Mana per second. Temporary prototype value until balancing data exists.
                     return 4f;
+                case CharacterStatId.HealthRegen:
+                case CharacterStatId.LifeSteal:
+                case CharacterStatId.DodgeRate:
+                    return 0f;
                 default:
                     return 0f;
             }

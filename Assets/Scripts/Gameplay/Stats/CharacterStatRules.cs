@@ -7,6 +7,8 @@ namespace Gameplay.Stats
     /// </summary>
     public static class CharacterStatRules
     {
+        public const float MaxDodgeRate = 0.6f;
+
         public static float GetMaxHealth(ICharacterStatReader stats)
         {
             return ReadNonNegative(stats, CharacterStatId.MaxHealth);
@@ -60,6 +62,22 @@ namespace Gameplay.Stats
         public static float GetManaRegen(ICharacterStatReader stats)
         {
             return ReadNonNegative(stats, CharacterStatId.ManaRegen);
+        }
+
+        public static float GetHealthRegen(ICharacterStatReader stats)
+        {
+            return ReadNonNegative(stats, CharacterStatId.HealthRegen);
+        }
+
+        public static float GetLifeSteal(ICharacterStatReader stats)
+        {
+            return Mathf.Clamp01(ReadNonNegative(stats, CharacterStatId.LifeSteal));
+        }
+
+        /// <summary>Capped so stacking dodge gear never makes a character untouchable.</summary>
+        public static float GetDodgeRate(ICharacterStatReader stats)
+        {
+            return Mathf.Min(MaxDodgeRate, ReadNonNegative(stats, CharacterStatId.DodgeRate));
         }
 
         public static float GetAttackInterval(ICharacterStatReader stats)

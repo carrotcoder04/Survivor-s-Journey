@@ -24,6 +24,8 @@ namespace Gameplay
         [SerializeField] private CombatTeam team = CombatTeam.Players;
         [Tooltip("Restore mana every tick from the ManaRegen stat (state authority only).")]
         [SerializeField] private bool regenerateMana = true;
+        [Tooltip("Restore health every tick from the HealthRegen stat (state authority only).")]
+        [SerializeField] private bool regenerateHealth = true;
 
         [Networked]
         private float _networkCurrentHealth { get; set; }
@@ -108,12 +110,22 @@ namespace Gameplay
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || !regenerateMana || IsDead || _mana == null || _mana.Current >= _mana.Maximum)
+            if (!HasStateAuthority || IsDead)
                 return;
 
-            float regen = CharacterStatRules.GetManaRegen(stats) * Runner.DeltaTime;
-            if (regen > 0f)
-                RestoreMana(regen);
+            if (regenerateMana && _mana != null && _mana.Current < _mana.Maximum)
+            {
+                float regen = CharacterStatRules.GetManaRegen(stats) * Runner.DeltaTime;
+                if (regen > 0f)
+                    RestoreMana(regen);
+            }
+
+            if (regenerateHealth && _health != null && _health.Current < _health.Maximum)
+            {
+                float regen = CharacterStatRules.GetHealthRegen(stats) * Runner.DeltaTime;
+                if (regen > 0f)
+                    Heal(regen);
+            }
         }
 
         public float ApplyDamage(float amount)

@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 888d350ca14774813a2d449dd9657976, type: 3}
+  m_Name: Item_0021
+  m_EditorClassIdentifier:
+  icon: {fileID: 21300000, guid: 86659b0a0e85f554c8ca6ce5d86cf72d, type: 2}
+  id: 21
+  type: 2
+  rarity: 3
+  maxStack: 1
+  nameKey:
+  descriptionKey:
+  requiredLevel: 25
+  allowedClasses: 1
+  stats:
+    maxHealth: 0
+    maxMana: 0
+    attack: 14
+    defense: 0
+    critRate: 0
+    critDamage: 0
+    attackSpeed: 0
+    moveSpeed: 0
+    cooldownReduction: 0.1
+    skillDamage: 0.35
+    healthRegen: 0
+    manaRegen: 3
+    lifeSteal: 0
+    dodgeRate: 0
+  autoSellPrice: 0
+  sellPrice: 1000
+  exportedSellPrice: 1000

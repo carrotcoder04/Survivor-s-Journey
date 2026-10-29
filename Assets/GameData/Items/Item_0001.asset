@@ -11,14 +11,14 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 888d350ca14774813a2d449dd9657976, type: 3}
   m_Name: Item_0001
-  m_EditorClassIdentifier: 
-  icon: {fileID: 0}
+  m_EditorClassIdentifier:
+  icon: {fileID: 21300000, guid: 8866f840731cbd442a65792c115493ac, type: 2}
   id: 1
   type: 0
   rarity: 0
-  maxStack: 1
-  nameKey: 
-  descriptionKey: 
+  maxStack: 99
+  nameKey:
+  descriptionKey:
   requiredLevel: 1
   allowedClasses: 0
   stats:
@@ -32,6 +32,10 @@ MonoBehaviour:
     moveSpeed: 0
     cooldownReduction: 0
     skillDamage: 0
+    healthRegen: 0
+    manaRegen: 0
+    lifeSteal: 0
+    dodgeRate: 0
   autoSellPrice: 1
   sellPrice: 0
-  exportedSellPrice: 0
+  exportedSellPrice: 6
