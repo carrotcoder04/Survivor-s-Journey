@@ -86,6 +86,15 @@ namespace AnimViewer.Rules
             return loop ? time % length : Math.Min(time, length);
         }
 
+        /// <summary>Playback clock: wraps while looping (so it never runs ahead of the clip), clamps at the end otherwise.</summary>
+        public static float AdvanceTime(float time, float delta, float length, bool loop)
+        {
+            if (length <= 0f)
+                return 0f;
+            float next = time + delta;
+            return loop ? next % length : Math.Min(next, length);
+        }
+
         public static List<string> DistinctClipNames(IEnumerable<string> names)
         {
             if (names == null)

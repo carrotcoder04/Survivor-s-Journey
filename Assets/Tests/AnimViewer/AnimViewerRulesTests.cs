@@ -79,6 +79,26 @@ namespace SurvivorJourney.Tests.AnimViewer
         }
 
         [Test]
+        public void AdvanceTime_LoopKeepsTimeInsideClip()
+        {
+            // 3 cycles of a 1s clip then +0.25s: must stay at 0.25, not 3.25, so turning Loop off later
+            // finishes the current cycle instead of jumping to the last frame.
+            Assert.That(AnimViewerRules.AdvanceTime(2.9f, 0.35f, 1f, true), Is.EqualTo(0.25f).Within(1e-4f));
+        }
+
+        [Test]
+        public void AdvanceTime_NoLoopClampsAtEnd()
+        {
+            Assert.That(AnimViewerRules.AdvanceTime(0.9f, 0.5f, 1f, false), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void AdvanceTime_ZeroLength()
+        {
+            Assert.That(AnimViewerRules.AdvanceTime(0f, 0.5f, 0f, true), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void ClipNames_NullOrEmpty_ReturnsEmpty()
         {
             Assert.That(AnimViewerRules.DistinctClipNames(null), Is.Empty);

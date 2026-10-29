@@ -91,10 +91,7 @@ namespace AnimViewer
             if (!_graph.IsValid() || CurrentClip < 0)
                 return;
 
-            float length = _clips[CurrentClip].length;
-            _time += Time.deltaTime * Speed;
-            if (!Loop && _time > length)
-                _time = length;
+            _time = AnimViewerRules.AdvanceTime(_time, Time.deltaTime * Speed, _clips[CurrentClip].length, Loop);
             Evaluate();
         }
 

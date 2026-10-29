@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -21,6 +22,7 @@ namespace AnimViewer
         private bool _dragging;
         private Vector3 _lastPointerWorld;
         private bool _gestureBlocked;
+        private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
 
         private void Awake()
         {
@@ -59,7 +61,7 @@ namespace AnimViewer
             {
                 Touch touch = Input.GetTouch(0);
                 if (touch.phase == TouchPhase.Began)
-                    _gestureBlocked = IsOverUi(touch.fingerId);
+                    _gestureBlocked = IsOverUi(touch.position);
                 if (_gestureBlocked)
                     return;
 
@@ -71,7 +73,7 @@ namespace AnimViewer
             Touch a = Input.GetTouch(0);
             Touch b = Input.GetTouch(1);
             if (b.phase == TouchPhase.Began)
-                _gestureBlocked = IsOverUi(a.fingerId) || IsOverUi(b.fingerId);
+                _gestureBlocked = IsOverUi(a.position) || IsOverUi(b.position);
             if (_gestureBlocked)
                 return;
 
@@ -85,7 +87,7 @@ namespace AnimViewer
         {
             if (Input.GetMouseButtonDown(0))
             {
-                _dragging = !IsOverUi(-1);
+                _dragging = !IsOverUi(Input.mousePosition);
                 _lastPointerWorld = _camera.ScreenToWorldPoint(Input.mousePosition);
             }
             if (Input.GetMouseButtonUp(0))
@@ -99,7 +101,7 @@ namespace AnimViewer
             }
 
             float wheel = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(wheel) > 0.01f && !IsOverUi(-1))
+            if (Mathf.Abs(wheel) > 0.01f && !IsOverUi(Input.mousePosition))
                 SetSize(_camera.orthographicSize * (1f - wheel * WheelZoomStep));
         }
 
@@ -115,10 +117,18 @@ namespace AnimViewer
             _camera.orthographicSize = Mathf.Clamp(size, _resetSize * MinZoom, _resetSize * MaxZoom);
         }
 
-        private static bool IsOverUi(int pointerId)
+        // Raycasts the UI at the given screen point. IsPointerOverGameObject(fingerId) is not used because its
+        // per-finger data only exists after EventSystem.Update has run this frame, so on the Began frame it can
+        // miss and let a list scroll drag the camera too.
+        private bool IsOverUi(Vector2 screenPosition)
         {
             EventSystem events = EventSystem.current;
-            return events != null && events.IsPointerOverGameObject(pointerId);
+            if (events == null)
+                return false;
+
+            _uiHits.Clear();
+            events.RaycastAll(new PointerEventData(events) { position = screenPosition }, _uiHits);
+            return _uiHits.Count > 0;
         }
     }
 }
