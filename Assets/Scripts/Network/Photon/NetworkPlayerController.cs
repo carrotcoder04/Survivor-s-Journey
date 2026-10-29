@@ -14,7 +14,11 @@ namespace Network.Photon
         Skill3 = 3,
         Skill4 = 4,
         /// <summary>Drops the skill being aimed without casting it (HUD cancel zone / right mouse).</summary>
-        CancelAim = 5
+        CancelAim = 5,
+        /// <summary>Drinks a health potion (PlayerPotions).</summary>
+        UseHealthPotion = 6,
+        /// <summary>Drinks a mana potion (PlayerPotions).</summary>
+        UseManaPotion = 7
     }
 
     /// <summary>

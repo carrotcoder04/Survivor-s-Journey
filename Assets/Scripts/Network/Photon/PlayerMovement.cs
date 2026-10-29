@@ -49,6 +49,7 @@ namespace Network.Photon
         private bool _presentingPrediction;
         private bool _isServerProcess;
         private CharacterStatus _status;
+        private PlayerPotions _potions;
 
         private void Awake()
         {
@@ -106,6 +107,8 @@ namespace Network.Photon
                 animationController.SetMovementInput(input);
 
             combat?.SimulateTick(playerInput, hasInput, gameplayAllowed);
+            _potions ??= Object.GetComponentInChildren<PlayerPotions>(true);
+            _potions?.SimulateTick(playerInput, hasInput, gameplayAllowed);
 
             if (characterVitals != null && characterVitals.IsDead)
             {
