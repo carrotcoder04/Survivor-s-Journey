@@ -78,4 +78,232 @@ MonoBehaviour:
     <Value>k__BackingField: "\u0110\u1EA5u s\u0129"
   - <Key>k__BackingField: class.tank
     <Value>k__BackingField: "\u0110\u1EE1 \u0111\xF2n"
+  - <Key>k__BackingField: item.1.name
+    <Value>k__BackingField: "B\u00ecnh m\u00e1u nh\u1ecf"
+  - <Key>k__BackingField: item.1.desc
+    <Value>k__BackingField: "H\u1ed3i m\u1ed9t \u00edt m\u00e1u."
+  - <Key>k__BackingField: item.2.name
+    <Value>k__BackingField: "B\u00ecnh mana nh\u1ecf"
+  - <Key>k__BackingField: item.2.desc
+    <Value>k__BackingField: "H\u1ed3i m\u1ed9t \u00edt mana."
+  - <Key>k__BackingField: item.3.name
+    <Value>k__BackingField: "\u0110\u00e1 c\u01b0\u1eddng h\u00f3a"
+  - <Key>k__BackingField: item.3.desc
+    <Value>k__BackingField: "Nguy\u00ean li\u1ec7u \u0111\u1ec3 n\u00e2ng c\u1ea5p trang b\u1ecb."
+  - <Key>k__BackingField: item.4.name
+    <Value>k__BackingField: "G\u1eady g\u1ed7"
+  - <Key>k__BackingField: item.4.desc
+    <Value>k__BackingField: "C\u00e2y g\u1eady \u0111\u01a1n gi\u1ea3n c\u1ee7a ph\u00e1p s\u01b0 t\u1eadp s\u1ef1."
+  - <Key>k__BackingField: item.5.name
+    <Value>k__BackingField: "N\u00e1 g\u1ed7"
+  - <Key>k__BackingField: item.5.desc
+    <Value>k__BackingField: "N\u00e1 b\u1eafn \u0111\u00e1, nh\u1eb9 v\u00e0 d\u1ec5 d\u00f9ng."
+  - <Key>k__BackingField: item.6.name
+    <Value>k__BackingField: "Ki\u1ebfm s\u1eaft"
+  - <Key>k__BackingField: item.6.desc
+    <Value>k__BackingField: "Thanh ki\u1ebfm s\u1eaft c\u01a1 b\u1ea3n."
+  - <Key>k__BackingField: item.7.name
+    <Value>k__BackingField: "B\u00faa s\u1eaft"
+  - <Key>k__BackingField: item.7.desc
+    <Value>k__BackingField: "Chi\u1ebfc b\u00faa n\u1eb7ng gi\u00fap \u0111\u1ee9ng v\u1eefng."
+  - <Key>k__BackingField: item.8.name
+    <Value>k__BackingField: "\u00c1o v\u1ea3i"
+  - <Key>k__BackingField: item.8.desc
+    <Value>k__BackingField: "\u00c1o v\u1ea3i d\u00e0y, che ch\u1eafn \u0111\u00f4i ch\u00fat."
+  - <Key>k__BackingField: item.9.name
+    <Value>k__BackingField: "Gi\u00e1p s\u1eaft"
+  - <Key>k__BackingField: item.9.desc
+    <Value>k__BackingField: "M\u0169 gi\u00e1p s\u1eaft cho ng\u01b0\u1eddi \u0111\u1ee9ng tuy\u1ebfn \u0111\u1ea7u."
+  - <Key>k__BackingField: item.10.name
+    <Value>k__BackingField: "Nh\u1eabn \u0111\u1ed3ng"
+  - <Key>k__BackingField: item.10.desc
+    <Value>k__BackingField: "Chi\u1ebfc nh\u1eabn \u0111\u1ed3ng mang ch\u00fat may m\u1eafn."
+  - <Key>k__BackingField: item.11.name
+    <Value>k__BackingField: "D\u00e2y chuy\u1ec1n ma thu\u1eadt"
+  - <Key>k__BackingField: item.11.desc
+    <Value>k__BackingField: "D\u00e2y chuy\u1ec1n ch\u1ee9a \u0111\u1ea7y ma l\u1ef1c."
+  - <Key>k__BackingField: item.12.name
+    <Value>k__BackingField: "G\u1eady pha l\u00ea"
+  - <Key>k__BackingField: item.12.desc
+    <Value>k__BackingField: "Pha l\u00ea khu\u1ebfch \u0111\u1ea1i ph\u00e9p thu\u1eadt."
+  - <Key>k__BackingField: item.13.name
+    <Value>k__BackingField: "Lao s\u1eebng"
+  - <Key>k__BackingField: item.13.desc
+    <Value>k__BackingField: "M\u0169i lao s\u1eafc, n\u00e9m xa v\u00e0 ch\u00ednh x\u00e1c."
+  - <Key>k__BackingField: item.14.name
+    <Value>k__BackingField: "Ki\u1ebfm th\u00e9p"
+  - <Key>k__BackingField: item.14.desc
+    <Value>k__BackingField: "L\u01b0\u1ee1i th\u00e9p b\u00e9n, ch\u00e9m tr\u00fang ch\u1ed7 hi\u1ec3m."
+  - <Key>k__BackingField: item.15.name
+    <Value>k__BackingField: "B\u00faa th\u00e9p"
+  - <Key>k__BackingField: item.15.desc
+    <Value>k__BackingField: "B\u00faa th\u00e9p \u0111\u1eb7c, v\u1eeba \u0111\u00e1nh v\u1eeba \u0111\u1ee1."
+  - <Key>k__BackingField: item.16.name
+    <Value>k__BackingField: "Nh\u1eabn b\u1ea1c"
+  - <Key>k__BackingField: item.16.desc
+    <Value>k__BackingField: "Nh\u1eabn b\u1ea1c gi\u00fap ra \u0111\u00f2n nhanh h\u01a1n."
+  - <Key>k__BackingField: item.17.name
+    <Value>k__BackingField: "Tr\u01b0\u1ee3ng H\u1ecfa Ng\u1ee5c"
+  - <Key>k__BackingField: item.17.desc
+    <Value>k__BackingField: "Ng\u1ecdn l\u1eeda trong tr\u01b0\u1ee3ng nu\u00f4i d\u01b0\u1ee1ng ma l\u1ef1c."
+  - <Key>k__BackingField: item.18.name
+    <Value>k__BackingField: "Lao Gi\u00f3 B\u00e3o"
+  - <Key>k__BackingField: item.18.desc
+    <Value>k__BackingField: "Nh\u1eb9 nh\u01b0 gi\u00f3, n\u00e9m li\u00ean h\u1ed3i."
+  - <Key>k__BackingField: item.19.name
+    <Value>k__BackingField: "G\u0103ng Th\u00e9p Cu\u1ed3ng N\u1ed9"
+  - <Key>k__BackingField: item.19.desc
+    <Value>k__BackingField: "M\u1ed7i c\u00fa \u0111\u1ea5m h\u00fat l\u1ea5y sinh l\u1ef1c k\u1ebb th\u00f9."
+  - <Key>k__BackingField: item.20.name
+    <Value>k__BackingField: "R\u00ecu V\u1ec7 Binh"
+  - <Key>k__BackingField: item.20.desc
+    <Value>k__BackingField: "R\u00ecu c\u1ee7a v\u1ec7 binh ph\u00e1o \u0111\u00e0i, c\u00e0ng \u0111\u00e1nh c\u00e0ng b\u1ec1n."
+  - <Key>k__BackingField: item.21.name
+    <Value>k__BackingField: "Tr\u01b0\u1ee3ng B\u0103ng V\u0129nh C\u1eedu"
+  - <Key>k__BackingField: item.21.desc
+    <Value>k__BackingField: "B\u0103ng gi\u00e1 v\u0129nh c\u1eedu, ph\u00e9p thu\u1eadt kh\u00f4ng bao gi\u1edd c\u1ea1n."
+  - <Key>k__BackingField: item.22.name
+    <Value>k__BackingField: "Lao Th\u1ea7n S\u1ea5m"
+  - <Key>k__BackingField: item.22.desc
+    <Value>k__BackingField: "Mang s\u1ee9c m\u1ea1nh c\u1ee7a s\u1ea5m s\u00e9t, b\u00e1ch ph\u00e1t b\u00e1ch tr\u00fang."
+  - <Key>k__BackingField: item.23.name
+    <Value>k__BackingField: "Quy\u1ec1n Long Huy\u1ebft"
+  - <Key>k__BackingField: item.23.desc
+    <Value>k__BackingField: "G\u0103ng t\u1ea9m m\u00e1u r\u1ed3ng, \u0111\u00e1nh c\u00e0ng m\u1ea1nh c\u00e0ng h\u1ed3i m\u00e1u."
+  - <Key>k__BackingField: item.24.name
+    <Value>k__BackingField: "B\u00faa Th\u1ea7n N\u00fai"
+  - <Key>k__BackingField: item.24.desc
+    <Value>k__BackingField: "V\u0169 kh\u00ed c\u1ee7a th\u1ea7n n\u00fai, v\u1eefng nh\u01b0 \u0111\u00e1 t\u1ea3ng."
+  - <Key>k__BackingField: item.25.name
+    <Value>k__BackingField: "M\u0169 ph\u00f9 th\u1ee7y"
+  - <Key>k__BackingField: item.25.desc
+    <Value>k__BackingField: "Chi\u1ebfc m\u0169 gi\u00fap h\u1ed3i mana \u0111\u1ec1u \u0111\u1eb7n."
+  - <Key>k__BackingField: item.26.name
+    <Value>k__BackingField: "M\u0169 tr\u00f9m th\u1ee3 s\u0103n"
+  - <Key>k__BackingField: item.26.desc
+    <Value>k__BackingField: "M\u0169 tr\u00f9m nh\u1eb9, d\u1ec5 l\u1ea9n tr\u00e1nh."
+  - <Key>k__BackingField: item.27.name
+    <Value>k__BackingField: "\u00c1o cho\u00e0ng b\u00f3ng \u0111\u00eam"
+  - <Key>k__BackingField: item.27.desc
+    <Value>k__BackingField: "H\u00f2a v\u00e0o b\u00f3ng t\u1ed1i, kh\u00f3 b\u1ecb \u0111\u00e1nh tr\u00fang."
+  - <Key>k__BackingField: item.28.name
+    <Value>k__BackingField: "Gi\u00e1p v\u00e0ng chi\u1ebfn binh"
+  - <Key>k__BackingField: item.28.desc
+    <Value>k__BackingField: "\u00c1o gi\u00e1p m\u1ea1 v\u00e0ng c\u1ee7a \u0111\u1ea5u s\u0129."
+  - <Key>k__BackingField: item.29.name
+    <Value>k__BackingField: "M\u0169 chi\u1ebfn binh b\u1ea1c"
+  - <Key>k__BackingField: item.29.desc
+    <Value>k__BackingField: "M\u0169 b\u1ea1c gi\u00fap v\u1ebft th\u01b0\u01a1ng t\u1ef1 l\u00e0nh."
+  - <Key>k__BackingField: item.30.name
+    <Value>k__BackingField: "\u00c1o cho\u00e0ng \u0111\u1ea1i ph\u00e1p s\u01b0"
+  - <Key>k__BackingField: item.30.desc
+    <Value>k__BackingField: "\u00c1o cho\u00e0ng th\u00eau \u1ea5n ch\u00fa, ma l\u1ef1c d\u1ed3i d\u00e0o."
+  - <Key>k__BackingField: item.31.name
+    <Value>k__BackingField: "\u1ee6ng gi\u00f3"
+  - <Key>k__BackingField: item.31.desc
+    <Value>k__BackingField: "\u0110\u00f4i \u1ee7ng nh\u1eb9 nh\u01b0 gi\u00f3, ch\u1ea1y nhanh n\u00e9 gi\u1ecfi."
+  - <Key>k__BackingField: item.32.name
+    <Value>k__BackingField: "Khi\u00ean R\u1ed3ng L\u1eeda"
+  - <Key>k__BackingField: item.32.desc
+    <Value>k__BackingField: "Khi\u00ean kh\u1eafc \u1ea5n r\u1ed3ng l\u1eeda, g\u1ea7n nh\u01b0 b\u1ea5t kh\u1ea3 x\u00e2m ph\u1ea1m."
+  - <Key>k__BackingField: item.33.name
+    <Value>k__BackingField: "\u00c1o cho\u00e0ng H\u01b0 Kh\u00f4ng"
+  - <Key>k__BackingField: item.33.desc
+    <Value>k__BackingField: "K\u1ebb m\u1eb7c n\u00f3 nh\u01b0 tan v\u00e0o h\u01b0 kh\u00f4ng."
+  - <Key>k__BackingField: item.34.name
+    <Value>k__BackingField: "Gi\u00e1p Huy\u1ebft Chi\u1ebfn"
+  - <Key>k__BackingField: item.34.desc
+    <Value>k__BackingField: "Gi\u00e1p th\u1ea5m m\u00e1u tr\u0103m tr\u1eadn, u\u1ed1ng m\u00e1u k\u1ebb \u0111\u1ecbch."
+  - <Key>k__BackingField: item.35.name
+    <Value>k__BackingField: "C\u1ecf b\u1ed1n l\u00e1"
+  - <Key>k__BackingField: item.35.desc
+    <Value>k__BackingField: "Mang l\u1ea1i may m\u1eafn nho nh\u1ecf."
+  - <Key>k__BackingField: item.36.name
+    <Value>k__BackingField: "Nh\u1eabn ng\u1ecdc l\u1ee5c"
+  - <Key>k__BackingField: item.36.desc
+    <Value>k__BackingField: "Ng\u1ecdc l\u1ee5c gi\u00fap c\u01a1 th\u1ec3 t\u1ef1 h\u1ed3i ph\u1ee5c."
+  - <Key>k__BackingField: item.37.name
+    <Value>k__BackingField: "Nh\u1eabn ma l\u1ef1c"
+  - <Key>k__BackingField: item.37.desc
+    <Value>k__BackingField: "Nh\u1eabn kh\u1ea3m \u0111\u00e1 xanh t\u00edch tr\u1eef mana."
+  - <Key>k__BackingField: item.38.name
+    <Value>k__BackingField: "Nh\u1eabn huy\u1ebft ng\u1ecdc"
+  - <Key>k__BackingField: item.38.desc
+    <Value>k__BackingField: "Huy\u1ebft ng\u1ecdc h\u00fat sinh l\u1ef1c t\u1eeb m\u1ed7i \u0111\u00f2n \u0111\u00e1nh."
+  - <Key>k__BackingField: item.39.name
+    <Value>k__BackingField: "M\u00e8o th\u1ea7n t\u00e0i"
+  - <Key>k__BackingField: item.39.desc
+    <Value>k__BackingField: "Ch\u00fa m\u00e8o v\u1eaby tay g\u1ecdi may m\u1eafn."
+  - <Key>k__BackingField: item.40.name
+    <Value>k__BackingField: "Nh\u1eabn Ma C\u00e0 R\u1ed3ng"
+  - <Key>k__BackingField: item.40.desc
+    <Value>k__BackingField: "Nh\u1eabn c\u1ee7a b\u00e1 t\u01b0\u1edbc b\u00f3ng \u0111\u00eam."
+  - <Key>k__BackingField: item.41.name
+    <Value>k__BackingField: "Nh\u1eabn Ph\u01b0\u1ee3ng Ho\u00e0ng"
+  - <Key>k__BackingField: item.41.desc
+    <Value>k__BackingField: "Ng\u1ecdn l\u1eeda ph\u01b0\u1ee3ng ho\u00e0ng gi\u00fap t\u00e1i sinh kh\u00f4ng ng\u1eebng."
+  - <Key>k__BackingField: item.42.name
+    <Value>k__BackingField: "V\u01b0\u01a1ng mi\u1ec7n B\u00e1 V\u01b0\u01a1ng"
+  - <Key>k__BackingField: item.42.desc
+    <Value>k__BackingField: "V\u01b0\u01a1ng mi\u1ec7n c\u1ee7a k\u1ebb th\u1ed1ng tr\u1ecb chi\u1ebfn tr\u01b0\u1eddng."
+  - <Key>k__BackingField: item.43.name
+    <Value>k__BackingField: "M\u1eaft R\u1ed3ng"
+  - <Key>k__BackingField: item.43.desc
+    <Value>k__BackingField: "Con m\u1eaft r\u1ed3ng nh\u00ecn th\u1ea5u d\u00f2ng ch\u1ea3y ma l\u1ef1c."
+  - <Key>k__BackingField: item.44.name
+    <Value>k__BackingField: "B\u00ecnh m\u00e1u l\u1edbn"
+  - <Key>k__BackingField: item.44.desc
+    <Value>k__BackingField: "H\u1ed3i nhi\u1ec1u m\u00e1u."
+  - <Key>k__BackingField: item.45.name
+    <Value>k__BackingField: "B\u00ecnh mana l\u1edbn"
+  - <Key>k__BackingField: item.45.desc
+    <Value>k__BackingField: "H\u1ed3i nhi\u1ec1u mana."
+  - <Key>k__BackingField: item.46.name
+    <Value>k__BackingField: "Thu\u1ed1c h\u1ed3i ph\u1ee5c"
+  - <Key>k__BackingField: item.46.desc
+    <Value>k__BackingField: "H\u1ed3i c\u1ea3 m\u00e1u l\u1eabn mana."
+  - <Key>k__BackingField: item.47.name
+    <Value>k__BackingField: "L\u00f5i L\u1eeda"
+  - <Key>k__BackingField: item.47.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng l\u1eeda t\u1eeb qu\u00e1i h\u1ec7 l\u1eeda."
+  - <Key>k__BackingField: item.48.name
+    <Value>k__BackingField: "L\u00f5i B\u0103ng"
+  - <Key>k__BackingField: item.48.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng b\u0103ng t\u1eeb qu\u00e1i h\u1ec7 b\u0103ng."
+  - <Key>k__BackingField: item.49.name
+    <Value>k__BackingField: "L\u00f5i \u0110\u1ea5t"
+  - <Key>k__BackingField: item.49.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng \u0111\u1ea5t t\u1eeb qu\u00e1i h\u1ec7 \u0111\u1ea5t."
+  - <Key>k__BackingField: item.50.name
+    <Value>k__BackingField: "L\u00f5i N\u01b0\u1edbc"
+  - <Key>k__BackingField: item.50.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng n\u01b0\u1edbc t\u1eeb qu\u00e1i h\u1ec7 n\u01b0\u1edbc."
+  - <Key>k__BackingField: item.51.name
+    <Value>k__BackingField: "L\u00f5i B\u00f3ng T\u1ed1i"
+  - <Key>k__BackingField: item.51.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng b\u00f3ng t\u1ed1i hi\u1ebfm c\u00f3."
+  - <Key>k__BackingField: item.52.name
+    <Value>k__BackingField: "L\u00f5i \u00c1nh S\u00e1ng"
+  - <Key>k__BackingField: item.52.desc
+    <Value>k__BackingField: "L\u00f5i n\u0103ng l\u01b0\u1ee3ng \u00e1nh s\u00e1ng hi\u1ebfm c\u00f3."
+  - <Key>k__BackingField: item.53.name
+    <Value>k__BackingField: "Ng\u1ecdc l\u1ee5c b\u1ea3o"
+  - <Key>k__BackingField: item.53.desc
+    <Value>k__BackingField: "Vi\u00ean ng\u1ecdc qu\u00fd, b\u00e1n \u0111\u01b0\u1ee3c gi\u00e1."
+  - <Key>k__BackingField: item.54.name
+    <Value>k__BackingField: "Ho\u00e0ng ng\u1ecdc"
+  - <Key>k__BackingField: item.54.desc
+    <Value>k__BackingField: "Vi\u00ean ng\u1ecdc qu\u00fd, b\u00e1n \u0111\u01b0\u1ee3c gi\u00e1."
+  - <Key>k__BackingField: item.55.name
+    <Value>k__BackingField: "R\u01b0\u01a1ng g\u1ed7"
+  - <Key>k__BackingField: item.55.desc
+    <Value>k__BackingField: "R\u01b0\u01a1ng ph\u1ea7n th\u01b0\u1edfng th\u00f4ng th\u01b0\u1eddng."
+  - <Key>k__BackingField: item.56.name
+    <Value>k__BackingField: "R\u01b0\u01a1ng b\u1ea1c"
+  - <Key>k__BackingField: item.56.desc
+    <Value>k__BackingField: "R\u01b0\u01a1ng ph\u1ea7n th\u01b0\u1edfng qu\u00fd."
+  - <Key>k__BackingField: item.57.name
+    <Value>k__BackingField: "R\u01b0\u01a1ng v\u00e0ng"
+  - <Key>k__BackingField: item.57.desc
+    <Value>k__BackingField: "R\u01b0\u01a1ng ph\u1ea7n th\u01b0\u1edfng huy\u1ec1n tho\u1ea1i."
   <GId>k__BackingField: 0

@@ -30,6 +30,9 @@ namespace Gameplay.Stats
         public float MoveSpeed => CharacterStatRules.GetMoveSpeed(this);
         public float CooldownReduction => CharacterStatRules.GetCooldownReduction(this);
         public float SkillDamageMultiplier => CharacterStatRules.GetSkillDamageMultiplier(this);
+        public float HealthRegen => CharacterStatRules.GetHealthRegen(this);
+        public float LifeSteal => CharacterStatRules.GetLifeSteal(this);
+        public float DodgeRate => CharacterStatRules.GetDodgeRate(this);
 
         private void Awake()
         {
@@ -68,7 +71,7 @@ namespace Gameplay.Stats
 
         /// <summary>
         /// Thay chỉ số gốc lấy từ <see cref="Profile"/> bằng chỉ số backend gửi (gốc + trang bị). Stat không có trong
-        /// <paramref name="values"/> (ví dụ ManaRegen) vẫn lấy từ profile; modifier trong trận vẫn cộng lên trên.
+        /// <paramref name="values"/> vẫn lấy từ profile; modifier trong trận vẫn cộng lên trên.
         /// Gọi trên mọi máy (server và client) để chỉ số giống nhau, xem PlayerServerStats.
         /// </summary>
         public void SetBaseValues(IReadOnlyDictionary<CharacterStatId, float> values)

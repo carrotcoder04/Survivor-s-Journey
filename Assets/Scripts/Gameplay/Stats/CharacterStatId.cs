@@ -16,6 +16,9 @@ namespace Gameplay.Stats
         MoveSpeed,
         CooldownReduction,
         SkillDamage,
-        ManaRegen
+        ManaRegen,
+        HealthRegen,
+        LifeSteal,
+        DodgeRate
     }
 }

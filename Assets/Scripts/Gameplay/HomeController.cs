@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Base;
 using Data.Models;
+using Gameplay.Home;
 using Gameplay.Items;
 using Gameplay.Shop;
 using Network.Messages;
@@ -12,22 +13,19 @@ using UnityEngine.UI;
 namespace Gameplay
 {
     /// <summary>
-    /// Home scene: main menu (Play, Shop, Inventory, Fusion, Upgrade) and the lobby.
+    /// Home scene: a small map where the player walks to NPCs (Play, Shop, Inventory, Warehouse, Fusion, Upgrade)
+    /// instead of a button menu, plus the lobby. Each NPC opens its panel through <see cref="HomeWorldController"/>.
     /// The lobby lists open rooms and asks SurvivalsJourneyServer to create, join (by code) or quick-match a room.
     /// The backend answers with a join ticket; the client then joins the dedicated Fusion session as GameMode.Client.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class HomeController : BaseBehaviour
     {
-        [Header("Main Menu")]
-        [SerializeField] private GameObject mainMenuRoot;
+        [Header("World")]
+        [SerializeField] private HomeWorldController world;
+        [Tooltip("HUD trên map (tên, tiền, nút Tương tác); ẩn khi mở panel.")]
+        [SerializeField] private GameObject hudRoot;
         [SerializeField] private Text characterText;
-        [SerializeField] private Button playButton;
-        [SerializeField] private Button shopButton;
-        [SerializeField] private Button inventoryButton;
-        [SerializeField] private Button fusionButton;
-        [SerializeField] private Button upgradeButton;
-        [SerializeField] private Button warehouseButton;
         [SerializeField] private Text statusText;
 
         [Header("Lobby")]
@@ -83,17 +81,12 @@ namespace Gameplay
                 return;
             }
 
-            playButton.onClick.AddListener(OpenLobby);
-            shopButton.onClick.AddListener(OpenShop);
-            inventoryButton.onClick.AddListener(OpenInventory);
-            fusionButton.onClick.AddListener(OpenFusion);
-            upgradeButton.onClick.AddListener(OpenUpgrade);
-            warehouseButton.onClick.AddListener(OpenWarehouse);
-            shopPanel.Closed += ShowMainMenu;
-            inventoryPanel.Closed += ShowMainMenu;
-            fusionPanel.Closed += ShowMainMenu;
-            upgradePanel.Closed += ShowMainMenu;
-            warehousePanel.Closed += ShowMainMenu;
+            world.FeatureRequested += OpenFeature;
+            shopPanel.Closed += ShowWorld;
+            inventoryPanel.Closed += ShowWorld;
+            fusionPanel.Closed += ShowWorld;
+            upgradePanel.Closed += ShowWorld;
+            warehousePanel.Closed += ShowWorld;
             NetworkManager.OnCharacterItemsChanged += RefreshCharacterText;
             backButton.onClick.AddListener(CloseLobby);
             refreshButton.onClick.AddListener(RequestRoomList);
@@ -114,6 +107,8 @@ namespace Gameplay
             _isInitialized = true;
 
             roomItemTemplate.gameObject.SetActive(false);
+            var character = NetworkManager.MyCharacter;
+            world.SpawnPlayer(character != null ? (byte)character.Class : (byte)0, character?.Name);
             RefreshCharacterText();
             // Nạp sẵn dữ liệu vật phẩm (Addressables) để mở shop/túi đồ không phải chờ.
             _ = ItemDatabase.LoadAsync();
@@ -143,22 +138,18 @@ namespace Gameplay
             if (!_isInitialized)
                 return;
 
-            playButton?.onClick.RemoveListener(OpenLobby);
-            shopButton?.onClick.RemoveListener(OpenShop);
-            inventoryButton?.onClick.RemoveListener(OpenInventory);
-            fusionButton?.onClick.RemoveListener(OpenFusion);
-            upgradeButton?.onClick.RemoveListener(OpenUpgrade);
-            warehouseButton?.onClick.RemoveListener(OpenWarehouse);
+            if (world != null)
+                world.FeatureRequested -= OpenFeature;
             if (fusionPanel != null)
-                fusionPanel.Closed -= ShowMainMenu;
+                fusionPanel.Closed -= ShowWorld;
             if (upgradePanel != null)
-                upgradePanel.Closed -= ShowMainMenu;
+                upgradePanel.Closed -= ShowWorld;
             if (warehousePanel != null)
-                warehousePanel.Closed -= ShowMainMenu;
+                warehousePanel.Closed -= ShowWorld;
             if (shopPanel != null)
-                shopPanel.Closed -= ShowMainMenu;
+                shopPanel.Closed -= ShowWorld;
             if (inventoryPanel != null)
-                inventoryPanel.Closed -= ShowMainMenu;
+                inventoryPanel.Closed -= ShowWorld;
             backButton?.onClick.RemoveListener(CloseLobby);
             refreshButton?.onClick.RemoveListener(RequestRoomList);
             quickMatchButton?.onClick.RemoveListener(QuickMatch);
@@ -192,10 +183,9 @@ namespace Gameplay
 
         private bool ValidateUiReferences()
         {
-            if (mainMenuRoot != null && characterText != null && playButton != null && statusText != null
-                && shopButton != null && inventoryButton != null && shopPanel != null && inventoryPanel != null
-                && fusionButton != null && fusionPanel != null && upgradeButton != null && upgradePanel != null
-                && warehouseButton != null && warehousePanel != null
+            if (world != null && hudRoot != null && characterText != null && statusText != null
+                && shopPanel != null && inventoryPanel != null && fusionPanel != null && upgradePanel != null
+                && warehousePanel != null
                 && lobbyRoot != null && roomListContent != null && roomItemTemplate != null
                 && refreshButton != null && quickMatchButton != null && createButton != null
                 && roomCodeInput != null && joinButton != null && backButton != null && lobbyStatusText != null
@@ -208,41 +198,48 @@ namespace Gameplay
             return false;
         }
 
-        private void OpenShop()
+        private void OpenFeature(HomeFeature feature)
         {
-            mainMenuRoot.SetActive(false);
-            shopPanel.Open();
+            switch (feature)
+            {
+                case HomeFeature.Play:
+                    OpenLobby();
+                    return;
+                case HomeFeature.Shop:
+                    SetWorldActive(false);
+                    shopPanel.Open();
+                    return;
+                case HomeFeature.Inventory:
+                    SetWorldActive(false);
+                    inventoryPanel.Open();
+                    return;
+                case HomeFeature.Warehouse:
+                    SetWorldActive(false);
+                    warehousePanel.Open();
+                    return;
+                case HomeFeature.Fusion:
+                    SetWorldActive(false);
+                    fusionPanel.Open();
+                    return;
+                case HomeFeature.Upgrade:
+                    SetWorldActive(false);
+                    upgradePanel.Open();
+                    return;
+            }
         }
 
-        private void OpenInventory()
-        {
-            mainMenuRoot.SetActive(false);
-            inventoryPanel.Open();
-        }
-
-        private void OpenFusion()
-        {
-            mainMenuRoot.SetActive(false);
-            fusionPanel.Open();
-        }
-
-        private void OpenUpgrade()
-        {
-            mainMenuRoot.SetActive(false);
-            upgradePanel.Open();
-        }
-
-        private void OpenWarehouse()
-        {
-            mainMenuRoot.SetActive(false);
-            warehousePanel.Open();
-        }
-
-        private void ShowMainMenu()
+        private void ShowWorld()
         {
             if (!lobbyRoot.activeSelf)
-                mainMenuRoot.SetActive(true);
+                SetWorldActive(true);
             RefreshCharacterText();
+        }
+
+        /// <summary>Map nhận input và HUD hiện khi không có panel nào mở.</summary>
+        private void SetWorldActive(bool active)
+        {
+            hudRoot.SetActive(active);
+            world.InputEnabled = active;
         }
 
         private void RefreshCharacterText()
@@ -256,7 +253,7 @@ namespace Gameplay
 
         private void OpenLobby()
         {
-            mainMenuRoot.SetActive(false);
+            SetWorldActive(false);
             lobbyRoot.SetActive(true);
             SetStatus(string.Empty);
             RequestRoomList();
@@ -268,7 +265,7 @@ namespace Gameplay
                 return;
 
             lobbyRoot.SetActive(false);
-            mainMenuRoot.SetActive(true);
+            SetWorldActive(true);
         }
 
         private void RequestRoomList()
@@ -430,7 +427,7 @@ namespace Gameplay
         {
             _isJoining = false;
             roomPanel.Hide();
-            mainMenuRoot.SetActive(false);
+            SetWorldActive(false);
             lobbyRoot.SetActive(true);
             SetLobbyInteractable(true);
             SetLobbyStatus(message);

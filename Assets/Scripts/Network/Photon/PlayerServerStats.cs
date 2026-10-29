@@ -27,6 +27,10 @@ namespace Network.Photon
         [Networked] private float MoveSpeed { get; set; }
         [Networked] private float CooldownReduction { get; set; }
         [Networked] private float SkillDamage { get; set; }
+        [Networked] private float HealthRegen { get; set; }
+        [Networked] private float ManaRegen { get; set; }
+        [Networked] private float LifeSteal { get; set; }
+        [Networked] private float DodgeRate { get; set; }
 
         /// <summary>Chỉ gọi trên server (StateAuthority), trong onBeforeSpawned để Spawned() đã thấy số.</summary>
         public void ServerApply(global::Data.Models.CharacterStats stats)
@@ -44,6 +48,10 @@ namespace Network.Photon
             MoveSpeed = stats.MoveSpeed;
             CooldownReduction = stats.CooldownReduction;
             SkillDamage = stats.SkillDamage;
+            HealthRegen = stats.HealthRegen;
+            ManaRegen = stats.ManaRegen;
+            LifeSteal = stats.LifeSteal;
+            DodgeRate = stats.DodgeRate;
             HasValue = true;
         }
 
@@ -66,7 +74,7 @@ namespace Network.Photon
 
         /// <summary>
         /// Chỉ số backend cùng tên, cùng đơn vị với CharacterStatId (CritRate 0.05 = 5%, CritDamage 1.5 = 150%,
-        /// SkillDamage là hệ số nhân) nên gán 1:1. ManaRegen backend không có, giữ từ profile.
+        /// SkillDamage là hệ số nhân, HealthRegen/ManaRegen là lượng hồi mỗi giây) nên gán 1:1.
         /// </summary>
         private Dictionary<CharacterStatId, float> ToBaseValues()
         {
@@ -82,6 +90,10 @@ namespace Network.Photon
                 [CharacterStatId.MoveSpeed] = MoveSpeed,
                 [CharacterStatId.CooldownReduction] = CooldownReduction,
                 [CharacterStatId.SkillDamage] = SkillDamage,
+                [CharacterStatId.HealthRegen] = HealthRegen,
+                [CharacterStatId.ManaRegen] = ManaRegen,
+                [CharacterStatId.LifeSteal] = LifeSteal,
+                [CharacterStatId.DodgeRate] = DodgeRate,
             };
         }
     }

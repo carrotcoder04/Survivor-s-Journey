@@ -31,6 +31,10 @@ namespace Gameplay.Items
         public float moveSpeed;
         [Tooltip("0.05 = 5%")] public float cooldownReduction;
         [Tooltip("0.05 = +5% sát thương kỹ năng")] public float skillDamage;
+        [Tooltip("Máu hồi mỗi giây")] public float healthRegen;
+        [Tooltip("Mana hồi mỗi giây")] public float manaRegen;
+        [Tooltip("0.05 = hồi 5% sát thương gây ra thành máu")] public float lifeSteal;
+        [Tooltip("0.05 = 5% né đòn đánh của quái")] public float dodgeRate;
 
         /// <summary>Các chỉ số khác 0, theo thứ tự khai báo.</summary>
         public IEnumerable<(string Name, float Value, bool Percent)> NonZero()
@@ -45,6 +49,10 @@ namespace Gameplay.Items
             if (moveSpeed != 0) yield return ("Tốc chạy", moveSpeed, false);
             if (cooldownReduction != 0) yield return ("Giảm hồi chiêu", cooldownReduction, true);
             if (skillDamage != 0) yield return ("Sát thương kỹ năng", skillDamage, true);
+            if (healthRegen != 0) yield return ("Hồi máu/giây", healthRegen, false);
+            if (manaRegen != 0) yield return ("Hồi mana/giây", manaRegen, false);
+            if (lifeSteal != 0) yield return ("Hút máu", lifeSteal, true);
+            if (dodgeRate != 0) yield return ("Né tránh", dodgeRate, true);
         }
     }
 

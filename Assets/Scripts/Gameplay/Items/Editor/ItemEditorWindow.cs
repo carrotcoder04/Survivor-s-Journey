@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Sirenix.OdinInspector.Editor;
 using Sirenix.Utilities.Editor;
@@ -38,11 +39,55 @@ namespace Gameplay.Items.Editor
                 foreach (var menuItem in tree.Add(path, item))
                 {
                     if (ReferenceEquals(menuItem.Value, item) && item.Icon != null)
-                        menuItem.Icon = AssetPreview.GetAssetPreview(item.Icon) ?? item.Icon.texture;
+                        menuItem.Icon = SpriteIcon(item.Icon);
                 }
             }
 
             return tree;
+        }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+            foreach (var icon in _icons.Values)
+                DestroyImmediate(icon);
+            _icons.Clear();
+        }
+
+        private readonly Dictionary<Sprite, Texture2D> _icons = new Dictionary<Sprite, Texture2D>();
+
+        /// <summary>
+        /// Cắt riêng vùng sprite ra texture nhỏ: sprite nằm trong atlas thì sprite.texture là cả atlas,
+        /// còn AssetPreview tạo bất đồng bộ nên lần đầu trả null. Blit qua RenderTexture để đọc được cả texture không Read/Write.
+        /// </summary>
+        private Texture2D SpriteIcon(Sprite sprite)
+        {
+            if (_icons.TryGetValue(sprite, out var cached) && cached != null)
+                return cached;
+
+            var source = sprite.texture;
+            var rect = sprite.textureRect;
+            var width = Mathf.Max(1, Mathf.RoundToInt(rect.width));
+            var height = Mathf.Max(1, Mathf.RoundToInt(rect.height));
+            var scale = new Vector2(rect.width / source.width, rect.height / source.height);
+            var offset = new Vector2(rect.x / source.width, rect.y / source.height);
+
+            var previous = RenderTexture.active;
+            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(source, rt, scale, offset);
+            RenderTexture.active = rt;
+            var icon = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = source.filterMode,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            icon.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            icon.Apply();
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(rt);
+
+            _icons[sprite] = icon;
+            return icon;
         }
 
         protected override void OnBeginDrawEditors()
@@ -126,7 +171,7 @@ namespace Gameplay.Items.Editor
                 ItemDataEditor.RenameAsset(item);
 
             ItemDataEditor.Export(folder);
-            EditorUtility.DisplayDialog("Xuất JSON", $"Đã ghi items.json và shop.json vào:\n{folder}\n\nKhởi động lại server để nạp dữ liệu mới.", "OK");
+            EditorUtility.DisplayDialog("Xuất JSON", $"Đã ghi items.json và shop.json vào:\n{folder}\n\nServer bật GameData:WatchChanges sẽ tự nạp lại; nếu không thì khởi động lại server.", "OK");
         }
 
         private void Select(UnityEngine.Object target)

@@ -16,6 +16,132 @@ MonoBehaviour:
   - id: 1
     item: {fileID: 11400000, guid: efdf160836149416fa37c3290d3043eb, type: 2}
     currency: 0
-    price: 100
+    price: 20
     limit: 0
     limitPeriod: 0
+  - id: 2
+    item: {fileID: 11400000, guid: 1bc450ed04a64c239249b3677adcb78d, type: 2}
+    currency: 0
+    price: 20
+    limit: 0
+    limitPeriod: 0
+  - id: 3
+    item: {fileID: 11400000, guid: 8f91a600bd3f4f818221d8acb524fc22, type: 2}
+    currency: 0
+    price: 200
+    limit: 0
+    limitPeriod: 0
+  - id: 4
+    item: {fileID: 11400000, guid: 20093ec705c943789a87cc8b836782db, type: 2}
+    currency: 0
+    price: 200
+    limit: 0
+    limitPeriod: 0
+  - id: 5
+    item: {fileID: 11400000, guid: 13294741896a452494c18e7114b65e51, type: 2}
+    currency: 0
+    price: 200
+    limit: 0
+    limitPeriod: 0
+  - id: 6
+    item: {fileID: 11400000, guid: 67dcfa7aa30c4e13aceeb1b0ced638c1, type: 2}
+    currency: 0
+    price: 200
+    limit: 0
+    limitPeriod: 0
+  - id: 7
+    item: {fileID: 11400000, guid: 266e0b0e8f1048dfa1ffca7bf813c9db, type: 2}
+    currency: 0
+    price: 150
+    limit: 0
+    limitPeriod: 0
+  - id: 8
+    item: {fileID: 11400000, guid: cbd6b2c4c559441fa74aca573ba60aa6, type: 2}
+    currency: 0
+    price: 800
+    limit: 0
+    limitPeriod: 0
+  - id: 9
+    item: {fileID: 11400000, guid: d91ff003add14224a944fb150795039b, type: 2}
+    currency: 0
+    price: 300
+    limit: 0
+    limitPeriod: 0
+  - id: 10
+    item: {fileID: 11400000, guid: 7dfe303bae9b48e5bdc6ad76b54d98e0, type: 2}
+    currency: 1
+    price: 5
+    limit: 10
+    limitPeriod: 1
+  - id: 11
+    item: {fileID: 11400000, guid: ce7d9f45c88b46ed97ad66c3a99eec2e, type: 2}
+    currency: 1
+    price: 50
+    limit: 1
+    limitPeriod: 2
+  - id: 12
+    item: {fileID: 11400000, guid: 1d5fc0e3d9204f95830227a124055480, type: 2}
+    currency: 0
+    price: 60
+    limit: 0
+    limitPeriod: 0
+  - id: 13
+    item: {fileID: 11400000, guid: 2cb7c6dade0847d3b6b4ef84e7135b89, type: 2}
+    currency: 0
+    price: 60
+    limit: 0
+    limitPeriod: 0
+  - id: 14
+    item: {fileID: 11400000, guid: f49559cb8046455cba3707defb34168f, type: 2}
+    currency: 0
+    price: 90
+    limit: 0
+    limitPeriod: 0
+  - id: 15
+    item: {fileID: 11400000, guid: 27fddaabef734434ba43e76ed6d8596c, type: 2}
+    currency: 0
+    price: 180
+    limit: 0
+    limitPeriod: 0
+  - id: 16
+    item: {fileID: 11400000, guid: 79ba78e757c248bf89f7f4f4b6fc62d3, type: 2}
+    currency: 0
+    price: 180
+    limit: 0
+    limitPeriod: 0
+  - id: 17
+    item: {fileID: 11400000, guid: 3d8c18cb357749e7a6319b281bba8b37, type: 2}
+    currency: 0
+    price: 250
+    limit: 0
+    limitPeriod: 0
+  - id: 18
+    item: {fileID: 11400000, guid: ea8385c5057a4ee79d47a24449bd9565, type: 2}
+    currency: 0
+    price: 250
+    limit: 0
+    limitPeriod: 0
+  - id: 19
+    item: {fileID: 11400000, guid: 532fc0fb69ab4850bafdbb19e6b0f347, type: 2}
+    currency: 0
+    price: 900
+    limit: 0
+    limitPeriod: 0
+  - id: 20
+    item: {fileID: 11400000, guid: 10a954b45ea741b7a6a4054a15dfd1f0, type: 2}
+    currency: 0
+    price: 900
+    limit: 0
+    limitPeriod: 0
+  - id: 21
+    item: {fileID: 11400000, guid: 5a3ed954a188469da2eedaead1e0966c, type: 2}
+    currency: 1
+    price: 80
+    limit: 1
+    limitPeriod: 2
+  - id: 22
+    item: {fileID: 11400000, guid: 9e90ae868c3d46eb8f9c2199885f7a77, type: 2}
+    currency: 1
+    price: 80
+    limit: 1
+    limitPeriod: 2

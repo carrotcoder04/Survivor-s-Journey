@@ -16,5 +16,9 @@ namespace Data.Models
         public float? MoveSpeed { get; set; }
         public float? CooldownReduction { get; set; }
         public float? SkillDamage { get; set; }
+        public float? HealthRegen { get; set; }
+        public float? ManaRegen { get; set; }
+        public float? LifeSteal { get; set; }
+        public float? DodgeRate { get; set; }
     }
 }

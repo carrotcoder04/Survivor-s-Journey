@@ -105,7 +105,7 @@ namespace Gameplay
             {
                 CharacterVitals target = _targets[index];
                 DamageResult damage = CalculateDamage(skill, target, criticalRoll, levelMultiplier);
-                target.ApplyDamage(damage.Amount);
+                DealDamage(target, damage.Amount);
                 if (firstTarget == null)
                 {
                     firstTarget = target;
@@ -230,7 +230,7 @@ namespace Gameplay
             for (int index = 0; index < _targets.Count; index++)
             {
                 CharacterVitals target = _targets[index];
-                target.ApplyDamage(CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
+                DealDamage(target, CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
             }
         }
 
@@ -263,7 +263,7 @@ namespace Gameplay
                     continue;
 
                 DamageResult damage = CalculateDamage(skill, target, Random.value, projectile.LevelMultiplier);
-                target.ApplyDamage(damage.Amount);
+                DealDamage(target, damage.Amount);
                 projectile.Hit.Add(target);
                 if (skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets)
                     return true;
@@ -320,6 +320,15 @@ namespace Gameplay
         public void SetSkillDefinition(SkillDefinition definition)
         {
             skillDefinition = definition;
+        }
+
+        /// <summary>Applies the hit and heals the caster by LifeSteal of the damage actually dealt.</summary>
+        private void DealDamage(CharacterVitals target, float amount)
+        {
+            float dealt = target.ApplyDamage(amount);
+            float lifeSteal = CharacterStatRules.GetLifeSteal(stats);
+            if (dealt > 0f && lifeSteal > 0f && vitals != null)
+                vitals.Heal(dealt * lifeSteal);
         }
 
         private DamageResult CalculateDamage(
