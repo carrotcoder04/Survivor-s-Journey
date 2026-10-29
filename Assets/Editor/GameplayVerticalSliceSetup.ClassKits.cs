@@ -106,13 +106,13 @@ public static partial class GameplayVerticalSliceSetup
             Skills = new[]
             {
                 Basic("Fighter_BasicSlash", "Samuri_BasicSlash", Fields(
-                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 120f), ("hitRadius", 0.4f))),
+                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 120f), ("hitRadius", 0.4f), ("autoAimRange", 0.6f))),
                 Skill("Fighter_DashSlash", "Samuri_DashSlash", 1, KitAim.Line, Fields(
                     ("hitShape", (int)SkillHitShape.Dash), ("dashDistance", 0.8f), ("dashDuration", 0.2f), ("hitRadius", 0.25f),
                     ("anchor", (int)SkillVisualAnchor.CharacterRoot))),
                 Skill("Fighter_RingSlash", "Samuri_RingSlash_4x4", 2, KitAim.None, AroundSelf(0.5f)),
                 Skill("Fighter_StunSlash", "Samuri_StunSlash", 3, KitAim.None, Fields(
-                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 100f), ("hitRadius", 0.5f)),
+                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 100f), ("hitRadius", 0.5f), ("autoAimRange", 0.7f)),
                     target: Effects((StatusEffectType.Stun, 1f, 1f))),
                 Skill("Fighter_MutiSlash", "Samuri_MutiSlash", 4, KitAim.None, Fields(
                     ("chainCount", 6), ("chainSpacing", 0f), ("chainInterval", 0.15f), ("chainStartRadius", 0f), ("hitRadius", 0.5f),
@@ -133,7 +133,8 @@ public static partial class GameplayVerticalSliceSetup
             Skills = new[]
             {
                 Basic("Tank_Slash", "Swdm_slash", Fields(
-                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 110f), ("hitRadius", 0.38f), ("attackPowerMultiplier", 0.8f))),
+                    ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 110f), ("hitRadius", 0.38f), ("attackPowerMultiplier", 0.8f),
+                    ("autoAimRange", 0.58f))),
                 Skill("Tank_Charge", "Swdm_charge", 1, KitAim.Line, Fields(
                     ("hitShape", (int)SkillHitShape.Dash), ("dashDistance", 1f), ("dashDuration", 0.25f), ("hitRadius", 0.25f),
                     ("anchor", (int)SkillVisualAnchor.CharacterRoot)),

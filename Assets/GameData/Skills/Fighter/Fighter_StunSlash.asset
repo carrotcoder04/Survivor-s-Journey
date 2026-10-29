@@ -67,7 +67,7 @@ MonoBehaviour:
   bounceRadius: 1.5
   hitDelay: 0
   warningPrefab: {fileID: 0}
-  autoAimRange: 0
+  autoAimRange: 0.7
   targetEffects:
   - type: 2
     magnitude: 1
