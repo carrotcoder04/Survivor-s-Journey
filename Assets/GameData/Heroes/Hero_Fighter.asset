@@ -13,9 +13,14 @@ MonoBehaviour:
   m_Name: Hero_Fighter
   m_EditorClassIdentifier: 
   heroName: "\u0110\u1EA5u S\u0129"
-  basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
+  basicAttack: {fileID: 11400000, guid: 9fd84f87d5698394cbb8a0d57d775329, type: 2}
   skills:
-  - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
-  - {fileID: 11400000, guid: 0a2b5709a775c7843b16b572c670de9a, type: 2}
-  - {fileID: 11400000, guid: 0d5828d50fc57ef43a9e4e6d87d919f1, type: 2}
-  - {fileID: 11400000, guid: a3d1e446bea31fe49b7c2f9b406b07f8, type: 2}
+  - {fileID: 11400000, guid: a31da673a169ff74f8e5edd0a1cf31eb, type: 2}
+  - {fileID: 11400000, guid: c9e2794dc3640de44b6d6c8fb18eede2, type: 2}
+  - {fileID: 11400000, guid: 8abca6c314bd7b04eae8481428004bce, type: 2}
+  - {fileID: 11400000, guid: 3b3d2defe88f9d6499307a429b3dd2d1, type: 2}
+  classStatModifiers:
+  - stat: 0
+    multiplier: 1.2
+  - stat: 2
+    multiplier: 1.2

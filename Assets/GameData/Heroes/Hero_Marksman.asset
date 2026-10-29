@@ -13,9 +13,14 @@ MonoBehaviour:
   m_Name: Hero_Marksman
   m_EditorClassIdentifier: 
   heroName: "X\u1EA1 Th\u1EE7"
-  basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
+  basicAttack: {fileID: 11400000, guid: 2260882d77c97604cb76463231425f8d, type: 2}
   skills:
-  - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
-  - {fileID: 11400000, guid: 0a2b5709a775c7843b16b572c670de9a, type: 2}
-  - {fileID: 11400000, guid: 0d5828d50fc57ef43a9e4e6d87d919f1, type: 2}
-  - {fileID: 11400000, guid: a3d1e446bea31fe49b7c2f9b406b07f8, type: 2}
+  - {fileID: 11400000, guid: 487f6033283e8614abe84f0d2a355b4c, type: 2}
+  - {fileID: 11400000, guid: 0b9f387677b948247a9977c5d41893fc, type: 2}
+  - {fileID: 11400000, guid: 389e37beb1cb10444b055d214bdb1a69, type: 2}
+  - {fileID: 11400000, guid: fb2ef463f2642ea4dba1c2a0baf5749d, type: 2}
+  classStatModifiers:
+  - stat: 6
+    multiplier: 1.3
+  - stat: 0
+    multiplier: 0.85

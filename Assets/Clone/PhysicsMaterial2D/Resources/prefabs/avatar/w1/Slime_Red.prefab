@@ -113,6 +113,8 @@ GameObject:
   - component: {fileID: 3220515034328357491}
   - component: {fileID: 3996071708570879860}
   - component: {fileID: 6827547824698538747}
+  - component: {fileID: 3567851222892670364}
+  - component: {fileID: 4988135184790804741}
   m_Layer: 9
   m_Name: Slime_Red
   m_TagString: Monster
@@ -161,6 +163,7 @@ MonoBehaviour:
   - {fileID: 46770580657243982}
   - {fileID: 3996071708570879860}
   - {fileID: 6827547824698538747}
+  - {fileID: 3567851222892670364}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &46770580657243982
 MonoBehaviour:
@@ -277,6 +280,33 @@ MonoBehaviour:
   _DefinitionIndex: 0
   _SpawnSerial: 0
   _WaveNumber: 0
+--- !u!114 &3567851222892670364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52880c3c1f82b5e4088b75286176d730, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ShieldRemaining: 0
+--- !u!114 &4988135184790804741
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be39e3c207385b746976933ec7597de8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: 1c0dd6d4679a3db43a8abe2bf14bbe2d, type: 2}
+  status: {fileID: 3567851222892670364}
 --- !u!1 &1724804207875695
 GameObject:
   m_ObjectHideFlags: 0

@@ -46,6 +46,8 @@ GameObject:
   - component: {fileID: 3664470599366144519}
   - component: {fileID: 777000000000000006}
   - component: {fileID: 691333510348557666}
+  - component: {fileID: 4808644226500425954}
+  - component: {fileID: 523508535353073258}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -91,6 +93,7 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 4242747254082833857}
   - {fileID: 691333510348557666}
+  - {fileID: 4808644226500425954}
   - {fileID: 5294093330037567225}
   - {fileID: 3206180817199548605}
   - {fileID: 777000000000000004}
@@ -233,6 +236,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   characterStats: {fileID: 0}
+--- !u!114 &4808644226500425954
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 396367440014685644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52880c3c1f82b5e4088b75286176d730, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ShieldRemaining: 0
+--- !u!114 &523508535353073258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 396367440014685644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be39e3c207385b746976933ec7597de8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: 1c0dd6d4679a3db43a8abe2bf14bbe2d, type: 2}
+  status: {fileID: 4808644226500425954}
 --- !u!1 &870000000000000001
 GameObject:
   m_ObjectHideFlags: 0

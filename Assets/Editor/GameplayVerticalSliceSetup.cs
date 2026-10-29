@@ -24,7 +24,7 @@ using UnityEngine.UI;
 /// All numbers it writes are TEMPORARY balancing placeholders (see Documentation/ProjectStatus.md).
 /// Run from the menu or batchmode: -executeMethod GameplayVerticalSliceSetup.RunBatch
 /// </summary>
-public static class GameplayVerticalSliceSetup
+public static partial class GameplayVerticalSliceSetup
 {
     private const string DataRoot = "Assets/GameData";
     private const string AvatarRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar";

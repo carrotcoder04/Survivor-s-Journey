@@ -13,9 +13,16 @@ MonoBehaviour:
   m_Name: Hero_Tank
   m_EditorClassIdentifier: 
   heroName: "\u0110\u1EE1 \u0110\xF2n"
-  basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
+  basicAttack: {fileID: 11400000, guid: 98f9d8bc116fbad4c8c307743ebaf518, type: 2}
   skills:
-  - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
-  - {fileID: 11400000, guid: 0a2b5709a775c7843b16b572c670de9a, type: 2}
-  - {fileID: 11400000, guid: 0d5828d50fc57ef43a9e4e6d87d919f1, type: 2}
-  - {fileID: 11400000, guid: a3d1e446bea31fe49b7c2f9b406b07f8, type: 2}
+  - {fileID: 11400000, guid: fd61067ac25d78146a74fdf38b551a83, type: 2}
+  - {fileID: 11400000, guid: 5192323237849e348b62f9e0441de8a0, type: 2}
+  - {fileID: 11400000, guid: bfdc9e80491f4f04ebc13011cb1bbeb3, type: 2}
+  - {fileID: 11400000, guid: 15994367a783b294b8380f21bfee4c26, type: 2}
+  classStatModifiers:
+  - stat: 0
+    multiplier: 1.6
+  - stat: 3
+    multiplier: 1.5
+  - stat: 7
+    multiplier: 0.9

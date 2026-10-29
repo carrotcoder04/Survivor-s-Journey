@@ -113,6 +113,8 @@ GameObject:
   - component: {fileID: 3790335638360627867}
   - component: {fileID: 5129750669383376319}
   - component: {fileID: 6474165561903168292}
+  - component: {fileID: 7127176025851454477}
+  - component: {fileID: 3922406923064817126}
   m_Layer: 9
   m_Name: Defender_Red
   m_TagString: Monster
@@ -161,6 +163,7 @@ MonoBehaviour:
   - {fileID: 5156420219061520727}
   - {fileID: 5129750669383376319}
   - {fileID: 6474165561903168292}
+  - {fileID: 7127176025851454477}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &5156420219061520727
 MonoBehaviour:
@@ -277,6 +280,33 @@ MonoBehaviour:
   _DefinitionIndex: 0
   _SpawnSerial: 0
   _WaveNumber: 0
+--- !u!114 &7127176025851454477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52880c3c1f82b5e4088b75286176d730, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ShieldRemaining: 0
+--- !u!114 &3922406923064817126
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be39e3c207385b746976933ec7597de8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: 1c0dd6d4679a3db43a8abe2bf14bbe2d, type: 2}
+  status: {fileID: 7127176025851454477}
 --- !u!1 &1724804207875695
 GameObject:
   m_ObjectHideFlags: 0

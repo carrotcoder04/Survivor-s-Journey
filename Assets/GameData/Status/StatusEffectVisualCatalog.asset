@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5c8a3634b9fff4c44aea69f3518fec40, type: 3}
+  m_Name: StatusEffectVisualCatalog
+  m_EditorClassIdentifier: 
+  entries:
+  - type: 2
+    prefab: {fileID: 1709254077376921, guid: 865e18f502b0c7045b0872fdd389da4a, type: 3}
+    localPosition: {x: 0, y: 0.35, z: 0}
+  - type: 1
+    prefab: {fileID: 1709254077376921, guid: 9c415b3a96369544aa2dd01480f2b279, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+  - type: 5
+    prefab: {fileID: 1709254077376921, guid: d1a02ddec346dfc4d9d84f905deae0cc, type: 3}
+    localPosition: {x: 0, y: 0.35, z: 0}
+  - type: 6
+    prefab: {fileID: 1709254077376921, guid: 332cf65406dd40649a11b495937a92cd, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+  - type: 7
+    prefab: {fileID: 1709254077376921, guid: 94a263ed39a2e964182f45ac07601d8c, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+  - type: 9
+    prefab: {fileID: 1709254077376921, guid: d19f634da25dda943b2ea23620f84cea, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+  - type: 10
+    prefab: {fileID: 1709254077376921, guid: 824f59a559eae604a84fe99ebedff6b7, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
+  - type: 8
+    prefab: {fileID: 1709254077376921, guid: e54341361e6506e488556d2b38026399, type: 3}
+    localPosition: {x: 0, y: 0, z: 0}
