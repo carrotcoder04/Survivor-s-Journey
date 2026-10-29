@@ -35,7 +35,7 @@ MonoBehaviour:
   hitRadius: 0.15
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 1

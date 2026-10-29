@@ -269,7 +269,7 @@ public static partial class GameplayVerticalSliceSetup
         SkillDefinition skill = ScriptableObject.CreateInstance<SkillDefinition>();
         AssetDatabase.CreateAsset(skill, path);
 
-        GameObject vfx = AssetDatabase.LoadAssetAtPath<GameObject>($"{EffectRoot}/{spec.Vfx}.prefab");
+        GameObject vfx = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath(spec.Vfx));
         if (vfx == null)
             Report.Add($"ERROR {spec.Asset}: VFX {spec.Vfx} not found.");
 
@@ -281,7 +281,7 @@ public static partial class GameplayVerticalSliceSetup
         }
 
         if (fields.TryGetValue("hitDelay", out object delay) && System.Convert.ToSingle(delay) > 0f)
-            fields["warningPrefab"] = AssetDatabase.LoadAssetAtPath<GameObject>($"{EffectRoot}/com_RangeAim_3x3.prefab");
+            fields["warningPrefab"] = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath("com_RangeAim_3x3"));
 
         SerializedObject serialized = new SerializedObject(skill);
         foreach (KeyValuePair<string, object> field in fields)
@@ -354,7 +354,7 @@ public static partial class GameplayVerticalSliceSetup
         array.arraySize = entries.Length;
         for (int index = 0; index < entries.Length; index++)
         {
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{EffectRoot}/{entries[index].Prefab}.prefab");
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath(entries[index].Prefab));
             if (prefab == null)
                 Report.Add($"ERROR status VFX {entries[index].Prefab} not found.");
 

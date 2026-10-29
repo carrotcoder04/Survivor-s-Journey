@@ -30,7 +30,7 @@ public static partial class GameplayVerticalSliceSetup
     private const string AvatarRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar";
     private const string ItemRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/item";
     private const string EffectRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/effects";
-    private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
+    private const string PlayerPrefabPath = "Assets/Prefabs/Players/Player.prefab";
     private const string SkillButtonPrefabPath = "Assets/Prefabs/UI/SkillButton.prefab";
     private const string BasicAttackButtonPrefabPath = "Assets/Prefabs/UI/BasicAttackButton.prefab";
     private const string MultiplayerScenePath = "Assets/Scenes/Multiplayer.unity";
@@ -211,7 +211,7 @@ public static partial class GameplayVerticalSliceSetup
             });
         }
 
-        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", $"{EffectRoot}/FireHit_Melee.prefab", new Dictionary<string, object>
+        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", EffectPath("FireHit_Melee"), new Dictionary<string, object>
         {
             ["displayName"] = "Đánh thường",
             ["playsCastAnimation"] = false,
@@ -227,7 +227,7 @@ public static partial class GameplayVerticalSliceSetup
             ["damageBonusPerLevel"] = 0f,
             ["cooldownReductionPerLevel"] = 0f
         });
-        SkillDefinition flameBurst = CreateOrLoadSkill("Hero1_FlameBurst", $"{EffectRoot}/BSlime_fireExplo_6x6.prefab", new Dictionary<string, object>
+        SkillDefinition flameBurst = CreateOrLoadSkill("Hero1_FlameBurst", EffectPath("BSlime_fireExplo_6x6"), new Dictionary<string, object>
         {
             ["displayName"] = "Flame Burst",
             ["manaCost"] = 30f,
@@ -239,7 +239,7 @@ public static partial class GameplayVerticalSliceSetup
             ["maxTargets"] = 8,
             ["anchor"] = (int)SkillVisualAnchor.CharacterRoot
         });
-        SkillDefinition ultimate = CreateOrLoadSkill("Hero1_Inferno", $"{EffectRoot}/BSlime_fireExplo_8x8.prefab", new Dictionary<string, object>
+        SkillDefinition ultimate = CreateOrLoadSkill("Hero1_Inferno", EffectPath("BSlime_fireExplo_8x8"), new Dictionary<string, object>
         {
             ["displayName"] = "Inferno",
             ["manaCost"] = 60f,
@@ -1070,6 +1070,18 @@ public static partial class GameplayVerticalSliceSetup
     {
         T component = target.GetComponent<T>();
         return component != null ? component : target.AddComponent<T>();
+    }
+
+    // Effect prefabs are grouped into subfolders under EffectRoot, so look them up by file name.
+    private static string EffectPath(string prefabName)
+    {
+        foreach (string guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab", new[] { EffectRoot }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileNameWithoutExtension(path) == prefabName)
+                return path;
+        }
+        return $"{EffectRoot}/{prefabName}.prefab";
     }
 
     private static T LoadOrCreate<T>(string path) where T : ScriptableObject
