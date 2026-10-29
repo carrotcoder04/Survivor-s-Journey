@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
   m_Name: Enemy_MiniBossGiant
   m_EditorClassIdentifier: 
-  displayName: "Ng\u01B0\u1EDDi Kh\u1ED5ng L\u1ED3 Xanh"
-  prefab: {fileID: 2753131296767676908, guid: 9d8bb511f375de24fb3a2f41fec42fe5, type: 3}
+  displayName: Titan
+  prefab: {fileID: 7167854493472801957, guid: fcd494dd90b4c2544897cf3b97d3d5ec, type: 3}
   tier: 2
   experience: 250
   dropChance: 1

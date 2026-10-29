@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
   m_Name: Enemy_BossFireSlime
   m_EditorClassIdentifier: 
-  displayName: "Vua Slime L\u1EEDa"
-  prefab: {fileID: 4117884817990506284, guid: 93ec46df5582b1a4082b67799d76e932, type: 3}
+  displayName: "Ch\xFAa T\u1EC3 Th\u1EBF Gi\u1EDBi 5"
+  prefab: {fileID: 2011666782204861723, guid: 4b141f3262fb4ba438c813eae7113f24, type: 3}
   tier: 3
   experience: 800
   dropChance: 1
