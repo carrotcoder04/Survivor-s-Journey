@@ -41,6 +41,14 @@ namespace AnimViewer.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color32(0x38, 0x38, 0x38, 0xFF);
 
+            // The main camera only covers the view area; this one clears the whole screen behind the UI,
+            // otherwise the overlay UI draws over stale pixels and old labels ghost through.
+            var background = new GameObject("Background Camera", typeof(Camera)).GetComponent<Camera>();
+            background.depth = camera.depth - 1f;
+            background.cullingMask = 0;
+            background.clearFlags = CameraClearFlags.SolidColor;
+            background.backgroundColor = Color.black;
+
             new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
 
             var viewer = new GameObject("AnimViewer", typeof(AnimViewerStage), typeof(AnimViewerUI));

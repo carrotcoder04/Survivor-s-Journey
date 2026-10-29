@@ -49,6 +49,7 @@ namespace AnimViewer
             _holder.SetActive(false);
             _holder.transform.SetParent(transform, false);
             _instance = Instantiate(prefab, _holder.transform);
+            _instance.transform.localPosition = Vector3.zero; // some avatar prefabs are saved off-origin
             StripGameplay(_instance);
             _holder.SetActive(true);
 

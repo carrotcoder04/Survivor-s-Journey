@@ -109,7 +109,13 @@ namespace AnimViewer
             {
                 int clipIndex = i;
                 AnimationClip clip = stage.Clips[i];
-                _clipImages.Add(CreateButton(_clipContent, $"{clip.name}  {clip.length:0.00}s", 0f, () => stage.PlayClip(clipIndex)));
+                Image button = CreateButton(_clipContent, $"{clip.name}  {clip.length:0.00}s", 0f, () => stage.PlayClip(clipIndex));
+                // Clip names are long ("HiddenBoss_Attack1Ready_Animation"): shrink to fit before truncating.
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 18f;
+                label.fontSizeMax = 30f;
+                _clipImages.Add(button);
             }
 
             _noClips.gameObject.SetActive(stage.Clips.Count == 0);
