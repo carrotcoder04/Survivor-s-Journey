@@ -100,6 +100,18 @@ namespace Network.Session.States
                     manager.Invoke(() => manager.RaiseInventoryResult(tag, result));
                     break;
                 }
+                case MessageTag.GetAdminInfo:
+                {
+                    var info = message.Reader.MemRead<AdminInfo>() ?? new AdminInfo();
+                    manager.Invoke(() => manager.RaiseAdminInfo(info));
+                    break;
+                }
+                case MessageTag.Cheat:
+                {
+                    var result = message.Reader.MemRead<InventoryResult>() ?? new InventoryResult();
+                    manager.Invoke(() => manager.RaiseCheatResult(result));
+                    break;
+                }
                 case MessageTag.GetWarehouse:
                 {
                     var info = message.Reader.MemRead<WarehouseInfo>() ?? new WarehouseInfo();

@@ -191,6 +191,7 @@ namespace Network
             ResetCharacterState(true);
             ResetRoomEvents();
             ResetInventoryEvents();
+            ResetAdminEvents();
             ResetGameServerEvents();
         }
 
