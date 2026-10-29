@@ -59,6 +59,10 @@ namespace AnimViewer
                 AnimationClip[] all = _animator.runtimeAnimatorController.animationClips;
                 foreach (string clipName in AnimViewerRules.DistinctClipNames(all.Where(c => c != null).Select(c => c.name)))
                     _clips.Add(all.First(c => c != null && c.name == clipName));
+
+                // The prefab's own controller would keep evaluating its default state (Idle) after our graph
+                // and overwrite every pose; with it removed, the viewer graph is the only thing driving the Animator.
+                _animator.runtimeAnimatorController = null;
             }
 
             if (_clips.Count > 0)
