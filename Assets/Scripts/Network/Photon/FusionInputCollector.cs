@@ -22,6 +22,7 @@ namespace Network.Photon
         private static readonly float[] UiPressedUntil = new float[ButtonCount];
         private static readonly bool[] UiHeld = new bool[ButtonCount];
         private static Vector2 _uiAim;
+        private static Vector2 _uiMove;
         private static float _uiCancelUntil;
 
         private static readonly KeyCode[][] ButtonKeys =
@@ -65,6 +66,12 @@ namespace Network.Photon
         public static void SetUiAim(Vector2 aim)
         {
             _uiAim = aim.sqrMagnitude > 0.0001f ? Vector2.ClampMagnitude(aim, 1f) : Vector2.zero;
+        }
+
+        /// <summary>On-screen movement joystick (MoveJoystickView): direction x strength, zero when released.</summary>
+        public static void SetUiMove(Vector2 move)
+        {
+            _uiMove = Vector2.ClampMagnitude(move, 1f);
         }
 
         /// <summary>
@@ -120,13 +127,20 @@ namespace Network.Photon
 
             return new NetworkPlayerInput
             {
-                Move = new Vector2(
-                    Input.GetAxisRaw("Horizontal"),
-                    Input.GetAxisRaw("Vertical")),
+                Move = ResolveMove(),
                 Aim = ResolveAim(),
                 Buttons = buttons,
                 Target = TargetSelection.SelectedId
             };
+        }
+
+        /// <summary>The on-screen joystick while it is dragged, otherwise the keyboard axes.</summary>
+        private static Vector2 ResolveMove()
+        {
+            if (_uiMove != Vector2.zero)
+                return _uiMove;
+
+            return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         }
 
         private static Vector2 ResolveAim()

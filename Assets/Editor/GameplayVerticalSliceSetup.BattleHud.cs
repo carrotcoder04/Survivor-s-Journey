@@ -18,6 +18,7 @@ public static partial class GameplayVerticalSliceSetup
     private static readonly Vector2 HealthPotionPosition = new Vector2(380f, -430f);
     // Skill buttons orbit the basic attack; far enough that they clear its range ring.
     private const float SkillOrbitRadius = 225f;
+    private static readonly Vector2 MoveJoystickPosition = new Vector2(-690f, -225f);
 
     [MenuItem("Tools/Gameplay/Apply Battle HUD Skin")]
     public static void ApplyBattleHudSkin()
@@ -59,6 +60,7 @@ public static partial class GameplayVerticalSliceSetup
             Report.Add($"SkillOrbit radius {SkillOrbitRadius}");
         }
 
+        EnsureMoveJoystick(hud.transform);
         EnsurePotionButton(hud.transform, "ManaPotion", PotionKind.Mana, "ItemIcon_649", ManaPotionPosition, font);
         EnsurePotionButton(hud.transform, "HealthPotion", PotionKind.Health, "ItemIcon_650", HealthPotionPosition, font);
 
@@ -165,6 +167,42 @@ public static partial class GameplayVerticalSliceSetup
         view.Configure(kind, icon, count, cooldown);
         EditorUtility.SetDirty(view);
         Report.Add($"{name}: btn_item + {iconSprite} at {position}");
+    }
+
+    /// <summary>
+    /// Fixed movement joystick: an invisible touch area (bigger than the art, easier to grab) with the range ring
+    /// as the base and the cross pad as the knob.
+    /// </summary>
+    private static void EnsureMoveJoystick(Transform hud)
+    {
+        Transform root = hud.Find("MoveJoystick");
+        if (root == null)
+        {
+            root = new GameObject("MoveJoystick", typeof(RectTransform)).transform;
+            root.SetParent(hud, false);
+        }
+
+        root.gameObject.layer = hud.gameObject.layer;
+        RectTransform rect = (RectTransform)root;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = MoveJoystickPosition;
+        rect.sizeDelta = new Vector2(380f, 380f);
+
+        Image touchArea = EnsureComponent<Image>(root.gameObject);
+        touchArea.sprite = null;
+        touchArea.color = new Color(1f, 1f, 1f, 0f);
+        touchArea.raycastTarget = true;
+        EditorUtility.SetDirty(touchArea);
+
+        Image ring = EnsureChildImage(root, "Base", "btn_padRange_184x184", new Vector2(260f, 260f), Vector2.zero);
+        ring.raycastTarget = false;
+        Image knob = EnsureChildImage(root, "Knob", "btn_pad_80x80", new Vector2(150f, 150f), Vector2.zero);
+        knob.raycastTarget = false;
+
+        MoveJoystickView view = EnsureComponent<MoveJoystickView>(root.gameObject);
+        view.Configure((RectTransform)knob.transform, knob, LoadAtlasSprite("btn_pad_80x80"), LoadAtlasSprite("btn_padClick"), 90f);
+        EditorUtility.SetDirty(view);
+        Report.Add($"MoveJoystick at {MoveJoystickPosition}");
     }
 
     private static Image EnsureChildImage(Transform parent, string name, string sprite, Vector2 size, Vector2 position)
