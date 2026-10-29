@@ -65,6 +65,10 @@ namespace Network.Photon
         [Networked]
         private int _aimingSlot { get; set; }
 
+        /// <summary>Aim the server actually used for the last cast (auto-aim included); visuals follow it.</summary>
+        [Networked]
+        private Vector2 _lastCastAim { get; set; }
+
         private float _predictionUntil;
         private int _predictedSlot = -1;
         private int _predictedAimSlot = -1;
@@ -72,6 +76,7 @@ namespace Network.Photon
         private int _cancelledSlot = -1;
         private Vector2 _localAim;
         private CharacterStatus _status;
+        private bool _hasExplicitAim;
 
         private static PlayerCombat _local;
 
@@ -93,6 +98,7 @@ namespace Network.Photon
         public int CastSequence => _castSequence;
         public SkillDefinition ActiveSkill => _castActive ? GetSkill(_activeSlot) : null;
         public SkillDefinition LastCastSkill => GetSkill(_lastCastSlot);
+        public Vector2 LastCastAim => _lastCastAim;
         public bool IsPredictingCast => Object != null
             && Object.HasInputAuthority
             && !_castActive
@@ -181,6 +187,7 @@ namespace Network.Photon
             // A stunned player is treated like a dead one here: casts and channels end, aiming is dropped.
             bool isDead = (characterVitals != null && characterVitals.IsDead) || (_status != null && _status.IsStunned);
             bool cancelAim = hasInput && input.Buttons.IsSet((int)PlayerInputButton.CancelAim);
+            _hasExplicitAim = hasInput && input.Aim.sqrMagnitude > 0.0001f;
             if (hasInput)
                 TrackAim(input);
             // Cleared on input-less ticks so a deselected or despawned enemy is never kept.
@@ -323,14 +330,20 @@ namespace Network.Photon
                 return;
 
             int level = Mathf.Max(1, GetSkillLevel(slot));
-            bool cast = skill.IsProjectile
-                ? skillCaster.TryLaunchProjectileAuthoritative(skill, level, _aimDirection)
-                : skill.IsChain
-                    ? skillCaster.TryLaunchChainAuthoritative(skill, level, _aimDirection)
-                    : skillCaster.TryCastAuthoritative(skill, level, Random.value, _aimDirection, out _);
+            if (!TryResolveCastAim(skill, out Vector2 aim))
+                return;
+
+            bool cast = skill.UsesHitShape
+                ? skillCaster.TryCastShapeAuthoritative(skill, level, aim)
+                : skill.IsProjectile
+                    ? skillCaster.TryLaunchProjectileAuthoritative(skill, level, aim)
+                    : skill.IsChain
+                        ? skillCaster.TryLaunchChainAuthoritative(skill, level, aim)
+                        : skillCaster.TryCastAuthoritative(skill, level, Random.value, aim, out _);
             if (!cast)
                 return;
 
+            _lastCastAim = aim;
             _lastCastSlot = slot;
             _castSequence++;
 
@@ -355,6 +368,26 @@ namespace Network.Photon
                 _activeSlot = slot;
                 _castTimer = TickTimer.CreateFromSeconds(Runner, skill.CastDuration);
             }
+        }
+
+        /// <summary>
+        /// Aim for a cast. Auto-aim skills without an explicit aim this tick turn toward the selected / closest
+        /// enemy in range; with Requires Target and nobody in range the cast is refused (no mana, no cooldown).
+        /// Every other skill uses the tracked aim, exactly as before.
+        /// </summary>
+        private bool TryResolveCastAim(SkillDefinition skill, out Vector2 aim)
+        {
+            aim = _aimDirection;
+            if (skill.AutoAimRange <= 0f || _hasExplicitAim)
+                return true;
+
+            if (skillCaster.TryFindAutoAim(skill, skill.AutoAimRange, out Vector2 direction))
+            {
+                aim = direction;
+                return true;
+            }
+
+            return !skill.RequiresTarget;
         }
 
         /// <summary>
