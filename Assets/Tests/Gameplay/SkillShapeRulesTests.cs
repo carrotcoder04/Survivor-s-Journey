@@ -39,6 +39,14 @@ namespace SurvivorJourney.Tests.Gameplay
         }
 
         [Test]
+        public void AimAngle_DegreesCounterClockwiseFromRight()
+        {
+            Assert.That(SkillShapeRules.AimAngle(Vector2.up), Is.EqualTo(90f).Within(1e-4f));
+            Assert.That(SkillShapeRules.AimAngle(Vector2.left), Is.EqualTo(180f).Within(1e-4f));
+            Assert.That(SkillShapeRules.AimAngle(Vector2.zero), Is.EqualTo(0f));
+        }
+
+        [Test]
         public void NextBounceTarget_SkipsAlreadyHitAndOutOfRange()
         {
             var candidates = new List<Vector2> { new Vector2(0.2f, 0f), new Vector2(0.5f, 0f), new Vector2(3f, 0f) };

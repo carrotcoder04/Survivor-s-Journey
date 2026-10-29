@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Gameplay.Combat;
 using Network.Photon;
 using UnityEngine;
 
@@ -254,18 +255,51 @@ namespace Gameplay
         private bool PlayWithWarning(SkillDefinition definition, bool facingLeft)
         {
             bool ground = definition.IsGroundTargeted && CanOrbit;
-            Vector3 spot = ground
-                ? GroundSpot(definition)
-                : skillPosition != null ? skillPosition.position : transform.position;
+            Vector3 spot;
+            Quaternion rotation;
+            if (ground)
+            {
+                spot = GroundSpot(definition);
+                rotation = Quaternion.Euler(definition.LocalEulerAngles);
+            }
+            else
+            {
+                // The server fixed the hit at cast time, so the delayed visual keeps the cast-time pose too.
+                Transform anchor = ResolveAnchor(definition.Anchor);
+                spot = anchor.TransformPoint(definition.LocalPosition);
+                rotation = anchor.rotation * GetVisualLocalRotation(definition, facingLeft, anchor == skillPosition);
+            }
 
+            // A line's warning lies along the aim; an area's warning keeps its own orientation.
+            Quaternion warningRotation = definition.HitShape == SkillHitShape.Line
+                ? Quaternion.Euler(0f, 0f, SkillShapeRules.AimAngle(_aim.sqrMagnitude > 0.0001f ? _aim : FacingAim))
+                : Quaternion.identity;
             PooledVisual warning = GetWarningVisual(definition.WarningPrefab);
             warning.GameObject.transform.SetParent(null, true);
-            warning.GameObject.transform.SetPositionAndRotation(spot, Quaternion.identity);
+            warning.GameObject.transform.SetPositionAndRotation(spot, warningRotation);
             warning.Play();
             _projectiles.Add(new FlyingVisual(warning, Vector3.zero, Time.time + definition.HitDelay));
 
-            _delayed.Add(new DelayedVisual(definition, facingLeft, ground, spot, Time.time + definition.HitDelay));
+            _delayed.Add(new DelayedVisual(definition, ground, spot, rotation, Time.time + definition.HitDelay));
             return true;
+        }
+
+        /// <summary>Unit aim of the current facing (orbit angle 0 = right, 180 = left).</summary>
+        private Vector2 FacingAim => new Vector2(Mathf.Cos(_orbitAngle * Mathf.Deg2Rad), Mathf.Sin(_orbitAngle * Mathf.Deg2Rad));
+
+        /// <summary>
+        /// Plays a delayed (non-ground) visual detached at its cast-time pose for its own lifetime, so neither the
+        /// end of the cast presentation nor another skill's visual cuts it off.
+        /// </summary>
+        private void PlayDetached(SkillDefinition definition, Vector3 position, Quaternion rotation)
+        {
+            PooledVisual visual = GetAvailableVisual(definition);
+            visual.GameObject.transform.SetParent(null, true);
+            visual.GameObject.transform.SetPositionAndRotation(position, rotation);
+            visual.Play();
+
+            float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
+            _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
         }
 
         private void UpdateDelayed()
@@ -280,7 +314,7 @@ namespace Gameplay
                 if (delayed.Ground)
                     PlayGroundTargetAt(delayed.Skill, delayed.Spot);
                 else
-                    PlayNow(delayed.Skill, delayed.FacingLeft);
+                    PlayDetached(delayed.Skill, delayed.Spot, delayed.Rotation);
             }
         }
 
@@ -611,17 +645,17 @@ namespace Gameplay
         private readonly struct DelayedVisual
         {
             public readonly SkillDefinition Skill;
-            public readonly bool FacingLeft;
             public readonly bool Ground;
             public readonly Vector3 Spot;
+            public readonly Quaternion Rotation;
             public readonly float PlayAt;
 
-            public DelayedVisual(SkillDefinition skill, bool facingLeft, bool ground, Vector3 spot, float playAt)
+            public DelayedVisual(SkillDefinition skill, bool ground, Vector3 spot, Quaternion rotation, float playAt)
             {
                 Skill = skill;
-                FacingLeft = facingLeft;
                 Ground = ground;
                 Spot = spot;
+                Rotation = rotation;
                 PlayAt = playAt;
             }
         }

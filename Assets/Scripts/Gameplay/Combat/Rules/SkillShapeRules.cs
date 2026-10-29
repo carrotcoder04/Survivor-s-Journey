@@ -36,6 +36,16 @@ namespace Gameplay.Combat
             return across <= width * 0.5f;
         }
 
+        /// <summary>Aim as an angle in degrees, counter-clockwise from +X (0 for a zero aim).</summary>
+        public static float AimAngle(Vector2 aim)
+        {
+            if (aim.sqrMagnitude < 0.000001f)
+                return 0f;
+
+            float angle = Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg;
+            return angle < 0f ? angle + 360f : angle;
+        }
+
         /// <returns>Index of the closest candidate not yet hit within <paramref name="radius"/>, or -1.</returns>
         public static int NextBounceTarget(
             Vector2 from,
