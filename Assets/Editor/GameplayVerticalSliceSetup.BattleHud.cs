@@ -14,8 +14,8 @@ using UnityEngine.UI;
 public static partial class GameplayVerticalSliceSetup
 {
     private const string AtlasRoot = "Assets/Clone/PhysicsMaterial2D/Resources/atlas";
-    private static readonly Vector2 ManaPotionPosition = new Vector2(330f, -430f);
-    private static readonly Vector2 HealthPotionPosition = new Vector2(470f, -430f);
+    private static readonly Vector2 ManaPotionPosition = new Vector2(240f, -430f);
+    private static readonly Vector2 HealthPotionPosition = new Vector2(380f, -430f);
     // Skill buttons orbit the basic attack; far enough that they clear its range ring.
     private const float SkillOrbitRadius = 225f;
 
