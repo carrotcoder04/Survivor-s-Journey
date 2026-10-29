@@ -113,6 +113,8 @@ GameObject:
   - component: {fileID: 4894375024594298870}
   - component: {fileID: 9140003312840337855}
   - component: {fileID: 8246625861622934568}
+  - component: {fileID: 8623950328378188075}
+  - component: {fileID: 6034729771824296718}
   m_Layer: 9
   m_Name: Yeti_Blue
   m_TagString: Monster
@@ -161,6 +163,7 @@ MonoBehaviour:
   - {fileID: 8374484470788746834}
   - {fileID: 9140003312840337855}
   - {fileID: 8246625861622934568}
+  - {fileID: 8623950328378188075}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &8374484470788746834
 MonoBehaviour:
@@ -277,6 +280,33 @@ MonoBehaviour:
   _DefinitionIndex: 0
   _SpawnSerial: 0
   _WaveNumber: 0
+--- !u!114 &8623950328378188075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52880c3c1f82b5e4088b75286176d730, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ShieldRemaining: 0
+--- !u!114 &6034729771824296718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be39e3c207385b746976933ec7597de8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: 1c0dd6d4679a3db43a8abe2bf14bbe2d, type: 2}
+  status: {fileID: 8623950328378188075}
 --- !u!1 &1724804207875695
 GameObject:
   m_ObjectHideFlags: 0

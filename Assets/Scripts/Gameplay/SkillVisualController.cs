@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Gameplay.Combat;
 using Network.Photon;
 using UnityEngine;
 
@@ -25,6 +26,8 @@ namespace Gameplay
         private readonly Dictionary<SkillDefinition, List<PooledVisual>> _pool = new();
         private readonly List<FlyingVisual> _projectiles = new();
         private readonly List<PendingChain> _chains = new();
+        private readonly List<DelayedVisual> _delayed = new();
+        private readonly Dictionary<GameObject, List<PooledVisual>> _warningPool = new();
         private readonly Dictionary<GameObject, GameObject> _aimIndicators = new();
         private PooledVisual _activeVisual;
         private GameObject _shownAimIndicator;
@@ -77,6 +80,7 @@ namespace Gameplay
         private void Update()
         {
             UpdateChains();
+            UpdateDelayed();
 
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
@@ -117,6 +121,15 @@ namespace Gameplay
             if (definition == null || definition.VisualPrefab == null)
                 return false;
 
+            // Hit Delay: the warning marks the spot first, the skill's own visual follows when the hit lands.
+            if (definition.UsesHitShape && definition.HitDelay > 0f && definition.WarningPrefab != null)
+                return PlayWithWarning(definition, facingLeft);
+
+            return PlayNow(definition, facingLeft);
+        }
+
+        private bool PlayNow(SkillDefinition definition, bool facingLeft)
+        {
             // Projectiles fly on their own and keep the current aim, so they neither stop the
             // active visual nor reset SkillPos to the facing pose.
             if (definition.IsProjectile)
@@ -212,15 +225,120 @@ namespace Gameplay
         /// </summary>
         private bool PlayGroundTarget(SkillDefinition definition)
         {
-            Vector3 position = GroundTargetCenter + (Vector3)definition.GetGroundTargetOffset(_aim) + definition.LocalPosition;
+            return PlayGroundTargetAt(definition, GroundSpot(definition));
+        }
+
+        private bool PlayGroundTargetAt(SkillDefinition definition, Vector3 position)
+        {
             PooledVisual visual = GetAvailableVisual(definition);
             visual.GameObject.transform.SetParent(null, true);
             visual.GameObject.transform.SetPositionAndRotation(position, Quaternion.Euler(definition.LocalEulerAngles));
             visual.Play();
 
             float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
+            // A zone stays for as long as it keeps hitting.
+            if (definition.HitShape == SkillHitShape.Zone)
+                duration = Mathf.Max(duration, definition.ZoneDuration);
             _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
             return true;
+        }
+
+        private Vector3 GroundSpot(SkillDefinition definition)
+        {
+            return GroundTargetCenter + (Vector3)definition.GetGroundTargetOffset(_aim) + definition.LocalPosition;
+        }
+
+        /// <summary>
+        /// Shows the Warning Prefab on the spot for Hit Delay, then plays the skill's visual. Ground-targeted skills
+        /// keep the spot chosen at cast time, like the server hit.
+        /// </summary>
+        private bool PlayWithWarning(SkillDefinition definition, bool facingLeft)
+        {
+            bool ground = definition.IsGroundTargeted && CanOrbit;
+            Vector3 spot;
+            Quaternion rotation;
+            if (ground)
+            {
+                spot = GroundSpot(definition);
+                rotation = Quaternion.Euler(definition.LocalEulerAngles);
+            }
+            else
+            {
+                // The server fixed the hit at cast time, so the delayed visual keeps the cast-time pose too.
+                Transform anchor = ResolveAnchor(definition.Anchor);
+                spot = anchor.TransformPoint(definition.LocalPosition);
+                rotation = anchor.rotation * GetVisualLocalRotation(definition, facingLeft, anchor == skillPosition);
+            }
+
+            // A line's warning lies along the aim; an area's warning keeps its own orientation.
+            Quaternion warningRotation = definition.HitShape == SkillHitShape.Line
+                ? Quaternion.Euler(0f, 0f, SkillShapeRules.AimAngle(_aim.sqrMagnitude > 0.0001f ? _aim : FacingAim))
+                : Quaternion.identity;
+            PooledVisual warning = GetWarningVisual(definition.WarningPrefab);
+            warning.GameObject.transform.SetParent(null, true);
+            warning.GameObject.transform.SetPositionAndRotation(spot, warningRotation);
+            warning.Play();
+            _projectiles.Add(new FlyingVisual(warning, Vector3.zero, Time.time + definition.HitDelay));
+
+            _delayed.Add(new DelayedVisual(definition, ground, spot, rotation, Time.time + definition.HitDelay));
+            return true;
+        }
+
+        /// <summary>Unit aim of the current facing (orbit angle 0 = right, 180 = left).</summary>
+        private Vector2 FacingAim => new Vector2(Mathf.Cos(_orbitAngle * Mathf.Deg2Rad), Mathf.Sin(_orbitAngle * Mathf.Deg2Rad));
+
+        /// <summary>
+        /// Plays a delayed (non-ground) visual detached at its cast-time pose for its own lifetime, so neither the
+        /// end of the cast presentation nor another skill's visual cuts it off.
+        /// </summary>
+        private void PlayDetached(SkillDefinition definition, Vector3 position, Quaternion rotation)
+        {
+            PooledVisual visual = GetAvailableVisual(definition);
+            visual.GameObject.transform.SetParent(null, true);
+            visual.GameObject.transform.SetPositionAndRotation(position, rotation);
+            visual.Play();
+
+            float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
+            _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
+        }
+
+        private void UpdateDelayed()
+        {
+            for (int index = _delayed.Count - 1; index >= 0; index--)
+            {
+                DelayedVisual delayed = _delayed[index];
+                if (Time.time < delayed.PlayAt)
+                    continue;
+
+                _delayed.RemoveAt(index);
+                if (delayed.Ground)
+                    PlayGroundTargetAt(delayed.Skill, delayed.Spot);
+                else
+                    PlayDetached(delayed.Skill, delayed.Spot, delayed.Rotation);
+            }
+        }
+
+        private PooledVisual GetWarningVisual(GameObject prefab)
+        {
+            if (!_warningPool.TryGetValue(prefab, out List<PooledVisual> visuals))
+            {
+                visuals = new List<PooledVisual>();
+                _warningPool.Add(prefab, visuals);
+            }
+
+            foreach (PooledVisual visual in visuals)
+            {
+                if (!visual.GameObject.activeSelf)
+                    return visual;
+            }
+
+            GameObject instance = Instantiate(prefab);
+            instance.name = $"{prefab.name}_Warning";
+            instance.SetActive(false);
+            instance.transform.SetParent(effectContainer, false);
+            var created = new PooledVisual(instance);
+            visuals.Add(created);
+            return created;
         }
 
         /// <summary>Ground targets are measured from SkillPos's parent, like the server hit (CharacterSkillCaster).</summary>
@@ -447,6 +565,7 @@ namespace Gameplay
                 StopSkillVisual();
 
             _chains.Clear();
+            _delayed.Clear();
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
                 if (_projectiles[index].Visual.GameObject != null)
@@ -520,6 +639,25 @@ namespace Gameplay
             instance.SetActive(false);
             instance.transform.SetParent(effectContainer, false);
             return new PooledVisual(instance);
+        }
+
+        /// <summary>A skill visual waiting for its Hit Delay to pass.</summary>
+        private readonly struct DelayedVisual
+        {
+            public readonly SkillDefinition Skill;
+            public readonly bool Ground;
+            public readonly Vector3 Spot;
+            public readonly Quaternion Rotation;
+            public readonly float PlayAt;
+
+            public DelayedVisual(SkillDefinition skill, bool ground, Vector3 spot, Quaternion rotation, float playAt)
+            {
+                Skill = skill;
+                Ground = ground;
+                Spot = spot;
+                Rotation = rotation;
+                PlayAt = playAt;
+            }
         }
 
         private sealed class PendingChain

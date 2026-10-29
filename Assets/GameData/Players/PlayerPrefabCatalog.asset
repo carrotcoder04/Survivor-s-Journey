@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   defaultPrefab: {fileID: 2155963776977136734, guid: 93f949592921d45de8e6e988b4bc49a2, type: 3}
   classPrefabs:
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 5237234374654252100, guid: 16f6b641c4e63fc43a1a3573f775cac5, type: 3}
+  - {fileID: 5232205049232798445, guid: b6bd3b2f3b44ccf4fbd9a46c3f8fa4a4, type: 3}
+  - {fileID: 4111386800584413632, guid: e92ba69c5cbcf1748acb8271afcf999c, type: 3}
+  - {fileID: 1544377660235851621, guid: 3bf0ce1109548e94bbdbb501b2b03944, type: 3}

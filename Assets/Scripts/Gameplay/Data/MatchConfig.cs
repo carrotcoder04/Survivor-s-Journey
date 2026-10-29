@@ -59,6 +59,16 @@ namespace Gameplay.Data
         [Tooltip("After respawning next to the core, enemies ignore the player for this long.")]
         [SerializeField, Min(0f)] private float respawnProtectionSeconds = 3f;
 
+        [Header("Potions (temporary: fixed per match until the shop sells them)")]
+        [SerializeField, Min(0)] private int healthPotionCount = 10;
+        [SerializeField, Min(0)] private int manaPotionCount = 10;
+        [Tooltip("Health restored by one health potion (flat points).")]
+        [SerializeField, Min(0f)] private float healthPotionAmount = 50f;
+        [Tooltip("Mana restored by one mana potion (flat points).")]
+        [SerializeField, Min(0f)] private float manaPotionAmount = 50f;
+        [Tooltip("Seconds before the same kind of potion can be used again.")]
+        [SerializeField, Min(0f)] private float potionCooldownSeconds = 5f;
+
         [Header("Loot")]
         [SerializeField] private NetworkObject goldDropPrefab;
         [SerializeField] private NetworkObject fragmentDropPrefab;
@@ -100,6 +110,11 @@ namespace Gameplay.Data
         public float GateDistance => gateDistance;
         public float GateSpread => gateSpread;
         public float RespawnProtectionSeconds => respawnProtectionSeconds;
+        public int HealthPotionCount => healthPotionCount;
+        public int ManaPotionCount => manaPotionCount;
+        public float HealthPotionAmount => healthPotionAmount;
+        public float ManaPotionAmount => manaPotionAmount;
+        public float PotionCooldownSeconds => potionCooldownSeconds;
         public NetworkObject GoldDropPrefab => goldDropPrefab;
         public NetworkObject FragmentDropPrefab => fragmentDropPrefab;
         public NetworkObject EquipmentDropPrefab => equipmentDropPrefab;

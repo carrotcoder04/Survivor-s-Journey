@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Gameplay.Combat;
+using Gameplay.Combat.Shapes;
 using Gameplay.Stats;
 using Fusion;
 using Network.Photon;
@@ -25,6 +26,7 @@ namespace Gameplay
         private readonly List<CharacterVitals> _targets = new List<CharacterVitals>();
         private readonly List<Projectile> _projectiles = new List<Projectile>();
         private readonly List<Chain> _chains = new List<Chain>();
+        private readonly List<SkillCastContext> _shapeCasts = new List<SkillCastContext>();
         private Collider2D[] _targetBuffer;
         private static readonly List<Collider2D> PreferredColliders = new List<Collider2D>();
 
@@ -101,11 +103,13 @@ namespace Gameplay
             CharacterVitals firstTarget = null;
             DamageResult firstDamage = new DamageResult(0f, false);
             float levelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel);
+            Vector2 center = GetHitCenter(skill, aim);
             for (int index = 0; index < _targets.Count; index++)
             {
                 CharacterVitals target = _targets[index];
                 DamageResult damage = CalculateDamage(skill, target, criticalRoll, levelMultiplier);
-                DealDamage(target, damage.Amount);
+                target.ApplyDamage(damage.Amount);
+                ApplyEffects(skill, skill.TargetEffects, target, center);
                 if (firstTarget == null)
                 {
                     firstTarget = target;
@@ -113,6 +117,7 @@ namespace Gameplay
                 }
             }
 
+            ApplyEffects(skill, skill.SelfEffects, vitals, center);
             result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
         }
@@ -145,6 +150,7 @@ namespace Gameplay
                 DistanceLeft = skill.ProjectileRange
             };
             _projectiles.Add(projectile);
+            ApplyEffects(skill, skill.SelfEffects, vitals, projectile.Position);
             HitAlongPath(projectile);
             return true;
         }
@@ -174,14 +180,201 @@ namespace Gameplay
                 Origin = GetOrbitPivot(),
                 Direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right
             });
+            ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot());
             TickChains(0f);
             return true;
         }
 
-        /// <summary>Server: advances projectiles and explosion chains by one simulation step.</summary>
+        /// <summary>
+        /// Skills with a Hit Shape (Cone, Line, Dash, Zone, Bounce, Self): checks the shape, spends mana, applies
+        /// Self Effects, then hits now or after Hit Delay. Lasting shapes keep ticking in
+        /// <see cref="TickProjectilesAuthoritative"/>.
+        /// </summary>
+        public bool TryCastShapeAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
+        {
+            CacheReferences();
+            EnsureTargetBuffer();
+
+            if (_networkObject != null && !_networkObject.HasStateAuthority)
+                return false;
+
+            if (skill == null || !skill.UsesHitShape || stats == null || vitals == null || vitals.IsDead)
+                return false;
+
+            ISkillHitShape shape = SkillHitShapes.Get(skill.HitShape);
+            if (shape == null)
+                return false;
+
+            Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+            var context = new SkillCastContext
+            {
+                Caster = this,
+                Skill = skill,
+                LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                Aim = direction,
+                Origin = GetOrbitPivot(),
+                HitCenter = skill.IsGroundTargeted || skill.Aimable ? GetHitCenter(skill, aim) : GetOrbitPivot() + skill.HitOffset,
+                DelayLeft = skill.HitDelay
+            };
+
+            if (context.DelayLeft <= 0f && !shape.CanBegin(context))
+                return false;
+
+            if (!vitals.TrySpendMana(GetManaCost(skill)))
+                return false;
+
+            ApplyEffects(skill, skill.SelfEffects, vitals, context.HitCenter);
+            if (context.DelayLeft <= 0f)
+            {
+                context.Started = true;
+                shape.Begin(context);
+                if (shape.Tick(context, 0f))
+                    return true;
+            }
+
+            _shapeCasts.Add(context);
+            return true;
+        }
+
+        /// <summary>Hostiles (alive, other team) within <paramref name="radius"/> of <paramref name="center"/>.</summary>
+        public void CollectTargets(SkillDefinition skill, Vector2 center, float radius, List<CharacterVitals> results)
+        {
+            EnsureTargetBuffer();
+            SkillTargetResolver.ResolveAll(
+                center,
+                radius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer,
+                results,
+                0);
+            results.RemoveAll(target => target == null || target.IsDead || target.Object == null || !target.Object.IsValid);
+        }
+
+        /// <summary>Selected enemy when it is inside Hit Radius of <paramref name="center"/>, else the closest one.</summary>
+        public CharacterVitals ResolveFirstTarget(SkillDefinition skill, Vector2 center)
+        {
+            EnsureTargetBuffer();
+            if (CanHitPreferred(skill, center))
+                return PreferredTarget;
+
+            return SkillTargetResolver.ResolveClosest(
+                center,
+                skill.HitRadius,
+                skill.TargetLayers.value,
+                transform.root,
+                vitals,
+                _targetBuffer);
+        }
+
+        /// <summary>
+        /// Direction toward the selected enemy (when within <paramref name="range"/>) or the closest hostile in
+        /// range, measured from the skill pivot. Runs on every peer, so clients can aim their visuals the same way.
+        /// </summary>
+        public bool TryFindAutoAim(SkillDefinition skill, float range, out Vector2 direction)
+        {
+            CacheReferences();
+            EnsureTargetBuffer();
+            direction = Vector2.zero;
+            if (skill == null || range <= 0f)
+                return false;
+
+            Vector2 pivot = GetOrbitPivot();
+            CharacterVitals target = PreferredTarget;
+            bool preferredInRange = target != null
+                && target.Object != null
+                && target.Object.IsValid
+                && !target.IsDead
+                && ((Vector2)target.transform.position - pivot).sqrMagnitude <= range * range;
+            if (!preferredInRange)
+            {
+                target = SkillTargetResolver.ResolveClosest(
+                    pivot,
+                    range,
+                    skill.TargetLayers.value,
+                    transform.root,
+                    vitals,
+                    _targetBuffer);
+            }
+
+            if (target == null)
+                return false;
+
+            Vector2 offset = (Vector2)target.transform.position - pivot;
+            direction = offset.sqrMagnitude > 0.0001f ? offset.normalized : Vector2.right;
+            return true;
+        }
+
+        /// <summary>Damage plus Target Effects on each target (shapes call this for every hit).</summary>
+        public void HitTargets(SkillCastContext context, IReadOnlyList<CharacterVitals> targets, Vector2 hitCenter)
+        {
+            for (int index = 0; index < targets.Count; index++)
+            {
+                CharacterVitals target = targets[index];
+                if (target == null || target.IsDead)
+                    continue;
+
+                target.ApplyDamage(CalculateDamage(context.Skill, target, Random.value, context.LevelMultiplier).Amount);
+                ApplyEffects(context.Skill, context.Skill.TargetEffects, target, hitCenter);
+            }
+        }
+
+        /// <summary>The player's movement (dash), or null for casters without one.</summary>
+        public PlayerMovement Movement => _playerController != null ? _playerController.Movement : null;
+
+        /// <summary>World position of the caster's body (NetworkObject root).</summary>
+        public Vector2 BodyPosition => _networkObject != null ? (Vector2)_networkObject.transform.position : (Vector2)transform.position;
+
+        private void ApplyEffects(SkillDefinition skill, IReadOnlyList<StatusEffectSpec> effects, CharacterVitals receiver, Vector2 hitCenter)
+        {
+            if (effects == null || effects.Count == 0 || receiver == null)
+                return;
+
+            CharacterStatus status = CharacterStatus.Find(receiver);
+            if (status == null)
+                return;
+
+            float power = CharacterStatRules.GetSkillDamage(stats, skill.BaseDamage);
+            for (int index = 0; index < effects.Count; index++)
+                status.ServerApply(effects[index], _networkObject, hitCenter, power);
+        }
+
+        private void TickShapeCasts(float deltaTime)
+        {
+            for (int index = _shapeCasts.Count - 1; index >= 0; index--)
+            {
+                SkillCastContext context = _shapeCasts[index];
+                ISkillHitShape shape = SkillHitShapes.Get(context.Skill.HitShape);
+                if (shape == null || vitals == null || vitals.IsDead)
+                {
+                    _shapeCasts.RemoveAt(index);
+                    continue;
+                }
+
+                if (!context.Started)
+                {
+                    context.DelayLeft -= deltaTime;
+                    if (context.DelayLeft > 0f)
+                        continue;
+
+                    context.Started = true;
+                    shape.Begin(context);
+                    if (shape.Tick(context, 0f))
+                        _shapeCasts.RemoveAt(index);
+                    continue;
+                }
+
+                if (shape.Tick(context, deltaTime))
+                    _shapeCasts.RemoveAt(index);
+            }
+        }
+
+        /// <summary>Server: advances projectiles, explosion chains and hit shapes by one simulation step.</summary>
         public void TickProjectilesAuthoritative(float deltaTime)
         {
             TickChains(deltaTime);
+            TickShapeCasts(deltaTime);
 
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
@@ -230,7 +423,8 @@ namespace Gameplay
             for (int index = 0; index < _targets.Count; index++)
             {
                 CharacterVitals target = _targets[index];
-                DealDamage(target, CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
+                target.ApplyDamage(CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
+                ApplyEffects(skill, skill.TargetEffects, target, center);
             }
         }
 
@@ -263,7 +457,8 @@ namespace Gameplay
                     continue;
 
                 DamageResult damage = CalculateDamage(skill, target, Random.value, projectile.LevelMultiplier);
-                DealDamage(target, damage.Amount);
+                target.ApplyDamage(damage.Amount);
+                ApplyEffects(skill, skill.TargetEffects, target, projectile.Position);
                 projectile.Hit.Add(target);
                 if (skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets)
                     return true;
@@ -276,6 +471,7 @@ namespace Gameplay
         {
             _projectiles.Clear();
             _chains.Clear();
+            _shapeCasts.Clear();
         }
 
         private sealed class Chain
@@ -320,15 +516,6 @@ namespace Gameplay
         public void SetSkillDefinition(SkillDefinition definition)
         {
             skillDefinition = definition;
-        }
-
-        /// <summary>Applies the hit and heals the caster by LifeSteal of the damage actually dealt.</summary>
-        private void DealDamage(CharacterVitals target, float amount)
-        {
-            float dealt = target.ApplyDamage(amount);
-            float lifeSteal = CharacterStatRules.GetLifeSteal(stats);
-            if (dealt > 0f && lifeSteal > 0f && vitals != null)
-                vitals.Heal(dealt * lifeSteal);
         }
 
         private DamageResult CalculateDamage(

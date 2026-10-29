@@ -113,6 +113,8 @@ GameObject:
   - component: {fileID: 7536736554353069401}
   - component: {fileID: 4119948018114068512}
   - component: {fileID: 3921942186320874098}
+  - component: {fileID: 5129037924229504692}
+  - component: {fileID: 546662675333442947}
   m_Layer: 9
   m_Name: GoblinShields_Red
   m_TagString: Monster
@@ -161,6 +163,7 @@ MonoBehaviour:
   - {fileID: 5423598419804612362}
   - {fileID: 4119948018114068512}
   - {fileID: 3921942186320874098}
+  - {fileID: 5129037924229504692}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &5423598419804612362
 MonoBehaviour:
@@ -277,6 +280,33 @@ MonoBehaviour:
   _DefinitionIndex: 0
   _SpawnSerial: 0
   _WaveNumber: 0
+--- !u!114 &5129037924229504692
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52880c3c1f82b5e4088b75286176d730, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _ShieldRemaining: 0
+--- !u!114 &546662675333442947
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be39e3c207385b746976933ec7597de8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  catalog: {fileID: 11400000, guid: 1c0dd6d4679a3db43a8abe2bf14bbe2d, type: 2}
+  status: {fileID: 5129037924229504692}
 --- !u!1 &1724804207875695
 GameObject:
   m_ObjectHideFlags: 0

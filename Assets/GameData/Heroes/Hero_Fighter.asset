@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69f3685c823ca754193f10c1490e85aa, type: 3}
+  m_Name: Hero_Fighter
+  m_EditorClassIdentifier: 
+  heroName: "\u0110\u1EA5u S\u0129"
+  basicAttack: {fileID: 11400000, guid: 9fd84f87d5698394cbb8a0d57d775329, type: 2}
+  skills:
+  - {fileID: 11400000, guid: a31da673a169ff74f8e5edd0a1cf31eb, type: 2}
+  - {fileID: 11400000, guid: c9e2794dc3640de44b6d6c8fb18eede2, type: 2}
+  - {fileID: 11400000, guid: 8abca6c314bd7b04eae8481428004bce, type: 2}
+  - {fileID: 11400000, guid: 3b3d2defe88f9d6499307a429b3dd2d1, type: 2}
+  classStatModifiers:
+  - stat: 0
+    multiplier: 1.2
+  - stat: 2
+    multiplier: 1.2

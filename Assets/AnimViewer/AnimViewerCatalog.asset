@@ -1,0 +1,385 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 466f0b1e45385f847847b3b580192664, type: 3}
+  m_Name: AnimViewerCatalog
+  m_EditorClassIdentifier: 
+  categories:
+  - name: Hero
+    resourcePaths:
+    - prefabs/avatar/hero/Hero1
+    - prefabs/avatar/hero/Hero1_Acfun
+    - prefabs/avatar/hero/Hero1_Alice
+    - prefabs/avatar/hero/Hero1_BaoMei
+    - prefabs/avatar/hero/Hero1_Blue
+    - prefabs/avatar/hero/Hero1_Christmas
+    - prefabs/avatar/hero/Hero1_DouWa
+    - prefabs/avatar/hero/Hero1_Purple
+    - prefabs/avatar/hero/Hero1_RedGreen
+    - prefabs/avatar/hero/Hero1_Return
+    - prefabs/avatar/hero/Hero1_Tofu
+    - prefabs/avatar/hero/Hero1_TopGear
+    - prefabs/avatar/hero/Hero1_XiaoLu
+    - prefabs/avatar/hero/Hero2
+    - prefabs/avatar/hero/Hero2_Blue
+    - prefabs/avatar/hero/Hero2_Christmas
+    - prefabs/avatar/hero/Hero2_Labor
+    - prefabs/avatar/hero/Hero2_Purple
+    - prefabs/avatar/hero/Hero2_QQFamily
+    - prefabs/avatar/hero/Hero2_RedGreen
+    - prefabs/avatar/hero/Hero2_Tofu
+    - prefabs/avatar/hero/Hero2_TopGear
+    - prefabs/avatar/hero/Hero2_XiaoLu
+    - prefabs/avatar/hero/Hero3
+    - prefabs/avatar/hero/Hero3_Blue
+    - prefabs/avatar/hero/Hero3_Christmas
+    - prefabs/avatar/hero/Hero3_Purple
+    - prefabs/avatar/hero/Hero3_RedGreen
+    - prefabs/avatar/hero/Hero3_Tofu
+    - prefabs/avatar/hero/Hero3_TopGear
+    - prefabs/avatar/hero/Hero3_XiaoLu
+    - prefabs/avatar/hero/Hero4
+    - prefabs/avatar/hero/Hero4_Blue
+    - prefabs/avatar/hero/Hero4_Christmas
+    - prefabs/avatar/hero/Hero4_Pink
+    - prefabs/avatar/hero/Hero4_Red
+    - prefabs/avatar/hero/Hero4_Tofu
+    - prefabs/avatar/hero/Hero4_TopGear
+    - prefabs/avatar/hero/Hero4_XiaoLu
+    - prefabs/avatar/hero/Hero5
+    - prefabs/avatar/hero/Hero5_Christmas
+    - prefabs/avatar/hero/Hero5_Green
+    - prefabs/avatar/hero/Hero5_Red
+    - prefabs/avatar/hero/Hero5_TopGear
+    - prefabs/avatar/hero/Hero5_XiaoLu
+    - prefabs/avatar/hero/Hero5_Yellow
+    - prefabs/avatar/hero/Hero6
+    - prefabs/avatar/hero/Hero6_Black
+    - prefabs/avatar/hero/Hero6_Blue
+    - prefabs/avatar/hero/Hero6_ChineseNewYear
+    - prefabs/avatar/hero/Hero6_Christmas
+    - prefabs/avatar/hero/Hero6_White
+    - prefabs/avatar/hero/Hero6_XiaoLu
+    - prefabs/avatar/hero/Hero7
+    - prefabs/avatar/hero/Hero7_ChineseNewYear
+    - prefabs/avatar/hero/Hero7_Christmas
+    - prefabs/avatar/hero/Hero7_Orange
+    - prefabs/avatar/hero/Hero7_Purple
+    - prefabs/avatar/hero/Hero7_QQFamily
+    - prefabs/avatar/hero/Hero7_Red
+  - name: Boss
+    resourcePaths:
+    - prefabs/avatar/boss/Cucco
+    - prefabs/avatar/boss/DefensiveTree
+    - prefabs/avatar/boss/FireSlimeBoss
+    - prefabs/avatar/boss/HiddenBoss
+    - prefabs/avatar/boss/IceQueen
+    - prefabs/avatar/boss/IceQueenShadow
+    - prefabs/avatar/boss/LittleCucco
+    - prefabs/avatar/boss/LittleCuccoArtor
+    - prefabs/avatar/boss/World1_Boss
+    - prefabs/avatar/boss/World2_Boss
+    - prefabs/avatar/boss/World2_BossHand_Left
+    - prefabs/avatar/boss/World2_BossHand_Right
+    - prefabs/avatar/boss/World3_Boss
+    - prefabs/avatar/boss/World3_BossBomb
+    - prefabs/avatar/boss/World4_Boss
+    - prefabs/avatar/boss/World5Boss_Summon
+    - prefabs/avatar/boss/World5_Boss
+    - prefabs/avatar/boss/World6_Gun_Boss
+    - prefabs/avatar/boss/World6_Shield_Boss
+    - prefabs/avatar/boss/World7_Boss
+    - prefabs/avatar/boss/World8_Boss
+    - prefabs/avatar/boss/World9_Boss
+  - name: MiniBoss
+    resourcePaths:
+    - prefabs/avatar/miniboss/AlienScientist_White_MiniBoss
+    - prefabs/avatar/miniboss/Aliens_Green_MiniBoss
+    - prefabs/avatar/miniboss/CthulhuThugs_Purple_MiniBoss
+    - prefabs/avatar/miniboss/FatDemon_Red_MiniBoss
+    - prefabs/avatar/miniboss/Giant_Blue_MiniBoss
+    - prefabs/avatar/miniboss/GoblinArchers_Red_MiniBoss
+    - prefabs/avatar/miniboss/HamsterBall_Blue_MiniBoss
+    - prefabs/avatar/miniboss/LavaBlame_Black_MiniBoss
+    - prefabs/avatar/miniboss/LightningStrange_Purple_MiniBoss
+    - prefabs/avatar/miniboss/Lizard_Yellow_MiniBoss
+    - prefabs/avatar/miniboss/Maid_Black_MiniBoss
+    - prefabs/avatar/miniboss/MaleStud_Black_MiniBoss
+    - prefabs/avatar/miniboss/MinerForeman_Red_MiniBoss
+    - prefabs/avatar/miniboss/MonkAssassin_White_MiniBoss
+    - prefabs/avatar/miniboss/MotherBomb_Purple_MiniBoss
+    - prefabs/avatar/miniboss/Mouse_Blue_MiniBoss
+    - prefabs/avatar/miniboss/OpticalPrism_White_MiniBoss
+    - prefabs/avatar/miniboss/PrisonerMiner_Purple_MiniBoss
+    - prefabs/avatar/miniboss/SlaveMiner_Green_MiniBoss
+  - name: W1
+    resourcePaths:
+    - prefabs/avatar/w1/FlyingGoblin_Blue
+    - prefabs/avatar/w1/FlyingGoblin_Green
+    - prefabs/avatar/w1/FlyingGoblin_Red
+    - prefabs/avatar/w1/GoblinArchers_Blue
+    - prefabs/avatar/w1/GoblinArchers_Green
+    - prefabs/avatar/w1/GoblinArchers_Red
+    - prefabs/avatar/w1/GoblinShields_Blue
+    - prefabs/avatar/w1/GoblinShields_Green
+    - prefabs/avatar/w1/GoblinShields_Red
+    - prefabs/avatar/w1/SlimeBattery_Blue
+    - prefabs/avatar/w1/SlimeBattery_Green
+    - prefabs/avatar/w1/SlimeBattery_Red
+    - prefabs/avatar/w1/SlimeSorcerer_Blue
+    - prefabs/avatar/w1/SlimeSorcerer_Green
+    - prefabs/avatar/w1/SlimeSorcerer_Red
+    - prefabs/avatar/w1/Slime_Blue
+    - prefabs/avatar/w1/Slime_Green
+    - prefabs/avatar/w1/Slime_Red
+  - name: W2
+    resourcePaths:
+    - prefabs/avatar/w2/Battery_Blue
+    - prefabs/avatar/w2/Battery_Green
+    - prefabs/avatar/w2/Battery_Purple
+    - prefabs/avatar/w2/Battery_Red
+    - prefabs/avatar/w2/Battery_White
+    - prefabs/avatar/w2/Giant_Blue
+    - prefabs/avatar/w2/Giant_Green
+    - prefabs/avatar/w2/Giant_Purple
+    - prefabs/avatar/w2/Giant_Red
+    - prefabs/avatar/w2/Giant_White
+    - prefabs/avatar/w2/OpticalPrism_Blue
+    - prefabs/avatar/w2/OpticalPrism_Green
+    - prefabs/avatar/w2/OpticalPrism_Red
+    - prefabs/avatar/w2/OpticalPrism_White
+    - prefabs/avatar/w2/Yeti2_Blue
+    - prefabs/avatar/w2/Yeti2_Green
+    - prefabs/avatar/w2/Yeti2_Purple
+    - prefabs/avatar/w2/Yeti2_Red
+    - prefabs/avatar/w2/Yeti2_White
+    - prefabs/avatar/w2/YetiMadman_Blue
+    - prefabs/avatar/w2/YetiMadman_Green
+    - prefabs/avatar/w2/YetiMadman_Purple
+    - prefabs/avatar/w2/YetiMadman_Red
+    - prefabs/avatar/w2/YetiMadman_White
+    - prefabs/avatar/w2/Yeti_Blue
+    - prefabs/avatar/w2/Yeti_Green
+    - prefabs/avatar/w2/Yeti_Purple
+    - prefabs/avatar/w2/Yeti_Red
+    - prefabs/avatar/w2/Yeti_White
+  - name: W3
+    resourcePaths:
+    - prefabs/avatar/w3/FatDemon_Black
+    - prefabs/avatar/w3/FatDemon_Blue
+    - prefabs/avatar/w3/FatDemon_Green
+    - prefabs/avatar/w3/FatDemon_Purple
+    - prefabs/avatar/w3/FatDemon_Red
+    - prefabs/avatar/w3/LavaBall_Blue
+    - prefabs/avatar/w3/LavaBall_Green
+    - prefabs/avatar/w3/LavaBall_Red
+    - prefabs/avatar/w3/LavaBlame_Black
+    - prefabs/avatar/w3/LavaBlame_Blue
+    - prefabs/avatar/w3/LavaBlame_Green
+    - prefabs/avatar/w3/LavaBlame_Purple
+    - prefabs/avatar/w3/LavaBlame_Red
+    - prefabs/avatar/w3/LightningStrange_Black
+    - prefabs/avatar/w3/LightningStrange_Blue
+    - prefabs/avatar/w3/LightningStrange_Green
+    - prefabs/avatar/w3/LightningStrange_Purple
+    - prefabs/avatar/w3/LightningStrange_Red
+    - prefabs/avatar/w3/Shadow_Black
+    - prefabs/avatar/w3/Shadow_Blue
+    - prefabs/avatar/w3/Shadow_Green
+    - prefabs/avatar/w3/Shadow_Purple
+    - prefabs/avatar/w3/Shadow_Red
+    - prefabs/avatar/w3/SmallDemon_Black
+    - prefabs/avatar/w3/SmallDemon_Blue
+    - prefabs/avatar/w3/SmallDemon_Green
+    - prefabs/avatar/w3/SmallDemon_Purple
+    - prefabs/avatar/w3/SmallDemon_Red
+  - name: W4
+    resourcePaths:
+    - prefabs/avatar/w4/BombLizard_Black
+    - prefabs/avatar/w4/BombLizard_Red
+    - prefabs/avatar/w4/BombLizard_Yellow
+    - prefabs/avatar/w4/FemaleStud_Black
+    - prefabs/avatar/w4/FemaleStud_Red
+    - prefabs/avatar/w4/FemaleStud_Yellow
+    - prefabs/avatar/w4/Lizard_Black
+    - prefabs/avatar/w4/Lizard_Red
+    - prefabs/avatar/w4/Lizard_Yellow
+    - prefabs/avatar/w4/MaleStud_Black
+    - prefabs/avatar/w4/MaleStud_Red
+    - prefabs/avatar/w4/MaleStud_Yellow
+    - prefabs/avatar/w4/Stud_Black
+    - prefabs/avatar/w4/Stud_Red
+    - prefabs/avatar/w4/Stud_Yellow
+    - prefabs/avatar/w4/WarlockLizard_Black
+    - prefabs/avatar/w4/WarlockLizard_Red
+    - prefabs/avatar/w4/WarlockLizard_Yellow
+  - name: W5
+    resourcePaths:
+    - prefabs/avatar/w5/CthulhuLurker_Black
+    - prefabs/avatar/w5/CthulhuLurker_Purple
+    - prefabs/avatar/w5/CthulhuLurker_White
+    - prefabs/avatar/w5/CthulhuTentacles_Black
+    - prefabs/avatar/w5/CthulhuTentacles_Purple
+    - prefabs/avatar/w5/CthulhuTentacles_White
+    - prefabs/avatar/w5/CthulhuThugs_Black
+    - prefabs/avatar/w5/CthulhuThugs_Purple
+    - prefabs/avatar/w5/CthulhuThugs_White
+    - prefabs/avatar/w5/Maid_Black
+    - prefabs/avatar/w5/Maid_Purple
+    - prefabs/avatar/w5/Maid_White
+    - prefabs/avatar/w5/MonkAssassin_Black
+    - prefabs/avatar/w5/MonkAssassin_Purple
+    - prefabs/avatar/w5/MonkAssassin_White
+    - prefabs/avatar/w5/OldMonk_Black
+  - name: W6
+    resourcePaths:
+    - prefabs/avatar/w6/AlienRuins_Blue
+    - prefabs/avatar/w6/AlienRuins_Green
+    - prefabs/avatar/w6/AlienRuins_White
+    - prefabs/avatar/w6/AlienScientist_Blue
+    - prefabs/avatar/w6/AlienScientist_Green
+    - prefabs/avatar/w6/AlienScientist_White
+    - prefabs/avatar/w6/Aliens_Blue
+    - prefabs/avatar/w6/Aliens_Green
+    - prefabs/avatar/w6/Aliens_White
+    - prefabs/avatar/w6/FemaleMice_Blue
+    - prefabs/avatar/w6/FemaleMice_Green
+    - prefabs/avatar/w6/FemaleMice_White
+    - prefabs/avatar/w6/HamsterBall_Blue
+    - prefabs/avatar/w6/HamsterBall_Green
+    - prefabs/avatar/w6/HamsterBall_White
+    - prefabs/avatar/w6/Mouse_Blue
+    - prefabs/avatar/w6/Mouse_Green
+    - prefabs/avatar/w6/Mouse_White
+  - name: W7
+    resourcePaths:
+    - prefabs/avatar/w7/BombBucket_Green
+    - prefabs/avatar/w7/BombBucket_Purple
+    - prefabs/avatar/w7/BombBucket_Red
+    - prefabs/avatar/w7/C4BombMan_Green
+    - prefabs/avatar/w7/C4BombMan_Purple
+    - prefabs/avatar/w7/C4BombMan_Red
+    - prefabs/avatar/w7/Defender_Green
+    - prefabs/avatar/w7/Defender_Purple
+    - prefabs/avatar/w7/Defender_Red
+    - prefabs/avatar/w7/MinerForeman_Green
+    - prefabs/avatar/w7/MinerForeman_Purple
+    - prefabs/avatar/w7/MinerForeman_Red
+    - prefabs/avatar/w7/MotherBomb_Green
+    - prefabs/avatar/w7/MotherBomb_Purple
+    - prefabs/avatar/w7/MotherBomb_Red
+    - prefabs/avatar/w7/Pellet_Green
+    - prefabs/avatar/w7/Pellet_Purple
+    - prefabs/avatar/w7/Pellet_Red
+    - prefabs/avatar/w7/PrisonerMiner_Green
+    - prefabs/avatar/w7/PrisonerMiner_Purple
+    - prefabs/avatar/w7/PrisonerMiner_Red
+    - prefabs/avatar/w7/SlaveMiner_Green
+    - prefabs/avatar/w7/SlaveMiner_Purple
+    - prefabs/avatar/w7/SlaveMiner_Red
+    - prefabs/avatar/w7/Tracker_Green
+    - prefabs/avatar/w7/Tracker_Purple
+    - prefabs/avatar/w7/Tracker_Red
+  - name: W8
+    resourcePaths:
+    - prefabs/avatar/w8/LittleSpirit_Blue
+    - prefabs/avatar/w8/LittleSpirit_Red
+    - prefabs/avatar/w8/LittleSpirit_White
+    - prefabs/avatar/w8/OldSpirit_Blue
+    - prefabs/avatar/w8/OldSpirit_Red
+    - prefabs/avatar/w8/OldSpirit_White
+    - prefabs/avatar/w8/TreantCrystal_Blue
+    - prefabs/avatar/w8/TreantCrystal_Red
+    - prefabs/avatar/w8/TreantCrystal_White
+    - prefabs/avatar/w8/TreantMage_Blue
+    - prefabs/avatar/w8/TreantMage_Red
+    - prefabs/avatar/w8/TreantMage_White
+    - prefabs/avatar/w8/TreantSwordsman_Blue
+    - prefabs/avatar/w8/TreantSwordsman_Red
+    - prefabs/avatar/w8/TreantSwordsman_White
+  - name: W9
+    resourcePaths:
+    - prefabs/avatar/w9/AotuMan
+    - prefabs/avatar/w9/HuluBoy
+    - prefabs/avatar/w9/ZombieBear
+    - prefabs/avatar/w9/ZombieDog
+    - prefabs/avatar/w9/ZombieFrogBoy
+    - prefabs/avatar/w9/ZombieLibrarian
+    - prefabs/avatar/w9/ZombieMuscleMan
+    - prefabs/avatar/w9/ZombieSchoolBoy
+  - name: NPC
+    resourcePaths:
+    - prefabs/avatar/npc/Npc_Activity
+    - prefabs/avatar/npc/Npc_Bless
+    - prefabs/avatar/npc/Npc_Businessman
+    - prefabs/avatar/npc/Npc_Challenge
+    - prefabs/avatar/npc/Npc_Credits
+    - prefabs/avatar/npc/Npc_DressingRoom
+    - prefabs/avatar/npc/Npc_Echo
+    - prefabs/avatar/npc/Npc_GameMachine
+    - prefabs/avatar/npc/Npc_MagicBox
+    - prefabs/avatar/npc/Npc_Messenger
+    - prefabs/avatar/npc/Npc_Mushroom
+    - prefabs/avatar/npc/Npc_Newspaper
+    - prefabs/avatar/npc/Npc_OldMan
+    - prefabs/avatar/npc/Npc_TalentTree
+    - prefabs/avatar/npc/Npc_WorldKey
+    - prefabs/avatar/npc/Npc_Xiaolu
+    - prefabs/avatar/npc/Npc_XiaoluTip
+  - name: Ghost
+    resourcePaths:
+    - prefabs/avatar/ghost/Dark
+    - prefabs/avatar/ghost/Electricity
+    - prefabs/avatar/ghost/Fire
+    - prefabs/avatar/ghost/Frost
+    - prefabs/avatar/ghost/Soil
+    - prefabs/avatar/ghost/Water
+  - name: "Kh\xE1c"
+    resourcePaths:
+    - prefabs/avatar/BatterySum
+    - prefabs/avatar/BlackMarketMan
+    - prefabs/avatar/BoomSheep
+    - prefabs/avatar/Cat
+    - prefabs/avatar/ColdEle
+    - prefabs/avatar/Cthulhu
+    - prefabs/avatar/Dummy
+    - prefabs/avatar/DummyNone
+    - prefabs/avatar/DummyTaunt
+    - prefabs/avatar/Dummy_xiaolu
+    - prefabs/avatar/EarthEle
+    - prefabs/avatar/EightClaws
+    - prefabs/avatar/ElementKiller
+    - prefabs/avatar/Guide_GoblinArchers_Green
+    - prefabs/avatar/Guide_GoblinShields_Green
+    - prefabs/avatar/Hammer
+    - prefabs/avatar/Mimic
+    - prefabs/avatar/OnionKnight
+    - prefabs/avatar/PitLord
+    - prefabs/avatar/Producer
+    - prefabs/avatar/PurpleSweetPotatoGeneral
+    - prefabs/avatar/ShadowFire
+    - prefabs/avatar/Spider
+    - prefabs/avatar/SummonFrog
+    - prefabs/avatar/SunFlower
+    - prefabs/avatar/Thief
+    - prefabs/avatar/ThrowerTrapEarth
+    - prefabs/avatar/ThrowerTrapElectic
+    - prefabs/avatar/ThrowerTrapFire
+    - prefabs/avatar/ThrowerTrapFrost
+    - prefabs/avatar/ThrowerTrapWater
+    - prefabs/avatar/Titan
+    - prefabs/avatar/Volcano
+    - prefabs/avatar/W7_Boss_FallRock1
+    - prefabs/avatar/W7_Boss_FallRock2
+    - prefabs/avatar/W7_Boss_FallRock3
+    - prefabs/avatar/W7_FallRock1
+    - prefabs/avatar/W7_FallRock2
+    - prefabs/avatar/W7_FallRock3

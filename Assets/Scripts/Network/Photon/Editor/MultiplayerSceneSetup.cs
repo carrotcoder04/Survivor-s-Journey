@@ -10,7 +10,7 @@ namespace Network.Photon.Editor
     /// </summary>
     public static class MultiplayerSceneSetup
     {
-        private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
+        private const string PlayerPrefabPath = "Assets/Prefabs/Players/Player.prefab";
 
         [MenuItem("Tools/Multiplayer/Validate Active Scene (Read Only)")]
         public static void ValidateActiveScene()

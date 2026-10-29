@@ -24,19 +24,34 @@ using UnityEngine.UI;
 /// All numbers it writes are TEMPORARY balancing placeholders (see Documentation/ProjectStatus.md).
 /// Run from the menu or batchmode: -executeMethod GameplayVerticalSliceSetup.RunBatch
 /// </summary>
-public static class GameplayVerticalSliceSetup
+public static partial class GameplayVerticalSliceSetup
 {
     private const string DataRoot = "Assets/GameData";
     private const string AvatarRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar";
     private const string ItemRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/item";
     private const string EffectRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/effects";
-    private const string PlayerPrefabPath = "Assets/Prefabs/Player.prefab";
+    private const string PlayerPrefabPath = "Assets/Prefabs/Players/Player.prefab";
     private const string SkillButtonPrefabPath = "Assets/Prefabs/UI/SkillButton.prefab";
     private const string BasicAttackButtonPrefabPath = "Assets/Prefabs/UI/BasicAttackButton.prefab";
     private const string MultiplayerScenePath = "Assets/Scenes/Multiplayer.unity";
     private const string HeadBarBackgroundSpriteGuid = "4dda2adaa7090fd4a8d9e754795ad450";
     private const string HealthFillSpriteGuid = "002d82b13a395b8449007d0e3da1141a";
     private const string ManaFillSpriteGuid = "ff39e33320a59194c91c2f9dff8c8001";
+    private const string PlayerClassPrefabFolder = "Assets/Prefabs/Players";
+    private const string PlayerPrefabCatalogPath = "Assets/GameData/Players/PlayerPrefabCatalog.asset";
+
+    private const string BaseHeroPath = "Assets/GameData/Heroes/Hero1.asset";
+
+    // Index = Data.Models.CharacterClass: Mage, Marksman, Fighter, Tank.
+    private static readonly (string Name, string AvatarPath, string HeroAsset, string HeroName)[] PlayerClassAvatars =
+    {
+        ("Player_Mage", $"{AvatarRoot}/hero/Hero1_Return.prefab", "Hero_Mage", "Pháp Sư"),
+        ("Player_Marksman", $"{AvatarRoot}/hero/Hero2_Labor.prefab", "Hero_Marksman", "Xạ Thủ"),
+        ("Player_Fighter", $"{AvatarRoot}/hero/Hero3_RedGreen.prefab", "Hero_Fighter", "Đấu Sĩ"),
+        ("Player_Tank", $"{AvatarRoot}/hero/Hero7.prefab", "Hero_Tank", "Đỡ Đòn")
+    };
+
+    private static readonly string[] RosterEnemyKeys = { "BossWorld1", "BossFireSlime", "MiniBossLizard", "MiniBossGiant" };
 
     private static readonly List<string> Report = new List<string>();
 
@@ -107,6 +122,33 @@ public static class GameplayVerticalSliceSetup
         Debug.Log(problems.Count == 0 ? "[SETUP] MatchConfig is valid." : "[SETUP] MatchConfig problems:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Swaps only the art: one Player.prefab variant per class, and the boss / mini-boss prefabs.
+    /// Stat profiles, the wave plan and every other enemy are left untouched.
+    /// </summary>
+    [MenuItem("Tools/Gameplay/Apply Hero & Boss Roster")]
+    public static void ApplyRoster()
+    {
+        Report.Clear();
+        SetupPlayerClassPrefabs();
+        foreach (EnemySpec spec in EnemySpecs().Where(spec => RosterEnemyKeys.Contains(spec.Key)))
+        {
+            CharacterStatProfile profile = AssetDatabase.LoadAssetAtPath<CharacterStatProfile>($"{DataRoot}/Stats/Enemy_{spec.Key}.asset");
+            EnemyDefinition definition = AssetDatabase.LoadAssetAtPath<EnemyDefinition>($"{DataRoot}/Enemies/Enemy_{spec.Key}.asset");
+            if (profile == null || definition == null)
+            {
+                Report.Add($"ERROR Enemy_{spec.Key}: stat profile or definition is missing.");
+                continue;
+            }
+
+            NetworkObject prefab = SetupEnemyPrefab(spec, profile);
+            SetObjectFields(definition, new Dictionary<string, object> { ["displayName"] = spec.DisplayName, ["prefab"] = prefab });
+            Report.Add($"Enemy_{spec.Key} -> {Path.GetFileNameWithoutExtension(spec.PrefabPath)}");
+        }
+
+        FinishRun("Hero & boss roster");
+    }
+
     private static void Run()
     {
         Report.Clear();
@@ -117,6 +159,7 @@ public static class GameplayVerticalSliceSetup
         List<EnemyDefinition> enemies = SetupEnemies(tables);
         MatchConfig config = SetupMatchConfig(enemies, tables, loot, forceWavePlan: false);
         SetupPlayerPrefab(hero);
+        SetupPlayerClassPrefabs();
         SetupSkillButtonPrefab(SkillButtonPrefabPath, true);
         SetupSkillButtonPrefab(BasicAttackButtonPrefabPath, false);
         SetupMultiplayerScene(config);
@@ -168,7 +211,7 @@ public static class GameplayVerticalSliceSetup
             });
         }
 
-        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", $"{EffectRoot}/FireHit_Melee.prefab", new Dictionary<string, object>
+        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", EffectPath("FireHit_Melee"), new Dictionary<string, object>
         {
             ["displayName"] = "Đánh thường",
             ["playsCastAnimation"] = false,
@@ -184,7 +227,7 @@ public static class GameplayVerticalSliceSetup
             ["damageBonusPerLevel"] = 0f,
             ["cooldownReductionPerLevel"] = 0f
         });
-        SkillDefinition flameBurst = CreateOrLoadSkill("Hero1_FlameBurst", $"{EffectRoot}/BSlime_fireExplo_6x6.prefab", new Dictionary<string, object>
+        SkillDefinition flameBurst = CreateOrLoadSkill("Hero1_FlameBurst", EffectPath("BSlime_fireExplo_6x6"), new Dictionary<string, object>
         {
             ["displayName"] = "Flame Burst",
             ["manaCost"] = 30f,
@@ -196,7 +239,7 @@ public static class GameplayVerticalSliceSetup
             ["maxTargets"] = 8,
             ["anchor"] = (int)SkillVisualAnchor.CharacterRoot
         });
-        SkillDefinition ultimate = CreateOrLoadSkill("Hero1_Inferno", $"{EffectRoot}/BSlime_fireExplo_8x8.prefab", new Dictionary<string, object>
+        SkillDefinition ultimate = CreateOrLoadSkill("Hero1_Inferno", EffectPath("BSlime_fireExplo_8x8"), new Dictionary<string, object>
         {
             ["displayName"] = "Inferno",
             ["manaCost"] = 60f,
@@ -345,20 +388,20 @@ public static class GameplayVerticalSliceSetup
         public float BodyRadius;
     }
 
-    private static List<EnemyDefinition> SetupEnemies(Dictionary<string, RewardTable> tables)
+    private static EnemySpec[] EnemySpecs()
     {
         // Prefabs chosen from the existing Clone avatar set; all values are TEMP placeholders.
-        EnemySpec[] specs =
+        return new[]
         {
             new EnemySpec { Key = "Slime", DisplayName = "Slime", PrefabPath = $"{AvatarRoot}/w1/Slime_Green.prefab", Tier = EnemyTier.Normal, Health = 30, Attack = 6, Defense = 0, MoveSpeed = 0.55f, Experience = 10, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.12f, AttackInterval = 1.2f, BodyRadius = 0.1f },
             new EnemySpec { Key = "GoblinShield", DisplayName = "Goblin Khiên", PrefabPath = $"{AvatarRoot}/w1/GoblinShields_Blue.prefab", Tier = EnemyTier.Normal, Health = 45, Attack = 8, Defense = 2, MoveSpeed = 0.6f, Experience = 12, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.14f, AttackInterval = 1.2f, BodyRadius = 0.11f },
             new EnemySpec { Key = "SlimeSorcerer", DisplayName = "Slime Pháp Sư", PrefabPath = $"{AvatarRoot}/w1/SlimeSorcerer_Blue.prefab", Tier = EnemyTier.Normal, Health = 55, Attack = 10, Defense = 2, MoveSpeed = 0.62f, Experience = 14, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.3f, BodyRadius = 0.1f },
             new EnemySpec { Key = "EliteSlime", DisplayName = "Slime Tinh Anh", PrefabPath = $"{AvatarRoot}/w1/Slime_Red.prefab", Tier = EnemyTier.Elite, Health = 120, Attack = 14, Defense = 4, MoveSpeed = 0.7f, Experience = 35, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.14f, AttackInterval = 1.0f, BodyRadius = 0.12f },
             new EnemySpec { Key = "EliteGoblin", DisplayName = "Goblin Tinh Anh", PrefabPath = $"{AvatarRoot}/w1/GoblinShields_Red.prefab", Tier = EnemyTier.Elite, Health = 150, Attack = 16, Defense = 6, MoveSpeed = 0.68f, Experience = 40, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.0f, BodyRadius = 0.12f },
-            new EnemySpec { Key = "MiniBossLizard", DisplayName = "Thằn Lằn Vàng", PrefabPath = $"{AvatarRoot}/miniboss/Lizard_Yellow_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 700, Attack = 18, Defense = 6, MoveSpeed = 0.5f, Experience = 150, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.22f, AttackInterval = 1.4f, BodyRadius = 0.18f },
-            new EnemySpec { Key = "MiniBossGiant", DisplayName = "Người Khổng Lồ Xanh", PrefabPath = $"{AvatarRoot}/miniboss/Giant_Blue_MiniBoss.prefab", Tier = EnemyTier.MiniBoss, Health = 1600, Attack = 26, Defense = 10, MoveSpeed = 0.48f, Experience = 250, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.25f, AttackInterval = 1.5f, BodyRadius = 0.2f },
-            new EnemySpec { Key = "BossWorld1", DisplayName = "Chúa Tể Rừng Xanh", PrefabPath = $"{AvatarRoot}/boss/World1_Boss.prefab", Tier = EnemyTier.Boss, Health = 2200, Attack = 24, Defense = 8, MoveSpeed = 0.45f, Experience = 400, DropChance = 1f, DropTable = "Boss", AttackRange = 0.3f, AttackInterval = 1.6f, BodyRadius = 0.28f },
-            new EnemySpec { Key = "BossFireSlime", DisplayName = "Vua Slime Lửa", PrefabPath = $"{AvatarRoot}/boss/FireSlimeBoss.prefab", Tier = EnemyTier.Boss, Health = 6000, Attack = 34, Defense = 12, MoveSpeed = 0.45f, Experience = 800, DropChance = 1f, DropTable = "Boss", AttackRange = 0.32f, AttackInterval = 1.5f, BodyRadius = 0.3f },
+            new EnemySpec { Key = "MiniBossLizard", DisplayName = "Hồ Lô Đồng Tử", PrefabPath = $"{AvatarRoot}/w9/HuluBoy.prefab", Tier = EnemyTier.MiniBoss, Health = 700, Attack = 18, Defense = 6, MoveSpeed = 0.5f, Experience = 150, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.22f, AttackInterval = 1.4f, BodyRadius = 0.18f },
+            new EnemySpec { Key = "MiniBossGiant", DisplayName = "Titan", PrefabPath = $"{AvatarRoot}/Titan.prefab", Tier = EnemyTier.MiniBoss, Health = 1600, Attack = 26, Defense = 10, MoveSpeed = 0.48f, Experience = 250, DropChance = 1f, DropTable = "MiniBoss", ChestTable = "MiniBossChest", AttackRange = 0.25f, AttackInterval = 1.5f, BodyRadius = 0.2f },
+            new EnemySpec { Key = "BossWorld1", DisplayName = "Nữ Hoàng Băng", PrefabPath = $"{AvatarRoot}/boss/IceQueen.prefab", Tier = EnemyTier.Boss, Health = 2200, Attack = 24, Defense = 8, MoveSpeed = 0.45f, Experience = 400, DropChance = 1f, DropTable = "Boss", AttackRange = 0.3f, AttackInterval = 1.6f, BodyRadius = 0.28f },
+            new EnemySpec { Key = "BossFireSlime", DisplayName = "Chúa Tể Thế Giới 5", PrefabPath = $"{AvatarRoot}/boss/World5_Boss.prefab", Tier = EnemyTier.Boss, Health = 6000, Attack = 34, Defense = 12, MoveSpeed = 0.45f, Experience = 800, DropChance = 1f, DropTable = "Boss", AttackRange = 0.32f, AttackInterval = 1.5f, BodyRadius = 0.3f },
 
             // Defend-core mode: one normal type per wave (waves 4-19), stronger each wave. TEMP values.
             new EnemySpec { Key = "FlyingGoblin", DisplayName = "Goblin Bay", PrefabPath = $"{AvatarRoot}/w1/FlyingGoblin_Green.prefab", Tier = EnemyTier.Normal, Health = 65, Attack = 11, Defense = 2, MoveSpeed = 0.65f, Experience = 15, DropChance = 0.3f, DropTable = "Normal", AttackRange = 0.16f, AttackInterval = 1.2f, BodyRadius = 0.1f },
@@ -375,30 +418,17 @@ public static class GameplayVerticalSliceSetup
             new EnemySpec { Key = "EliteDefender", DisplayName = "Vệ Binh Mỏ", PrefabPath = $"{AvatarRoot}/w7/Defender_Red.prefab", Tier = EnemyTier.Elite, Health = 680, Attack = 33, Defense = 12, MoveSpeed = 0.6f, Experience = 80, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.18f, AttackInterval = 1.1f, BodyRadius = 0.14f },
             new EnemySpec { Key = "EliteZombie", DisplayName = "Xác Sống Lực Sĩ", PrefabPath = $"{AvatarRoot}/w9/ZombieMuscleMan.prefab", Tier = EnemyTier.Elite, Health = 750, Attack = 35, Defense = 11, MoveSpeed = 0.65f, Experience = 85, DropChance = 0.6f, DropTable = "Normal", AttackRange = 0.19f, AttackInterval = 1.05f, BodyRadius = 0.14f }
         };
+    }
 
+    private static List<EnemyDefinition> SetupEnemies(Dictionary<string, RewardTable> tables)
+    {
         List<EnemyDefinition> definitions = new List<EnemyDefinition>();
-        foreach (EnemySpec spec in specs)
+        foreach (EnemySpec spec in EnemySpecs())
         {
             CharacterStatProfile profile = LoadOrCreate<CharacterStatProfile>($"{DataRoot}/Stats/Enemy_{spec.Key}.asset");
             WriteStatProfile(profile, spec);
 
-            NetworkObject prefab = MakeNetworked(spec.PrefabPath, root =>
-            {
-                Rigidbody2D body = EnsureComponent<Rigidbody2D>(root);
-                body.bodyType = RigidbodyType2D.Kinematic;
-                body.gravityScale = 0f;
-                CharacterStats stats = EnsureComponent<CharacterStats>(root);
-                SetObjectField(stats, "profile", profile);
-                CharacterVitals vitals = EnsureComponent<CharacterVitals>(root);
-                SetObjectFields(vitals, new Dictionary<string, object>
-                {
-                    ["stats"] = stats,
-                    ["team"] = (int)CombatTeam.Enemies,
-                    ["regenerateMana"] = false
-                });
-                EnsureComponent<EnemyController>(root);
-            });
-            ReportAnimatorStates(spec.PrefabPath);
+            NetworkObject prefab = SetupEnemyPrefab(spec, profile);
 
             EnemyDefinition definition = LoadOrCreate<EnemyDefinition>($"{DataRoot}/Enemies/Enemy_{spec.Key}.asset");
             SetObjectFields(definition, new Dictionary<string, object>
@@ -418,6 +448,28 @@ public static class GameplayVerticalSliceSetup
         }
 
         return definitions;
+    }
+
+    private static NetworkObject SetupEnemyPrefab(EnemySpec spec, CharacterStatProfile profile)
+    {
+        NetworkObject prefab = MakeNetworked(spec.PrefabPath, root =>
+        {
+            Rigidbody2D body = EnsureComponent<Rigidbody2D>(root);
+            body.bodyType = RigidbodyType2D.Kinematic;
+            body.gravityScale = 0f;
+            CharacterStats stats = EnsureComponent<CharacterStats>(root);
+            SetObjectField(stats, "profile", profile);
+            CharacterVitals vitals = EnsureComponent<CharacterVitals>(root);
+            SetObjectFields(vitals, new Dictionary<string, object>
+            {
+                ["stats"] = stats,
+                ["team"] = (int)CombatTeam.Enemies,
+                ["regenerateMana"] = false
+            });
+            EnsureComponent<EnemyController>(root);
+        });
+        ReportAnimatorStates(spec.PrefabPath);
+        return prefab;
     }
 
     private static void WriteStatProfile(CharacterStatProfile profile, EnemySpec spec)
@@ -604,6 +656,112 @@ public static class GameplayVerticalSliceSetup
         finally
         {
             PrefabUtility.UnloadPrefabContents(root);
+        }
+    }
+
+    /// <summary>
+    /// One Player.prefab variant per class that overrides the Visuals/Sprite art (sprite, controller, offset)
+    /// with a hero avatar's, and PlayerCombat's hero with the class's own HeroDefinition. The hero
+    /// controllers use the same state names as Player's bindings.
+    /// </summary>
+    private static void SetupPlayerClassPrefabs()
+    {
+        GameObject basePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath);
+        PlayerPrefabCatalog catalog = AssetDatabase.LoadAssetAtPath<PlayerPrefabCatalog>(PlayerPrefabCatalogPath);
+        if (basePrefab == null || catalog == null)
+        {
+            Report.Add("ERROR Player.prefab or PlayerPrefabCatalog is missing.");
+            return;
+        }
+
+        EnsureFolder(PlayerClassPrefabFolder);
+        SerializedObject serializedCatalog = new SerializedObject(catalog);
+        SerializedProperty classPrefabs = serializedCatalog.FindProperty("classPrefabs");
+        classPrefabs.arraySize = PlayerClassAvatars.Length;
+        for (int i = 0; i < PlayerClassAvatars.Length; i++)
+        {
+            (string name, string avatarPath, string heroAsset, string heroName) = PlayerClassAvatars[i];
+            HeroDefinition hero = SetupClassHero(heroAsset, heroName);
+            GameObject avatar = AssetDatabase.LoadAssetAtPath<GameObject>(avatarPath);
+            Animator source = avatar != null
+                ? avatar.GetComponentsInChildren<Animator>(true).FirstOrDefault(animator => animator.runtimeAnimatorController != null)
+                : null;
+            if (source == null)
+            {
+                Report.Add($"ERROR {avatarPath}: no animated sprite.");
+                continue;
+            }
+
+            string variantPath = $"{PlayerClassPrefabFolder}/{name}.prefab";
+            GameObject variant = SavePlayerVariant(basePrefab, variantPath, source, hero);
+            classPrefabs.GetArrayElementAtIndex(i).objectReferenceValue = variant != null ? variant.GetComponent<NetworkObject>() : null;
+            Report.Add($"{name} -> {Path.GetFileNameWithoutExtension(avatarPath)}, {heroAsset}");
+        }
+
+        serializedCatalog.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(catalog);
+    }
+
+    /// <summary>
+    /// A class's own HeroDefinition, first copied from Hero1 (same skill assets) so each class can get its
+    /// own kit later. An existing asset is never overwritten.
+    /// </summary>
+    private static HeroDefinition SetupClassHero(string assetName, string heroName)
+    {
+        string path = $"{DataRoot}/Heroes/{assetName}.asset";
+        HeroDefinition hero = AssetDatabase.LoadAssetAtPath<HeroDefinition>(path);
+        if (hero != null)
+            return hero;
+
+        if (!AssetDatabase.CopyAsset(BaseHeroPath, path))
+        {
+            Report.Add($"ERROR could not copy {BaseHeroPath} to {path}.");
+            return null;
+        }
+
+        hero = AssetDatabase.LoadAssetAtPath<HeroDefinition>(path);
+        SetObjectField(hero, "heroName", heroName);
+        Report.Add($"{assetName}: copied from Hero1.");
+        return hero;
+    }
+
+    private static GameObject SavePlayerVariant(GameObject basePrefab, string variantPath, Animator source, HeroDefinition hero)
+    {
+        bool exists = File.Exists(variantPath);
+        GameObject root = exists
+            ? PrefabUtility.LoadPrefabContents(variantPath)
+            : (GameObject)PrefabUtility.InstantiatePrefab(basePrefab);
+        try
+        {
+            Transform sprite = FindDeep(root.transform, "Sprite");
+            Animator animator = sprite != null ? sprite.GetComponent<Animator>() : null;
+            SpriteRenderer renderer = sprite != null ? sprite.GetComponent<SpriteRenderer>() : null;
+            if (animator == null || renderer == null)
+            {
+                Report.Add($"ERROR {PlayerPrefabPath}: Visuals/Sprite needs an Animator and a SpriteRenderer.");
+                return null;
+            }
+
+            animator.runtimeAnimatorController = source.runtimeAnimatorController;
+            SpriteRenderer sourceRenderer = source.GetComponent<SpriteRenderer>();
+            if (sourceRenderer != null)
+                renderer.sprite = sourceRenderer.sprite;
+            sprite.localPosition = source.transform.localPosition;
+            sprite.localScale = source.transform.localScale;
+
+            PlayerCombat combat = root.GetComponentInChildren<PlayerCombat>(true);
+            if (combat != null && hero != null)
+                SetObjectField(combat, "hero", hero);
+            else
+                Report.Add($"ERROR {variantPath}: PlayerCombat or hero definition is missing.");
+            return PrefabUtility.SaveAsPrefabAsset(root, variantPath);
+        }
+        finally
+        {
+            if (exists)
+                PrefabUtility.UnloadPrefabContents(root);
+            else
+                Object.DestroyImmediate(root);
         }
     }
 
@@ -912,6 +1070,18 @@ public static class GameplayVerticalSliceSetup
     {
         T component = target.GetComponent<T>();
         return component != null ? component : target.AddComponent<T>();
+    }
+
+    // Effect prefabs are grouped into subfolders under EffectRoot, so look them up by file name.
+    private static string EffectPath(string prefabName)
+    {
+        foreach (string guid in AssetDatabase.FindAssets($"{prefabName} t:Prefab", new[] { EffectRoot }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            if (Path.GetFileNameWithoutExtension(path) == prefabName)
+                return path;
+        }
+        return $"{EffectRoot}/{prefabName}.prefab";
     }
 
     private static T LoadOrCreate<T>(string path) where T : ScriptableObject

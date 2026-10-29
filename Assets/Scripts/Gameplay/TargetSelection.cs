@@ -111,6 +111,12 @@ namespace Gameplay
             return closest;
         }
 
+        /// <summary>Selects an enemy from code (auto battle); the player's own tap still replaces it.</summary>
+        public static void SetSelected(EnemyController enemy)
+        {
+            Select(enemy);
+        }
+
         private static void Select(EnemyController enemy)
         {
             Selected = enemy;

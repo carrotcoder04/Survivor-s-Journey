@@ -7,7 +7,7 @@ namespace Network.Photon
     /// <summary>
     /// Samples local Unity input and converts it to the Fusion input contract.
     /// It owns no gameplay decisions and allocates no collections per sample.
-    /// Keyboard: 1 = Skill 1, Q/2 = Skill 2, E/3 = Skill 3, R/4 = Ultimate, J = basic attack.
+    /// Keyboard: 1 = Skill 1, Q/2 = Skill 2, E/3 = Skill 3, R/4 = Ultimate, J = basic attack, Z / X = health / mana potion.
     /// HUD buttons call <see cref="SetUiHeld"/> on pointer down/up (held while pressed).
     /// Aim: dragging from a held HUD button (<see cref="SetUiAim"/>), otherwise toward the mouse while a skill key is held.
     /// Cancel aim: releasing over the HUD cancel zone (<see cref="SetUiCancel"/>), or right mouse while a skill key is held.
@@ -16,11 +16,13 @@ namespace Network.Photon
     {
         // A UI click is a single frame; hold it briefly so at least one network tick samples it.
         private const float UiPressHoldSeconds = 0.15f;
-        private const int ButtonCount = 5;
+        // Every PlayerInputButton except CancelAim (index 5, sampled separately) has keys / HUD state here.
+        private const int ButtonCount = 8;
 
         private static readonly float[] UiPressedUntil = new float[ButtonCount];
         private static readonly bool[] UiHeld = new bool[ButtonCount];
         private static Vector2 _uiAim;
+        private static Vector2 _uiMove;
         private static float _uiCancelUntil;
 
         private static readonly KeyCode[][] ButtonKeys =
@@ -29,7 +31,10 @@ namespace Network.Photon
             new[] { KeyCode.Alpha1 },
             new[] { KeyCode.Q, KeyCode.Alpha2 },
             new[] { KeyCode.E, KeyCode.Alpha3 },
-            new[] { KeyCode.R, KeyCode.Alpha4 }
+            new[] { KeyCode.R, KeyCode.Alpha4 },
+            new KeyCode[0],
+            new[] { KeyCode.Z },
+            new[] { KeyCode.X }
         };
 
         private readonly bool[] _pressedSinceLastCollect = new bool[ButtonCount];
@@ -61,6 +66,12 @@ namespace Network.Photon
         public static void SetUiAim(Vector2 aim)
         {
             _uiAim = aim.sqrMagnitude > 0.0001f ? Vector2.ClampMagnitude(aim, 1f) : Vector2.zero;
+        }
+
+        /// <summary>On-screen movement joystick (MoveJoystickView): direction x strength, zero when released.</summary>
+        public static void SetUiMove(Vector2 move)
+        {
+            _uiMove = Vector2.ClampMagnitude(move, 1f);
         }
 
         /// <summary>
@@ -114,15 +125,26 @@ namespace Network.Photon
             buttons.Set((int)PlayerInputButton.CancelAim, cancel);
             _cancelPressedSinceLastCollect = false;
 
+            // Auto battle (HUD toggle) adds its presses on top; a hand aim always wins.
+            Vector2 aim = ResolveAim();
+            AutoBattle.Sample(ref buttons, ref aim, aim != Vector2.zero);
+
             return new NetworkPlayerInput
             {
-                Move = new Vector2(
-                    Input.GetAxisRaw("Horizontal"),
-                    Input.GetAxisRaw("Vertical")),
-                Aim = ResolveAim(),
+                Move = ResolveMove(),
+                Aim = aim,
                 Buttons = buttons,
                 Target = TargetSelection.SelectedId
             };
+        }
+
+        /// <summary>The on-screen joystick while it is dragged, otherwise the keyboard axes.</summary>
+        private static Vector2 ResolveMove()
+        {
+            if (_uiMove != Vector2.zero)
+                return _uiMove;
+
+            return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         }
 
         private static Vector2 ResolveAim()
@@ -135,7 +157,7 @@ namespace Network.Photon
 
         private static bool IsAnySkillKeyHeld()
         {
-            for (int index = (int)PlayerInputButton.Skill1; index < ButtonCount; index++)
+            for (int index = (int)PlayerInputButton.Skill1; index <= (int)PlayerInputButton.Skill4; index++)
             {
                 foreach (KeyCode key in ButtonKeys[index])
                 {

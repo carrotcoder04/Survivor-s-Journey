@@ -31,6 +31,15 @@ namespace Network.Photon
         [Networked, OnChangedRender(nameof(OnNetworkAnimationStateChanged))]
         private int _networkAnimationState { get; set; }
 
+        /// <summary>Dash skill in progress: the body moves at DashVelocity instead of following input.</summary>
+        [Networked]
+        private TickTimer _dashTimer { get; set; }
+
+        [Networked]
+        private Vector2 _dashVelocity { get; set; }
+
+        public bool IsDashing => Object != null && Object.IsValid && _dashTimer.IsRunning && !_dashTimer.Expired(Runner);
+
         private readonly RaycastHit2D[] _castHits = new RaycastHit2D[8];
         private ContactFilter2D _obstacleFilter;
         private PlayerAnimationStateId _publishedAnimationState;
@@ -39,6 +48,8 @@ namespace Network.Photon
         private Vector2 _moveVelocity;
         private bool _presentingPrediction;
         private bool _isServerProcess;
+        private CharacterStatus _status;
+        private PlayerPotions _potions;
 
         private void Awake()
         {
@@ -88,11 +99,16 @@ namespace Network.Photon
             bool hasInput = TryGetPlayerInput(out NetworkPlayerInput playerInput);
             bool gameplayAllowed = MatchDirector.IsGameplayRunning;
             Vector2 input = gameplayAllowed ? Vector2.ClampMagnitude(playerInput.Move, 1f) : Vector2.zero;
+            _status ??= CharacterStatus.Find(this);
+            if (_status != null && _status.IsStunned)
+                input = Vector2.zero;
 
             if (animationController != null)
                 animationController.SetMovementInput(input);
 
             combat?.SimulateTick(playerInput, hasInput, gameplayAllowed);
+            _potions ??= Object.GetComponentInChildren<PlayerPotions>(true);
+            _potions?.SimulateTick(playerInput, hasInput, gameplayAllowed);
 
             if (characterVitals != null && characterVitals.IsDead)
             {
@@ -101,6 +117,22 @@ namespace Network.Photon
 
                 _moveVelocity = Vector2.zero;
                 return;
+            }
+
+            if (IsDashing)
+            {
+                // A stun cuts the dash short; otherwise the dash replaces input movement (walls still block it).
+                if (_status != null && _status.IsStunned)
+                {
+                    if (HasStateAuthority)
+                        _dashTimer = TickTimer.None;
+                }
+                else
+                {
+                    _moveVelocity = _dashVelocity;
+                    MoveWithCollisions(_dashVelocity * Runner.DeltaTime);
+                    return;
+                }
             }
 
             // Integrate inside the tick so resimulation reproduces the same position;
@@ -112,6 +144,20 @@ namespace Network.Photon
 
             if (HasStateAuthority)
                 PublishAnimationState(ResolveLocomotionState(input));
+        }
+
+        /// <summary>
+        /// Server: dashes <paramref name="distance"/> along <paramref name="direction"/> over <paramref name="duration"/>
+        /// seconds. The predicting client runs the same movement once the dash state reaches it.
+        /// </summary>
+        public void ServerStartDash(Vector2 direction, float distance, float duration)
+        {
+            if (!HasStateAuthority || distance <= 0f || duration <= 0f)
+                return;
+
+            Vector2 axis = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.right;
+            _dashVelocity = axis * (distance / duration);
+            _dashTimer = TickTimer.CreateFromSeconds(Runner, duration);
         }
 
         /// <summary>
@@ -175,6 +221,8 @@ namespace Network.Photon
             float speed = characterStats != null
                 ? CharacterStatRules.GetMoveSpeed(characterStats)
                 : moveSpeed;
+            if (_status != null)
+                speed *= _status.MoveSpeedMultiplier;
             bool slowed = combat != null && (combat.IsCastAnimationActive || combat.IsAiming);
             return slowed ? speed * skillMoveSpeedMultiplier : speed;
         }
@@ -214,14 +262,20 @@ namespace Network.Photon
                 // Casts without a cast animation (basic attack) only play their VFX.
                 SkillDefinition lastCast = combat.LastCastSkill;
                 if (lastCast != null && !lastCast.PlaysCastAnimation)
+                {
+                    // Auto-aimed casts fly where the server aimed them.
+                    if (lastCast.AutoAimRange > 0f)
+                        animationController.SetSkillAim(combat.LastCastAim);
                     animationController.PlaySkillVisualOnly(lastCast);
+                }
             }
 
             bool shouldPresentSkill = isCastActive || isPredictingSkill;
             bool isAiming = !shouldPresentSkill && combat.AimingSkill != null;
             SkillDefinition presentedSkill = isCastActive ? combat.ActiveSkill : combat.PredictedSkill;
-            bool aimsBody = isAiming || (shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable);
-            animationController.SetSkillAim(aimsBody ? combat.AimDirection : Vector2.zero);
+            bool autoAimed = shouldPresentSkill && presentedSkill != null && presentedSkill.AutoAimRange > 0f;
+            bool aimsBody = isAiming || autoAimed || (shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable);
+            animationController.SetSkillAim(aimsBody ? (autoAimed && isCastActive ? combat.LastCastAim : combat.AimDirection) : Vector2.zero);
             if (shouldPresentSkill && !_renderedSkillActive)
             {
                 if (isCastActive)

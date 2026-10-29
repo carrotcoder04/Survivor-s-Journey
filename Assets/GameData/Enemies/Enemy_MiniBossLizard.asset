@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
   m_Name: Enemy_MiniBossLizard
   m_EditorClassIdentifier: 
-  displayName: "Th\u1EB1n L\u1EB1n V\xE0ng"
-  prefab: {fileID: 8126000275303812072, guid: bdc9d82e86f54d448984fef6a3425fa9, type: 3}
+  displayName: "H\u1ED3 L\xF4 \u0110\u1ED3ng T\u1EED"
+  prefab: {fileID: 7522151810926626975, guid: dd358559aa5f46f4cadcbc428c21f63f, type: 3}
   tier: 2
   experience: 150
   dropChance: 1

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d089078642933744da12032d664a7835, type: 3}
   m_Name: Enemy_BossWorld1
   m_EditorClassIdentifier: 
-  displayName: "Ch\xFAa T\u1EC3 R\u1EEBng Xanh"
-  prefab: {fileID: 5629075503972422540, guid: 31a909b0d8fd646468853778c4726a2b, type: 3}
+  displayName: "N\u1EEF Ho\xE0ng B\u0103ng"
+  prefab: {fileID: 4638627550362558514, guid: fcd9e6d703d46e14ab36708e3da4ce3b, type: 3}
   tier: 3
   experience: 400
   dropChance: 1

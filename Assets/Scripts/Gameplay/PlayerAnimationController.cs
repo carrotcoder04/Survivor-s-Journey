@@ -43,6 +43,11 @@ namespace Gameplay
         private bool _isSkillFacingLocked;
         private bool _skillFacingFlipX;
         private Vector2 _skillAim;
+        // Skill being presented; its Cast Animation (when the controller has it) replaces the default cast state.
+        private SkillDefinition _presentedSkill;
+        private int _playedStateHash;
+        // A visual-only cast (basic attack) that played its own body animation returns to the current state then.
+        private float _bodyOverrideUntil = -1f;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
@@ -100,6 +105,12 @@ namespace Gameplay
 
         private void LateUpdate()
         {
+            if (_bodyOverrideUntil >= 0f && Time.time >= _bodyOverrideUntil)
+            {
+                _bodyOverrideUntil = -1f;
+                PlayAnimation(CurrentState);
+            }
+
             Vector2 visualVelocity = GetVisualVelocity();
             if (_movementInput.sqrMagnitude > movementThreshold * movementThreshold)
                 visualVelocity = _movementInput;
@@ -205,6 +216,10 @@ namespace Gameplay
             if (!IsSkillAttackState(CurrentState))
                 return;
 
+            _presentedSkill = skill;
+            if (TryGetCastAnimation(skill, CurrentState, out _))
+                PlayAnimation(CurrentState);
+
             LockFacingForSkill();
             if (skill != null)
                 _skillVisualController?.Play(skill, IsFacingLeft);
@@ -218,12 +233,23 @@ namespace Gameplay
         /// </summary>
         public void PlaySkillVisualOnly(SkillDefinition skill)
         {
-            if (skill != null)
-                _skillVisualController?.Play(skill, IsFacingLeft);
+            if (skill == null)
+                return;
+
+            // A basic attack with its own Cast Animation (e.g. a shoot clip) plays it once on the body.
+            if (animator != null && TryGetCastAnimation(skill, PlayerAnimationStateId.HeroSkillAttackStand, out int hash))
+            {
+                animator.CrossFadeInFixedTime(hash, 0.05f, 0, 0f);
+                _playedStateHash = hash;
+                _bodyOverrideUntil = Time.time + Mathf.Max(0.2f, skill.CastDuration);
+            }
+
+            _skillVisualController?.Play(skill, IsFacingLeft);
         }
 
         public void EndSkillPresentation()
         {
+            _presentedSkill = null;
             IsSkillAttackHeld = false;
             _isSkillFacingLocked = false;
             _skillVisualController?.StopSkillVisual();
@@ -236,7 +262,32 @@ namespace Gameplay
 
             AnimationBinding binding = GetBinding(stateId);
             int stateHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
+            if (IsSkillAttackState(stateId) && TryGetCastAnimation(_presentedSkill, stateId, out int castHash))
+                stateHash = castHash;
+
+            _bodyOverrideUntil = -1f;
+            _playedStateHash = stateHash;
             animator.CrossFadeInFixedTime(stateHash, binding.crossFadeDuration, 0, 0f);
+        }
+
+        /// <summary>
+        /// The skill's own cast state for <paramref name="stateId"/> (Move falls back to Stand) when the controller
+        /// has it; false keeps the default binding.
+        /// </summary>
+        private bool TryGetCastAnimation(SkillDefinition skill, PlayerAnimationStateId stateId, out int hash)
+        {
+            hash = 0;
+            if (skill == null || animator == null)
+                return false;
+
+            string stateName = stateId == PlayerAnimationStateId.HeroSkillAttackMove && skill.CastAnimationMove.Length > 0
+                ? skill.CastAnimationMove
+                : skill.CastAnimationStand;
+            if (stateName.Length == 0)
+                return false;
+
+            hash = Animator.StringToHash($"Base Layer.{stateName}");
+            return animator.HasState(0, hash);
         }
 
         private void OnDisable()
@@ -254,7 +305,9 @@ namespace Gameplay
                 return false;
 
             AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
-            int expectedHash = Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
+            int expectedHash = _playedStateHash != 0
+                ? _playedStateHash
+                : Animator.StringToHash($"Base Layer.{binding.animatorStateName}");
             return info.fullPathHash == expectedHash && info.normalizedTime >= 1f;
         }
 
