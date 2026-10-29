@@ -40,13 +40,15 @@ public static class GameplayVerticalSliceSetup
     private const string PlayerClassPrefabFolder = "Assets/Prefabs/Players";
     private const string PlayerPrefabCatalogPath = "Assets/GameData/Players/PlayerPrefabCatalog.asset";
 
+    private const string BaseHeroPath = "Assets/GameData/Heroes/Hero1.asset";
+
     // Index = Data.Models.CharacterClass: Mage, Marksman, Fighter, Tank.
-    private static readonly (string Name, string AvatarPath)[] PlayerClassAvatars =
+    private static readonly (string Name, string AvatarPath, string HeroAsset, string HeroName)[] PlayerClassAvatars =
     {
-        ("Player_Mage", $"{AvatarRoot}/hero/Hero1_Return.prefab"),
-        ("Player_Marksman", $"{AvatarRoot}/hero/Hero2_Labor.prefab"),
-        ("Player_Fighter", $"{AvatarRoot}/hero/Hero3_RedGreen.prefab"),
-        ("Player_Tank", $"{AvatarRoot}/hero/Hero7.prefab")
+        ("Player_Mage", $"{AvatarRoot}/hero/Hero1_Return.prefab", "Hero_Mage", "Pháp Sư"),
+        ("Player_Marksman", $"{AvatarRoot}/hero/Hero2_Labor.prefab", "Hero_Marksman", "Xạ Thủ"),
+        ("Player_Fighter", $"{AvatarRoot}/hero/Hero3_RedGreen.prefab", "Hero_Fighter", "Đấu Sĩ"),
+        ("Player_Tank", $"{AvatarRoot}/hero/Hero7.prefab", "Hero_Tank", "Đỡ Đòn")
     };
 
     private static readonly string[] RosterEnemyKeys = { "BossWorld1", "BossFireSlime", "MiniBossLizard", "MiniBossGiant" };
@@ -658,8 +660,9 @@ public static class GameplayVerticalSliceSetup
     }
 
     /// <summary>
-    /// One Player.prefab variant per class that only overrides the Visuals/Sprite art (sprite, controller,
-    /// offset) with a hero avatar's; the hero controllers use the same state names as Player's bindings.
+    /// One Player.prefab variant per class that overrides the Visuals/Sprite art (sprite, controller, offset)
+    /// with a hero avatar's, and PlayerCombat's hero with the class's own HeroDefinition. The hero
+    /// controllers use the same state names as Player's bindings.
     /// </summary>
     private static void SetupPlayerClassPrefabs()
     {
@@ -677,7 +680,8 @@ public static class GameplayVerticalSliceSetup
         classPrefabs.arraySize = PlayerClassAvatars.Length;
         for (int i = 0; i < PlayerClassAvatars.Length; i++)
         {
-            (string name, string avatarPath) = PlayerClassAvatars[i];
+            (string name, string avatarPath, string heroAsset, string heroName) = PlayerClassAvatars[i];
+            HeroDefinition hero = SetupClassHero(heroAsset, heroName);
             GameObject avatar = AssetDatabase.LoadAssetAtPath<GameObject>(avatarPath);
             Animator source = avatar != null
                 ? avatar.GetComponentsInChildren<Animator>(true).FirstOrDefault(animator => animator.runtimeAnimatorController != null)
@@ -689,16 +693,39 @@ public static class GameplayVerticalSliceSetup
             }
 
             string variantPath = $"{PlayerClassPrefabFolder}/{name}.prefab";
-            GameObject variant = SavePlayerVariant(basePrefab, variantPath, source);
+            GameObject variant = SavePlayerVariant(basePrefab, variantPath, source, hero);
             classPrefabs.GetArrayElementAtIndex(i).objectReferenceValue = variant != null ? variant.GetComponent<NetworkObject>() : null;
-            Report.Add($"{name} -> {Path.GetFileNameWithoutExtension(avatarPath)}");
+            Report.Add($"{name} -> {Path.GetFileNameWithoutExtension(avatarPath)}, {heroAsset}");
         }
 
         serializedCatalog.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(catalog);
     }
 
-    private static GameObject SavePlayerVariant(GameObject basePrefab, string variantPath, Animator source)
+    /// <summary>
+    /// A class's own HeroDefinition, first copied from Hero1 (same skill assets) so each class can get its
+    /// own kit later. An existing asset is never overwritten.
+    /// </summary>
+    private static HeroDefinition SetupClassHero(string assetName, string heroName)
+    {
+        string path = $"{DataRoot}/Heroes/{assetName}.asset";
+        HeroDefinition hero = AssetDatabase.LoadAssetAtPath<HeroDefinition>(path);
+        if (hero != null)
+            return hero;
+
+        if (!AssetDatabase.CopyAsset(BaseHeroPath, path))
+        {
+            Report.Add($"ERROR could not copy {BaseHeroPath} to {path}.");
+            return null;
+        }
+
+        hero = AssetDatabase.LoadAssetAtPath<HeroDefinition>(path);
+        SetObjectField(hero, "heroName", heroName);
+        Report.Add($"{assetName}: copied from Hero1.");
+        return hero;
+    }
+
+    private static GameObject SavePlayerVariant(GameObject basePrefab, string variantPath, Animator source, HeroDefinition hero)
     {
         bool exists = File.Exists(variantPath);
         GameObject root = exists
@@ -721,6 +748,12 @@ public static class GameplayVerticalSliceSetup
                 renderer.sprite = sourceRenderer.sprite;
             sprite.localPosition = source.transform.localPosition;
             sprite.localScale = source.transform.localScale;
+
+            PlayerCombat combat = root.GetComponentInChildren<PlayerCombat>(true);
+            if (combat != null && hero != null)
+                SetObjectField(combat, "hero", hero);
+            else
+                Report.Add($"ERROR {variantPath}: PlayerCombat or hero definition is missing.");
             return PrefabUtility.SaveAsPrefabAsset(root, variantPath);
         }
         finally
