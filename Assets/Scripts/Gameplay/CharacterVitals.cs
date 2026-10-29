@@ -45,6 +45,7 @@ namespace Gameplay
 
         private CharacterResourcePool _health;
         private CharacterResourcePool _mana;
+        private CharacterStatus _status;
         private bool _hasNetworkState;
         private bool _subscribedToStats;
         private bool _renderedDeadState;
@@ -118,6 +119,13 @@ namespace Gameplay
         public float ApplyDamage(float amount)
         {
             if (!CanModifyResources() || amount <= 0f || IsDead)
+                return 0f;
+
+            // Damage reduction and shields (status effects) take their share first.
+            _status ??= CharacterStatus.Find(this);
+            if (_status != null)
+                amount = _status.ServerAbsorbDamage(amount);
+            if (amount <= 0f)
                 return 0f;
 
             float damage = _health.Decrease(amount);

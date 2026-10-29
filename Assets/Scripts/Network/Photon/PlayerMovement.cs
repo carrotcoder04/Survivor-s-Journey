@@ -39,6 +39,7 @@ namespace Network.Photon
         private Vector2 _moveVelocity;
         private bool _presentingPrediction;
         private bool _isServerProcess;
+        private CharacterStatus _status;
 
         private void Awake()
         {
@@ -88,6 +89,9 @@ namespace Network.Photon
             bool hasInput = TryGetPlayerInput(out NetworkPlayerInput playerInput);
             bool gameplayAllowed = MatchDirector.IsGameplayRunning;
             Vector2 input = gameplayAllowed ? Vector2.ClampMagnitude(playerInput.Move, 1f) : Vector2.zero;
+            _status ??= CharacterStatus.Find(this);
+            if (_status != null && _status.IsStunned)
+                input = Vector2.zero;
 
             if (animationController != null)
                 animationController.SetMovementInput(input);
@@ -175,6 +179,8 @@ namespace Network.Photon
             float speed = characterStats != null
                 ? CharacterStatRules.GetMoveSpeed(characterStats)
                 : moveSpeed;
+            if (_status != null)
+                speed *= _status.MoveSpeedMultiplier;
             bool slowed = combat != null && (combat.IsCastAnimationActive || combat.IsAiming);
             return slowed ? speed * skillMoveSpeedMultiplier : speed;
         }

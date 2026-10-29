@@ -60,6 +60,7 @@ namespace Network.Photon
         private EnemyState _renderedState = (EnemyState)255;
         private int _renderedAttackSequence = -1;
         private bool _isServerProcess;
+        private CharacterStatus _status;
 
         public static IReadOnlyList<EnemyController> All => ActiveEnemies;
         public EnemyState State => (EnemyState)_state;
@@ -129,6 +130,15 @@ namespace Network.Photon
             if (!MatchDirector.IsGameplayRunning)
             {
                 SetState(EnemyState.Idle);
+                return;
+            }
+
+            _status ??= CharacterStatus.Find(this);
+            if (_status != null && _status.IsStunned)
+            {
+                // A stun cancels the windup; the enemy picks up its AI again once the stun ends.
+                SetState(EnemyState.Idle);
+                _stateTimer = TickTimer.None;
                 return;
             }
 
@@ -231,7 +241,8 @@ namespace Network.Photon
                     separation += away / distance * (1f - distance / spacing);
             }
 
-            Vector2 velocity = (direction + separation * 0.8f).normalized * CharacterStatRules.GetMoveSpeed(stats);
+            float speed = CharacterStatRules.GetMoveSpeed(stats) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
+            Vector2 velocity = (direction + separation * 0.8f).normalized * speed;
             Vector2 next = position + velocity * Runner.DeltaTime;
             transform.position = new Vector3(next.x, next.y, transform.position.z);
         }
@@ -245,6 +256,16 @@ namespace Network.Photon
             toTarget = Vector2.zero;
             targetRadius = 0f;
             Vector2 position = transform.position;
+
+            // A taunt overrides normal targeting while the taunter is alive and hostile.
+            NetworkObject taunter = _status != null ? _status.TauntSource : null;
+            CharacterVitals taunterVitals = taunter != null ? taunter.GetComponentInChildren<CharacterVitals>(true) : null;
+            if (taunterVitals != null && !taunterVitals.IsDead && SkillTargetResolver.IsHostile(vitals, taunterVitals))
+            {
+                toTarget = (Vector2)taunterVitals.transform.position - position;
+                return taunterVitals;
+            }
+
             CandidateVitals.Clear();
             CandidatePositions.Clear();
             foreach (PlayerProgression player in PlayerProgression.All)

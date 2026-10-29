@@ -71,6 +71,7 @@ namespace Network.Photon
         // Slot whose aim was cancelled while its button is still held; it cannot start again until released.
         private int _cancelledSlot = -1;
         private Vector2 _localAim;
+        private CharacterStatus _status;
 
         private static PlayerCombat _local;
 
@@ -176,7 +177,9 @@ namespace Network.Photon
         /// </summary>
         public void SimulateTick(NetworkPlayerInput input, bool hasInput, bool gameplayAllowed)
         {
-            bool isDead = characterVitals != null && characterVitals.IsDead;
+            _status ??= CharacterStatus.Find(this);
+            // A stunned player is treated like a dead one here: casts and channels end, aiming is dropped.
+            bool isDead = (characterVitals != null && characterVitals.IsDead) || (_status != null && _status.IsStunned);
             bool cancelAim = hasInput && input.Buttons.IsSet((int)PlayerInputButton.CancelAim);
             if (hasInput)
                 TrackAim(input);
