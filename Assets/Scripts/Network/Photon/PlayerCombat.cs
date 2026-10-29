@@ -20,6 +20,7 @@ namespace Network.Photon
         public const int SlotCount = 5;
         public const int BasicAttackSlot = 0;
         private const float PredictionWindowSeconds = 0.5f;
+        private const string ClassStatSource = "hero-class";
 
         [SerializeField] private HeroDefinition hero;
         [SerializeField] private CharacterSkillCaster skillCaster;
@@ -127,13 +128,40 @@ namespace Network.Photon
         public override void Spawned()
         {
             CacheReferences();
+            bool classStatsApplied = ApplyClassStats();
             if (HasStateAuthority)
             {
                 _activeSlot = -1;
                 _lastCastSlot = -1;
                 _aimingSlot = -1;
                 _aimDirection = Vector2.right;
+                // Start the match at full health / mana with the class multipliers in place.
+                if (classStatsApplied)
+                    characterVitals?.ResetResources();
             }
+        }
+
+        /// <summary>
+        /// Every peer: the hero's class multipliers as modifiers on top of the base (profile or backend) stats.
+        /// </summary>
+        /// <returns>True when at least one multiplier was applied.</returns>
+        private bool ApplyClassStats()
+        {
+            if (characterStats == null || hero == null)
+                return false;
+
+            characterStats.RemoveModifiersFromSource(ClassStatSource);
+            bool applied = false;
+            foreach (ClassStatModifier modifier in hero.ClassStatModifiers)
+            {
+                if (Mathf.Approximately(modifier.multiplier, 1f) || modifier.multiplier <= 0f)
+                    continue;
+
+                characterStats.AddModifier(modifier.stat, modifier.multiplier, StatModifierOperation.Multiplicative, ClassStatSource);
+                applied = true;
+            }
+
+            return applied;
         }
 
         public SkillDefinition GetSkill(int slot)
