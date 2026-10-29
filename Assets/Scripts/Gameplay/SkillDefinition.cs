@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Gameplay.Combat;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -21,6 +23,27 @@ namespace Gameplay
         ClosestSingle = 0,
         /// <summary>Every living enemy inside the hit radius, up to Max Targets.</summary>
         AllInRadius = 1
+    }
+
+    /// <summary>
+    /// Default keeps the original pipeline (Targeting / projectile / chain / channel / ground target).
+    /// Every other value is handled by its own ISkillHitShape (Gameplay.Combat.Shapes).
+    /// </summary>
+    public enum SkillHitShape
+    {
+        Default = 0,
+        /// <summary>Fan in front of the caster: Hit Radius, Cone Angle.</summary>
+        Cone,
+        /// <summary>Straight strip along the aim that pierces everything: Line Length, Line Width.</summary>
+        Line,
+        /// <summary>The caster dashes along the aim and hits everything on the way (Hit Radius).</summary>
+        Dash,
+        /// <summary>Area that stays for Zone Duration and hits every Zone Tick Interval (Hit Radius).</summary>
+        Zone,
+        /// <summary>Hits one target, then jumps to the closest other one Bounce Count times.</summary>
+        Bounce,
+        /// <summary>No targets: only Self Effects.</summary>
+        Self
     }
 
     public enum SkillDamageSource
@@ -130,6 +153,46 @@ namespace Gameplay
                  "0 = the prefab's own length.")]
         [SerializeField, Min(0f)] private float visualDuration;
 
+        [Header("Hit Shape")]
+        [Tooltip("Default = the original pipeline above. Other shapes ignore Targeting, Projectile and Chain.")]
+        [SerializeField] private SkillHitShape hitShape = SkillHitShape.Default;
+        [Tooltip("Cone: full angle in degrees (radius = Hit Radius).")]
+        [SerializeField, Range(1f, 360f)] private float coneAngle = 90f;
+        [Tooltip("Line: length from the skill pivot along the aim.")]
+        [SerializeField, Min(0.05f)] private float lineLength = 3f;
+        [Tooltip("Line: full width of the strip.")]
+        [SerializeField, Min(0.01f)] private float lineWidth = 0.3f;
+        [Tooltip("Dash: distance travelled along the aim.")]
+        [SerializeField, Min(0f)] private float dashDistance = 1.5f;
+        [Tooltip("Dash: seconds the dash lasts.")]
+        [SerializeField, Min(0.01f)] private float dashDuration = 0.2f;
+        [Tooltip("Zone: seconds the area stays.")]
+        [SerializeField, Min(0.01f)] private float zoneDuration = 3f;
+        [Tooltip("Zone: seconds between two hits.")]
+        [SerializeField, Min(0.05f)] private float zoneTickInterval = 0.5f;
+        [Tooltip("Bounce: jumps after the first target.")]
+        [SerializeField, Min(0)] private int bounceCount = 3;
+        [Tooltip("Bounce: max distance of each jump.")]
+        [SerializeField, Min(0.01f)] private float bounceRadius = 1.5f;
+        [Tooltip("Seconds between the cast and the hit (hit shapes only). 0 = immediate.")]
+        [SerializeField, Min(0f)] private float hitDelay;
+        [Tooltip("Shown on the hit spot during Hit Delay.")]
+        [SerializeField] private GameObject warningPrefab;
+        [Tooltip("> 0: without an explicit aim, aim at the selected / closest enemy within this range.")]
+        [SerializeField, Min(0f)] private float autoAimRange;
+
+        [Header("Status Effects")]
+        [Tooltip("Applied to every target the skill hits.")]
+        [SerializeField] private StatusEffectSpec[] targetEffects = new StatusEffectSpec[0];
+        [Tooltip("Applied to the caster when the cast succeeds.")]
+        [SerializeField] private StatusEffectSpec[] selfEffects = new StatusEffectSpec[0];
+
+        [Header("Cast Animation")]
+        [Tooltip("Animator state played while casting standing still. Empty or missing in the controller = default cast animation.")]
+        [SerializeField] private string castAnimationStand = "";
+        [Tooltip("Animator state played while casting on the move. Empty or missing = default cast animation.")]
+        [SerializeField] private string castAnimationMove = "";
+
         [Header("Skill Level (1-4)")]
         [Tooltip("Damage bonus per level above 1 (0.25 = +25% per level). Temporary balancing value.")]
         [SerializeField, Min(0f)] private float damageBonusPerLevel = 0.25f;
@@ -181,6 +244,24 @@ namespace Gameplay
         public float HitRadius => Mathf.Max(0.01f, hitRadius);
         public LayerMask TargetLayers => targetLayers;
         public Vector2 HitOffset => hitOffset;
+        public SkillHitShape HitShape => hitShape;
+        public bool UsesHitShape => hitShape != SkillHitShape.Default;
+        public float ConeAngle => Mathf.Clamp(coneAngle, 1f, 360f);
+        public float LineLength => Mathf.Max(0.05f, lineLength);
+        public float LineWidth => Mathf.Max(0.01f, lineWidth);
+        public float DashDistance => Mathf.Max(0f, dashDistance);
+        public float DashDuration => Mathf.Max(0.01f, dashDuration);
+        public float ZoneDuration => Mathf.Max(0.01f, zoneDuration);
+        public float ZoneTickInterval => Mathf.Max(0.05f, zoneTickInterval);
+        public int BounceCount => Mathf.Max(0, bounceCount);
+        public float BounceRadius => Mathf.Max(0.01f, bounceRadius);
+        public float HitDelay => Mathf.Max(0f, hitDelay);
+        public GameObject WarningPrefab => warningPrefab;
+        public float AutoAimRange => Mathf.Max(0f, autoAimRange);
+        public IReadOnlyList<StatusEffectSpec> TargetEffects => targetEffects ?? System.Array.Empty<StatusEffectSpec>();
+        public IReadOnlyList<StatusEffectSpec> SelfEffects => selfEffects ?? System.Array.Empty<StatusEffectSpec>();
+        public string CastAnimationStand => castAnimationStand ?? string.Empty;
+        public string CastAnimationMove => castAnimationMove ?? string.Empty;
 
         /// <summary>Ground target: offset from the player to the aimed spot. Aim length 0..1 = fraction of Target Range.</summary>
         public Vector2 GetGroundTargetOffset(Vector2 aim)
@@ -196,6 +277,12 @@ namespace Gameplay
         public float GetCooldownMultiplierForLevel(int skillLevel)
         {
             return Mathf.Clamp01(1f - Mathf.Max(0, skillLevel - 1) * cooldownReductionPerLevel);
+        }
+
+        private void OnValidate()
+        {
+            if (UsesHitShape && (IsProjectile || IsChain))
+                Debug.LogWarning($"{name}: Hit Shape {hitShape} ignores Projectile Speed / Chain Count; clear one of them.", this);
         }
     }
 }
