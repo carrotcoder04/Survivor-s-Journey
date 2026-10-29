@@ -33,6 +33,12 @@ namespace Network
         /// <summary>Request EmptyMessage, response ExpandWarehouseResult (trừ Gem, thêm ô kho).</summary>
         ExpandWarehouse = 67,
 
+        // GameState: lệnh cheat cho admin. Request và response dùng chung tag.
+        /// <summary>Request EmptyMessage, response AdminInfo.</summary>
+        GetAdminInfo = 120,
+        /// <summary>Request CheatRequest, response InventoryResult.</summary>
+        Cheat = 121,
+
         // GameState: phòng chơi (Game Session Manager). Request và response dùng chung tag.
         ListRooms = 70,
         CreateRoom = 71,
