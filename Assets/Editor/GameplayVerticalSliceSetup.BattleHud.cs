@@ -16,6 +16,8 @@ public static partial class GameplayVerticalSliceSetup
     private const string AtlasRoot = "Assets/Clone/PhysicsMaterial2D/Resources/atlas";
     private static readonly Vector2 ManaPotionPosition = new Vector2(330f, -430f);
     private static readonly Vector2 HealthPotionPosition = new Vector2(470f, -430f);
+    // Skill buttons orbit the basic attack; far enough that they clear its range ring.
+    private const float SkillOrbitRadius = 225f;
 
     [MenuItem("Tools/Gameplay/Apply Battle HUD Skin")]
     public static void ApplyBattleHudSkin()
@@ -46,6 +48,15 @@ public static partial class GameplayVerticalSliceSetup
             Text text = view.GetComponentInChildren<Text>(true);
             if (font == null && text != null)
                 font = text.font;
+        }
+
+        CircleLayoutGroup orbit = hud.GetComponentInChildren<CircleLayoutGroup>(true);
+        if (orbit != null)
+        {
+            orbit.radius = SkillOrbitRadius;
+            EditorUtility.SetDirty(orbit);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)orbit.transform);
+            Report.Add($"SkillOrbit radius {SkillOrbitRadius}");
         }
 
         EnsurePotionButton(hud.transform, "ManaPotion", PotionKind.Mana, "ItemIcon_649", ManaPotionPosition, font);
