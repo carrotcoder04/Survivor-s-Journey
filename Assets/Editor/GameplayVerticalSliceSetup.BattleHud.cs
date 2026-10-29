@@ -18,6 +18,7 @@ public static partial class GameplayVerticalSliceSetup
     private static readonly Vector2 HealthPotionPosition = new Vector2(380f, -430f);
     // Skill buttons orbit the basic attack; far enough that they clear its range ring.
     private const float SkillOrbitRadius = 225f;
+    private static readonly Vector2 AutoTogglePosition = new Vector2(895f, 70f);
     private static readonly Vector2 MoveJoystickPosition = new Vector2(-690f, -225f);
 
     [MenuItem("Tools/Gameplay/Apply Battle HUD Skin")]
@@ -61,6 +62,7 @@ public static partial class GameplayVerticalSliceSetup
         }
 
         EnsureMoveJoystick(hud.transform);
+        EnsureAutoToggle(hud.transform, font);
         EnsurePotionButton(hud.transform, "ManaPotion", PotionKind.Mana, "ItemIcon_649", ManaPotionPosition, font);
         EnsurePotionButton(hud.transform, "HealthPotion", PotionKind.Health, "ItemIcon_650", HealthPotionPosition, font);
 
@@ -203,6 +205,57 @@ public static partial class GameplayVerticalSliceSetup
         view.Configure((RectTransform)knob.transform, knob, LoadAtlasSprite("btn_pad_80x80"), LoadAtlasSprite("btn_padClick"), 90f);
         EditorUtility.SetDirty(view);
         Report.Add($"MoveJoystick at {MoveJoystickPosition}");
+    }
+
+    /// <summary>Small "AUTO" toggle above the skill cluster: check box, check mark (on) and a label.</summary>
+    private static void EnsureAutoToggle(Transform hud, Font font)
+    {
+        Transform root = hud.Find("AutoBattleToggle");
+        if (root == null)
+        {
+            root = new GameObject("AutoBattleToggle", typeof(RectTransform)).transform;
+            root.SetParent(hud, false);
+        }
+
+        root.gameObject.layer = hud.gameObject.layer;
+        RectTransform rect = (RectTransform)root;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = AutoTogglePosition;
+        rect.sizeDelta = new Vector2(64f, 64f);
+
+        Image box = EnsureComponent<Image>(root.gameObject);
+        SetSprite(box, "UI_autoCastCheckBox", new Vector2(64f, 64f));
+        Button button = EnsureComponent<Button>(root.gameObject);
+        button.targetGraphic = box;
+        EditorUtility.SetDirty(button);
+
+        Image check = EnsureChildImage(root, "Check", "UI_autoCastCheck", new Vector2(52f, 52f), Vector2.zero);
+        check.raycastTarget = false;
+
+        Transform labelTransform = root.Find("Label");
+        if (labelTransform == null)
+        {
+            labelTransform = new GameObject("Label", typeof(RectTransform)).transform;
+            labelTransform.SetParent(root, false);
+        }
+
+        RectTransform labelRect = (RectTransform)labelTransform;
+        labelRect.anchorMin = labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        labelRect.anchoredPosition = new Vector2(0f, -46f);
+        labelRect.sizeDelta = new Vector2(100f, 28f);
+        Text label = EnsureComponent<Text>(labelTransform.gameObject);
+        if (font != null)
+            label.font = font;
+        label.text = "AUTO";
+        label.fontSize = 20;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color(1f, 0.85f, 0.2f);
+        label.raycastTarget = false;
+
+        AutoBattleToggleView view = EnsureComponent<AutoBattleToggleView>(root.gameObject);
+        view.Configure(button, check.gameObject);
+        EditorUtility.SetDirty(view);
+        Report.Add($"AutoBattleToggle at {AutoTogglePosition}");
     }
 
     private static Image EnsureChildImage(Transform parent, string name, string sprite, Vector2 size, Vector2 position)
