@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Fusion;
 using Gameplay.Combat;
 using Gameplay.Data;
+using Gameplay.Environment;
 using Gameplay.Progression;
 using UnityEngine;
 
@@ -396,7 +397,7 @@ namespace Network.Photon
 
             double angle = _random.NextDouble() * Math.PI * 2d;
             float radius = Mathf.Lerp(config.SpawnRadiusMin, config.SpawnRadiusMax, (float)_random.NextDouble());
-            return center + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius;
+            return BattleMapBounds.Clamp(center + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * radius);
         }
 
         private Vector2 PickGatePosition(SpawnGate gate, Vector2 coreCenter)
@@ -404,7 +405,7 @@ namespace Network.Photon
             double angle = _random.NextDouble() * Math.PI * 2d;
             float spread = config.GateSpread * (float)Math.Sqrt(_random.NextDouble());
             Vector2 jitter = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * spread;
-            return SpawnGateRules.GetGatePosition(gate, coreCenter, config.GateDistance) + jitter;
+            return BattleMapBounds.Clamp(SpawnGateRules.GetGatePosition(gate, coreCenter, config.GateDistance) + jitter);
         }
 
         private void CompleteWave()
