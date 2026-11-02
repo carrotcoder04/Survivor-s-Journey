@@ -1049,6 +1049,7 @@ GameObject:
   m_Component:
   - component: {fileID: 431396407}
   - component: {fileID: 431396406}
+  - component: {fileID: 431396408}
   m_Layer: 0
   m_Name: Virtual Camera
   m_TagString: Untagged
@@ -1111,6 +1112,22 @@ Transform:
   - {fileID: 1969857129}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &431396408
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 431396405}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f453f694addf4275988fac205bc91968, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_BoundingShape2D: {fileID: 4491836722145483601}
+  m_Damping: 0.5
+  m_MaxWindowSize: -1
+  m_Padding: 0
 --- !u!1 &447869083
 GameObject:
   m_ObjectHideFlags: 0
@@ -2077,6 +2094,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   target: {fileID: 0}
   smoothTime: 0.15
+  clampToBounds: 0
+  bounds:
+    serializedVersion: 2
+    x: -10
+    y: -10
+    width: 20
+    height: 20
 --- !u!114 &963194230
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5357,6 +5381,7 @@ MonoBehaviour:
   stats: {fileID: 2003212228}
   team: 0
   regenerateMana: 0
+  regenerateHealth: 1
 --- !u!114 &2003212228
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5767,6 +5792,68 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 8714256341275081717, guid: 0b635659529c65c4580acdd62178843a, type: 3}
   m_PrefabInstance: {fileID: 2118664908}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &4491836722145483600
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7707610314599791467, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8730136248372601856, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+      propertyPath: m_Name
+      value: BattleMap
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+--- !u!60 &4491836722145483601 stripped
+PolygonCollider2D:
+  m_CorrespondingSourceObject: {fileID: 3555560279211004254, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
+  m_PrefabInstance: {fileID: 4491836722145483600}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -5780,3 +5867,4 @@ SceneRoots:
   - {fileID: 1510610258}
   - {fileID: 2003212230}
   - {fileID: 1310569661}
+  - {fileID: 4491836722145483600}
