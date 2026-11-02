@@ -10,32 +10,37 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Marksman_FrostTrap
+  m_Name: Skill 1
   m_EditorClassIdentifier: 
-  displayName: Marksman_FrostTrap
+  displayName: Fighter_DashSlash
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: 6fad7653f0d1b9a4a98c29bcb647824b, type: 3}
-  anchor: 0
+  visualPrefab: {fileID: 1709254077376921, guid: 7651f98d82c392245b89d51d6366f296, type: 3}
+  anchor: 1
   space: 0
-  localPosition: {x: 0, y: 0, z: 0}
-  localEulerAngles: {x: 0, y: 0, z: 0}
+  localPosition: {x: -0.63, y: 0, z: 0}
+  localEulerAngles: {x: 0, y: 0, z: -90}
   rotateWithFacing: 1
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
+  releaseDelay: 0
+  projectileCount: 1
+  projectileSpreadAngle: 40
+  summonPrefab: {fileID: 0}
+  summonDuration: 8
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 25
-  cooldown: 7
-  baseDamage: 8
+  manaCost: 20
+  cooldown: 4
+  baseDamage: 30
   castDuration: 0.5
-  hitRadius: 0.35
+  hitRadius: 0.25
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -49,31 +54,29 @@ MonoBehaviour:
   aimable: 1
   aimHitDistance: 1
   releaseToCast: 1
-  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
-  aimIndicatorRadius: 1.4
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 81053f1fb39c9e3409033734b111a8ec, type: 3}
+  aimIndicatorRadius: 0.15
+  aimIndicatorScale: 1.25
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
-  targetRange: 1
-  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
+  targetRange: 0
+  rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 4
+  hitShape: 3
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
-  dashDistance: 1.5
-  dashDuration: 0.2
-  zoneDuration: 5
+  dashDistance: 1.2
+  dashDuration: 0.1
+  zoneDuration: 3
   zoneTickInterval: 0.5
   bounceCount: 3
   bounceRadius: 1.5
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects:
-  - type: 1
-    magnitude: 0.5
-    duration: 1
+  targetEffects: []
   selfEffects: []
-  castAnimationStand: HeroShootAttackStand
-  castAnimationMove: HeroShootAttackMove
+  castAnimationStand: Skill_Attack1
+  castAnimationMove: Skill_Attack1
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

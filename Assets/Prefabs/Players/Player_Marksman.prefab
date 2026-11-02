@@ -12,6 +12,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player_Marksman
       objectReference: {fileID: 0}
+    - target: {fileID: 777000000000000002, guid: 93f949592921d45de8e6e988b4bc49a2, type: 3}
+      propertyPath: orbitCenter.x
+      value: 0.05
+      objectReference: {fileID: 0}
     - target: {fileID: 2067147821250547255, guid: 93f949592921d45de8e6e988b4bc49a2, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0.044

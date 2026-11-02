@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Tank_Gravity
+  m_Name: Skill 3
   m_EditorClassIdentifier: 
-  displayName: Tank_Gravity
+  displayName: Marksman_ElecFall
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: acd6e8f62308ceb49a89574af994df54, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: f9604325b177b8648a9dfc0af0632a65, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -24,18 +24,24 @@ MonoBehaviour:
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
+  releaseDelay: 1
+  projectileCount: 1
+  projectileSpreadAngle: 40
+  summonPrefab: {fileID: 0}
+  summonDuration: 8
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 50
-  cooldown: 20
-  baseDamage: 90
+  chainRotatesWithAim: 0
+  manaCost: 30
+  cooldown: 9
+  baseDamage: 12
   castDuration: 0.5
-  hitRadius: 0.6
+  hitRadius: 0.45
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -51,9 +57,10 @@ MonoBehaviour:
   releaseToCast: 1
   aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
   aimIndicatorRadius: 1.4
+  aimIndicatorScale: 1
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 1
-  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
+  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 853872e3b74e88a48be607d256dd1230, type: 3}
   visualDuration: 0
   hitShape: 4
   coneAngle: 90
@@ -61,22 +68,16 @@ MonoBehaviour:
   lineWidth: 0.3
   dashDistance: 1.5
   dashDuration: 0.2
-  zoneDuration: 0.01
-  zoneTickInterval: 0.05
+  zoneDuration: 3
+  zoneTickInterval: 0.3
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0.5
-  warningPrefab: {fileID: 1709254077376921, guid: e8f52485f791e7146bf0caa77d65e759, type: 3}
+  hitDelay: 0
+  warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects:
-  - type: 4
-    magnitude: 0.5
-    duration: 0
-  - type: 5
-    magnitude: 0
-    duration: 3
+  targetEffects: []
   selfEffects: []
-  castAnimationStand: 
-  castAnimationMove: 
+  castAnimationStand: HeroShootAttackStand
+  castAnimationMove: HeroShootAttackMove
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

@@ -10,13 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Marksman_ElecFall
+  m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Marksman_ElecFall
+  displayName: Tank_ShieldStart
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: f9604325b177b8648a9dfc0af0632a65, type: 3}
-  anchor: 0
+  visualPrefab: {fileID: 1709254077376921, guid: f1b88e5daeb41cf4ca777c8fc77035e7, type: 3}
+  anchor: 1
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
@@ -28,11 +28,11 @@ MonoBehaviour:
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 30
-  cooldown: 9
-  baseDamage: 12
+  manaCost: 25
+  cooldown: 7
+  baseDamage: 0
   castDuration: 0.5
-  hitRadius: 0.45
+  hitRadius: 1.25
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
@@ -46,31 +46,37 @@ MonoBehaviour:
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
-  aimable: 1
+  aimable: 0
   aimHitDistance: 1
-  releaseToCast: 1
-  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
+  releaseToCast: 0
+  aimIndicatorPrefab: {fileID: 0}
   aimIndicatorRadius: 1.4
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
-  targetRange: 1
-  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
+  targetRange: 0
+  rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 4
+  hitShape: 6
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5
   dashDuration: 0.2
   zoneDuration: 3
-  zoneTickInterval: 0.3
+  zoneTickInterval: 0.5
   bounceCount: 3
   bounceRadius: 1.5
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
   targetEffects: []
-  selfEffects: []
-  castAnimationStand: HeroShootAttackStand
-  castAnimationMove: HeroShootAttackMove
+  selfEffects:
+  - type: 6
+    magnitude: 0.25
+    duration: 4
+  - type: 7
+    magnitude: 0.3
+    duration: 4
+  castAnimationStand: 
+  castAnimationMove: 
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

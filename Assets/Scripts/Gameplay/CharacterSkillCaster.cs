@@ -118,12 +118,26 @@ namespace Gameplay
             }
 
             ApplyEffects(skill, skill.SelfEffects, vitals, center);
+            if (skill.SummonPrefab != null)
+                SpawnSummon(skill, center);
             result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
         }
 
+        /// <summary>Server: leaves the skill's summon on <paramref name="position"/>, owned by this caster's player.</summary>
+        private void SpawnSummon(SkillDefinition skill, Vector2 position)
+        {
+            NetworkRunner runner = _networkObject != null ? _networkObject.Runner : null;
+            if (runner == null)
+                return;
+
+            float lifetime = skill.SummonDuration;
+            runner.Spawn(skill.SummonPrefab, position, Quaternion.identity, _networkObject.InputAuthority,
+                (_, created) => created.GetComponent<Summon>()?.ServerInitialize(position, lifetime));
+        }
+
         /// <summary>
-        /// Spends mana and launches a piercing projectile along <paramref name="aim"/> from the shared
+        /// Spends mana and launches Projectile Count piercing projectiles along <paramref name="aim"/> from the shared
         /// orbit (pivot + aim x Orbit Radius). Damage happens in <see cref="TickProjectilesAuthoritative"/>.
         /// </summary>
         public bool TryLaunchProjectileAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
@@ -140,18 +154,26 @@ namespace Gameplay
             if (!vitals.TrySpendMana(GetManaCost(skill)))
                 return false;
 
-            Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
-            var projectile = new Projectile
+            Vector2 aimDirection = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+            ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot() + aimDirection * skill.OrbitRadius);
+            // Projectile Count > 1 fans them evenly around the aim; each one hits on its own.
+            for (int index = 0; index < skill.ProjectileCount; index++)
             {
-                Skill = skill,
-                LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
-                Position = GetOrbitPivot() + direction * skill.OrbitRadius,
-                Direction = direction,
-                DistanceLeft = skill.ProjectileRange
-            };
-            _projectiles.Add(projectile);
-            ApplyEffects(skill, skill.SelfEffects, vitals, projectile.Position);
-            HitAlongPath(projectile);
+                Vector2 direction = Quaternion.Euler(0f, 0f, skill.GetProjectileAngleOffset(index)) * aimDirection;
+                var projectile = new Projectile
+                {
+                    Skill = skill,
+                    LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                    Position = GetOrbitPivot() + direction * skill.OrbitRadius,
+                    Direction = direction,
+                    DistanceLeft = skill.ProjectileRange,
+                    ReleaseLeft = skill.ReleaseDelay
+                };
+                _projectiles.Add(projectile);
+                if (projectile.ReleaseLeft <= 0f)
+                    HitAlongPath(projectile);
+            }
+
             return true;
         }
 
@@ -379,7 +401,26 @@ namespace Gameplay
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
                 Projectile projectile = _projectiles[index];
-                float step = Mathf.Min(projectile.Skill.ProjectileSpeed * deltaTime, projectile.DistanceLeft);
+                if (projectile.ReleaseLeft > 0f)
+                {
+                    // Still on the bow: it leaves from where the caster stands at the release frame.
+                    projectile.ReleaseLeft -= deltaTime;
+                    if (projectile.ReleaseLeft > 0f)
+                        continue;
+
+                    if (vitals == null || vitals.IsDead)
+                    {
+                        _projectiles.RemoveAt(index);
+                        continue;
+                    }
+
+                    projectile.Position = GetOrbitPivot() + projectile.Direction * projectile.Skill.OrbitRadius;
+                    if (HitAlongPath(projectile))
+                        _projectiles.RemoveAt(index);
+                    continue;
+                }
+
+                float step =Mathf.Min(projectile.Skill.ProjectileSpeed * deltaTime, projectile.DistanceLeft);
                 projectile.Position += projectile.Direction * step;
                 projectile.DistanceLeft -= step;
 
@@ -491,6 +532,8 @@ namespace Gameplay
             public Vector2 Position;
             public Vector2 Direction;
             public float DistanceLeft;
+            /// <summary>Seconds until it leaves the bow (Release Delay); it neither moves nor hits before.</summary>
+            public float ReleaseLeft;
             public readonly HashSet<CharacterVitals> Hit = new HashSet<CharacterVitals>();
         }
 

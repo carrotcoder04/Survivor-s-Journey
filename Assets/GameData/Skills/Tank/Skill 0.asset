@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Fighter_StunSlash
+  m_Name: Skill 0
   m_EditorClassIdentifier: 
-  displayName: Fighter_StunSlash
+  displayName: Tank_Slash
   icon: {fileID: 0}
-  playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: 5e8c83c025ff65146b085196f52071f2, type: 3}
+  playsCastAnimation: 0
+  visualPrefab: {fileID: 1709254077376921, guid: 466a0fd91ac791f45b9cd59cdaad8e8f, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -28,21 +28,21 @@ MonoBehaviour:
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 30
-  cooldown: 9
-  baseDamage: 40
-  castDuration: 0.5
-  hitRadius: 0.5
+  manaCost: 0
+  cooldown: 2
+  baseDamage: 30
+  castDuration: 0.4
+  hitRadius: 0.38
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
-  damageSource: 0
-  attackPowerMultiplier: 1
-  useAttackSpeedAsCooldown: 0
-  requiresTarget: 0
+  damageSource: 1
+  attackPowerMultiplier: 0.8
+  useAttackSpeedAsCooldown: 1
+  requiresTarget: 1
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
@@ -56,7 +56,7 @@ MonoBehaviour:
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
   hitShape: 1
-  coneAngle: 100
+  coneAngle: 110
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5
@@ -67,13 +67,10 @@ MonoBehaviour:
   bounceRadius: 1.5
   hitDelay: 0
   warningPrefab: {fileID: 0}
-  autoAimRange: 0.7
-  targetEffects:
-  - type: 2
-    magnitude: 1
-    duration: 1
+  autoAimRange: 0.58
+  targetEffects: []
   selfEffects: []
-  castAnimationStand: Skill_Attack1
-  castAnimationMove: Skill_Attack1
+  castAnimationStand: 
+  castAnimationMove: 
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

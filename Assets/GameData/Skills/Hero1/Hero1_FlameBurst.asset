@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Marksman_FireSnipe
+  m_Name: Hero1_FlameBurst
   m_EditorClassIdentifier: 
-  displayName: Marksman_FireSnipe
+  displayName: 
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: 82114989dcee4e942ba0a1aece15b602, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: 3734bf4d69c2fad4b867b11584543801, type: 3}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -24,18 +24,19 @@ MonoBehaviour:
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
+  releaseDelay: 0
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 50
-  cooldown: 20
-  baseDamage: 90
-  castDuration: 0.5
+  manaCost: 20
+  cooldown: 2
+  baseDamage: 30
+  castDuration: 1
   hitRadius: 1.25
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -46,34 +47,31 @@ MonoBehaviour:
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
-  aimable: 1
+  aimable: 0
   aimHitDistance: 1
-  releaseToCast: 1
-  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 5ee13fcfe28d94a45b6bc9a8b9d0a9fc, type: 3}
+  releaseToCast: 0
+  aimIndicatorPrefab: {fileID: 0}
   aimIndicatorRadius: 1.4
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 2
+  hitShape: 0
   coneAngle: 90
-  lineLength: 3.5
-  lineWidth: 0.35
+  lineLength: 3
+  lineWidth: 0.3
   dashDistance: 1.5
   dashDuration: 0.2
   zoneDuration: 3
   zoneTickInterval: 0.5
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0.3
-  warningPrefab: {fileID: 1709254077376921, guid: e8f52485f791e7146bf0caa77d65e759, type: 3}
+  hitDelay: 0
+  warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects:
-  - type: 3
-    magnitude: 0.3
-    duration: 0
+  targetEffects: []
   selfEffects: []
-  castAnimationStand: HeroShootAttackStand
-  castAnimationMove: HeroShootAttackMove
+  castAnimationStand: 
+  castAnimationMove: 
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05
