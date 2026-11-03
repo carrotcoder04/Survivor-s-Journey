@@ -50,6 +50,11 @@ namespace Gameplay.UI
             SetActive(resultRoot, false);
             // Arrows at the screen edge toward the enemy gates and off-screen enemies.
             ThreatIndicators.Ensure(phaseText != null ? phaseText.font : null);
+            // Cards to pick a passive each time the team levels up.
+            PassiveChoicePanel.Ensure(phaseText != null ? phaseText.font : null);
+            // "+15 vàng" popups for pickups and chests, and the in-match stats / passives sheet.
+            RewardPopups.Ensure();
+            MatchStatsPanel.Ensure(phaseText != null ? phaseText.font : null);
         }
 
         private void LateUpdate()
@@ -189,18 +194,7 @@ namespace Gameplay.UI
                 _builder.Append('\n');
         }
 
-        private static string TierName(RewardTier tier)
-        {
-            switch (tier)
-            {
-                case RewardTier.Gray: return "Xám";
-                case RewardTier.Green: return "Xanh lá";
-                case RewardTier.Blue: return "Xanh dương";
-                case RewardTier.Purple: return "Tím";
-                case RewardTier.Gold: return "Vàng";
-                default: return "Đỏ";
-            }
-        }
+        private static string TierName(RewardTier tier) => RewardText.TierName(tier);
 
         private static void SetText(Text target, string value)
         {

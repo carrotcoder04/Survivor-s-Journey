@@ -47,9 +47,10 @@ namespace Gameplay.UI
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 1f; // Landscape: the height stays 1080 units on every aspect ratio, wider screens get more width.
             var indicators = canvasObject.AddComponent<ThreatIndicators>();
-            indicators._root = (RectTransform)canvasObject.transform;
+            // Arrows hug the edge of the safe area, not the notch.
+            indicators._root = SafeArea.CreateContainer((RectTransform)canvasObject.transform);
             indicators._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             return indicators;
         }

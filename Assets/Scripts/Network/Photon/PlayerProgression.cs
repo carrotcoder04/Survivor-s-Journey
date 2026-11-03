@@ -1,21 +1,35 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using Gameplay;
 using Gameplay.Data;
 using Gameplay.Progression;
+using Gameplay.Stats;
 using UnityEngine;
 
 namespace Network.Photon
 {
+    /// <summary>A reward the server granted a player (drop pickup or chest), replayed on peers as a popup.</summary>
+    public struct RewardEvent : INetworkStruct
+    {
+        public byte Kind;
+        public byte Tier;
+        public int Amount;
+        public NetworkBool FromChest;
+    }
+
     /// <summary>
-    /// Per-player run progression owned by the dedicated server: skill levels, unspent skill points
-    /// and the rewards collected this run. Everything resets with the player object at the start of
-    /// every run. Clients only read this state and send skill level-up requests.
+    /// Per-player run progression owned by the dedicated server: skill levels, unspent skill points,
+    /// passives picked on level-up and the rewards collected this run. Everything resets with the player object
+    /// at the start of every run. Clients only read this state and send skill level-up / passive choice requests.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerProgression : NetworkBehaviour
     {
         public const int RewardItemKinds = 4;
+        public const int PassiveOfferSize = 3;
+        public const byte NoPassive = byte.MaxValue;
+        private const string PassiveStatSource = "run-passives";
 
         private static readonly List<PlayerProgression> ActivePlayers = new List<PlayerProgression>();
 
@@ -35,6 +49,34 @@ namespace Network.Photon
         [Networked]
         private int _chestsOpened { get; set; }
 
+        /// <summary>Stacks of every passive (index = id in the match's PassiveCatalog).</summary>
+        [Networked, Capacity(PassiveCatalog.MaxPassives)]
+        private NetworkArray<byte> _passiveStacks => default;
+
+        /// <summary>The passives offered right now (<see cref="NoPassive"/> = empty card).</summary>
+        [Networked, Capacity(PassiveOfferSize)]
+        private NetworkArray<byte> _passiveOffer => default;
+
+        /// <summary>Choices still owed (one per team level); a new offer is rolled after each pick.</summary>
+        [Networked]
+        private int _passivePicks { get; set; }
+
+        [Networked, OnChangedRender(nameof(OnPassivesChanged))]
+        private int _passiveVersion { get; set; }
+
+        /// <summary>Ring of the latest rewards; <see cref="_rewardEventCount"/> counts every reward ever granted.</summary>
+        [Networked, Capacity(RewardEventCapacity)]
+        private NetworkArray<RewardEvent> _rewardEvents => default;
+
+        [Networked]
+        private int _rewardEventCount { get; set; }
+
+        private const int RewardEventCapacity = 8;
+        private int _renderedRewardEvents;
+
+        /// <summary>Every peer (in Render): a reward this player received, for popups.</summary>
+        public static event Action<PlayerProgression, RewardEvent> RewardReceived;
+
         /// <summary>Defend-core mode: running while this player is dead; written by MatchDirector (server).</summary>
         [Networked]
         public TickTimer RespawnTimer { get; set; }
@@ -45,6 +87,8 @@ namespace Network.Photon
 
         private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
         private readonly byte[] _skillLevelBuffer = new byte[SkillProgressionRules.SkillSlotCount];
+        private readonly List<int> _passiveCandidates = new List<int>();
+        private System.Random _passiveRandom;
 
         public static IReadOnlyList<PlayerProgression> All => ActivePlayers;
         public static event Action<PlayerProgression> PlayerSpawned;
@@ -54,6 +98,8 @@ namespace Network.Photon
         public int SkillPoints => _skillPoints;
         public int Gold => _gold;
         public int ChestsOpened => _chestsOpened;
+        public int PassivePicks => _passivePicks;
+        public static PassiveCatalog Passives => MatchDirector.Config != null ? MatchDirector.Config.PassiveCatalog : null;
 
         public static PlayerProgression FindLocal()
         {
@@ -82,7 +128,13 @@ namespace Network.Photon
                 byte[] initial = SkillProgressionRules.CreateInitialSkillLevels();
                 for (int slot = 0; slot < initial.Length; slot++)
                     _skillLevels.Set(slot, initial[slot]);
+                for (int slot = 0; slot < PassiveOfferSize; slot++)
+                    _passiveOffer.Set(slot, NoPassive);
             }
+
+            // A peer joining mid-run starts with the passives already picked, and does not replay old rewards.
+            ApplyPassives();
+            _renderedRewardEvents = _rewardEventCount;
 
             PlayerSpawned?.Invoke(this);
         }
@@ -177,10 +229,157 @@ namespace Network.Photon
                 _skillPoints += amount;
         }
 
-        public void ServerGrantReward(RewardRoll roll)
+        public int GetPassiveStacks(int passiveId)
+        {
+            return passiveId >= 0 && passiveId < PassiveCatalog.MaxPassives ? _passiveStacks[passiveId] : 0;
+        }
+
+        /// <summary>Passive id on offer card <paramref name="slot"/>, or -1 when that card is empty.</summary>
+        public int GetOfferedPassive(int slot)
+        {
+            if (slot < 0 || slot >= PassiveOfferSize)
+                return -1;
+
+            byte id = _passiveOffer[slot];
+            return id == NoPassive ? -1 : id;
+        }
+
+        public bool HasPassiveOffer => GetOfferedPassive(0) >= 0 || GetOfferedPassive(1) >= 0 || GetOfferedPassive(2) >= 0;
+
+        /// <summary>Server: <paramref name="amount"/> more passive choices (one per team level gained).</summary>
+        public void ServerGrantPassivePicks(int amount)
+        {
+            if (!HasStateAuthority || amount <= 0 || Passives == null || Passives.Count == 0)
+                return;
+
+            _passivePicks += amount;
+            if (!HasPassiveOffer)
+                RollPassiveOffer();
+        }
+
+        /// <summary>Local client picks offer card <paramref name="slot"/>.</summary>
+        public void RequestChoosePassive(int slot)
+        {
+            if (Object != null && Object.HasInputAuthority && GetOfferedPassive(slot) >= 0)
+                RPC_ChoosePassive((byte)slot);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RPC_ChoosePassive(byte slot)
+        {
+            int id = GetOfferedPassive(slot);
+            PassiveDefinition passive = Passives != null ? Passives.Get(id) : null;
+            if (passive == null || _passivePicks <= 0 || _passiveStacks[id] >= passive.maxStacks)
+            {
+                Debug.LogWarning($"[PROGRESSION] Rejected passive choice {slot} for {Object.InputAuthority}.");
+                return;
+            }
+
+            _passiveStacks.Set(id, (byte)(_passiveStacks[id] + 1));
+            _passivePicks--;
+            _passiveVersion++;
+            ApplyPassives();
+            Debug.Log($"[PROGRESSION] Player {Object.InputAuthority} took passive {passive.displayName} ({_passiveStacks[id]}/{passive.maxStacks}).");
+
+            for (int card = 0; card < PassiveOfferSize; card++)
+                _passiveOffer.Set(card, NoPassive);
+            if (_passivePicks > 0)
+                RollPassiveOffer();
+        }
+
+        /// <summary>Server: up to three different passives that can still stack, at random.</summary>
+        private void RollPassiveOffer()
+        {
+            PassiveCatalog catalog = Passives;
+            _passiveCandidates.Clear();
+            for (int id = 0; catalog != null && id < catalog.Count; id++)
+            {
+                PassiveDefinition passive = catalog.Get(id);
+                if (passive != null && _passiveStacks[id] < passive.maxStacks)
+                    _passiveCandidates.Add(id);
+            }
+
+            if (_passiveCandidates.Count == 0)
+            {
+                // Everything maxed: nothing left to offer.
+                _passivePicks = 0;
+                return;
+            }
+
+            _passiveRandom ??= new System.Random(unchecked(Object.InputAuthority.PlayerId * 7919 + Environment.TickCount));
+            for (int card = 0; card < PassiveOfferSize; card++)
+            {
+                if (_passiveCandidates.Count == 0)
+                {
+                    _passiveOffer.Set(card, NoPassive);
+                    continue;
+                }
+
+                int pick = _passiveRandom.Next(_passiveCandidates.Count);
+                _passiveOffer.Set(card, (byte)_passiveCandidates[pick]);
+                _passiveCandidates.RemoveAt(pick);
+            }
+        }
+
+        public override void Render()
+        {
+            int count = _rewardEventCount;
+            if (count == _renderedRewardEvents)
+                return;
+
+            for (int index = Mathf.Max(_renderedRewardEvents, count - RewardEventCapacity); index < count; index++)
+                RewardReceived?.Invoke(this, _rewardEvents[index % RewardEventCapacity]);
+            _renderedRewardEvents = count;
+        }
+
+        private void OnPassivesChanged()
+        {
+            ApplyPassives();
+        }
+
+        /// <summary>
+        /// Every peer: rebuilds the passive stat modifiers from the replicated stacks, so the server (damage, health)
+        /// and the clients (movement prediction, HUD) see the same stats.
+        /// </summary>
+        private void ApplyPassives()
+        {
+            CharacterStats stats = Controller != null ? Controller.Stats : null;
+            PassiveCatalog catalog = Passives;
+            if (stats == null || catalog == null || Object == null || !Object.IsValid)
+                return;
+
+            stats.RemoveModifiersFromSource(PassiveStatSource);
+            for (int id = 0; id < catalog.Count; id++)
+            {
+                int stacks = _passiveStacks[id];
+                PassiveDefinition passive = catalog.Get(id);
+                if (stacks <= 0 || passive?.modifiers == null)
+                    continue;
+
+                foreach (PassiveModifier modifier in passive.modifiers)
+                {
+                    if (modifier == null)
+                        continue;
+
+                    // Multiplicative stacks compound; the others add up.
+                    float value = modifier.operation == StatModifierOperation.Multiplicative
+                        ? Mathf.Pow(modifier.value, stacks)
+                        : modifier.value * stacks;
+                    stats.AddModifier(modifier.stat, value, modifier.operation, PassiveStatSource);
+                }
+            }
+        }
+
+        public void ServerGrantReward(RewardRoll roll, bool fromChest = false)
         {
             if (!HasStateAuthority || roll.IsEmpty)
                 return;
+
+            _rewardEvents.Set(_rewardEventCount % RewardEventCapacity, new RewardEvent
+            {
+                Kind = (byte)roll.Kind, Tier = (byte)roll.Tier, Amount = roll.Amount, FromChest = fromChest
+            });
+            _rewardEventCount++;
 
             if (roll.Kind == RewardKind.Gold)
             {

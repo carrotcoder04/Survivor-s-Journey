@@ -530,7 +530,11 @@ namespace Network.Photon
         private void GrantSkillPointsToAll(int amount)
         {
             foreach (PlayerProgression player in PlayerProgression.All)
+            {
                 player?.ServerGrantSkillPoints(amount);
+                // Each level also lets every player pick one passive out of three.
+                player?.ServerGrantPassivePicks(amount);
+            }
         }
 
         // ---------------------------------------------------------------- end of match

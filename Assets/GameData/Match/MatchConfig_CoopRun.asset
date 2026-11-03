@@ -218,6 +218,7 @@ MonoBehaviour:
     secondChoiceSkillLevel: 5
     ultimateLevel: 8
     maxSkillLevel: 4
+  passiveCatalog: {fileID: 11400000, guid: 95eb5172bb304c8cb532d88311c9f7a7, type: 2}
   reviveDeadPlayersBetweenWaves: 1
   reviveHealthFraction: 0.5
   respawnSeconds: 5

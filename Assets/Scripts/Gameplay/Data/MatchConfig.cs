@@ -44,6 +44,8 @@ namespace Gameplay.Data
         [Header("Team progression")]
         [SerializeField] private TeamExperienceCurve experienceCurve = new TeamExperienceCurve(50, 1.3f, 20);
         [SerializeField] private SkillUnlockSchedule skillSchedule = SkillUnlockSchedule.Default;
+        [Tooltip("Passives offered (3 at a time) every time the team levels up.")]
+        [SerializeField] private PassiveCatalog passiveCatalog;
 
         [Header("Players")]
         [Tooltip("Không dùng trong chế độ giữ trụ (có DefenseCore): người chết hồi sau Respawn Seconds.")]
@@ -108,6 +110,7 @@ namespace Gameplay.Data
         public float ReviveHealthFraction => reviveHealthFraction;
         public float RespawnSeconds => respawnSeconds;
         public float GateDistance => gateDistance;
+        public PassiveCatalog PassiveCatalog => passiveCatalog;
         public float GateSpread => gateSpread;
         public float RespawnProtectionSeconds => respawnProtectionSeconds;
         public int HealthPotionCount => healthPotionCount;

@@ -1,0 +1,122 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2313492a3ce9d4bd3ad578df141c9566, type: 3}
+  m_Name: PassiveCatalog
+  m_EditorClassIdentifier: 
+  passives:
+  - displayName: "Sức mạnh"
+    description: "+10% tấn công mỗi cấp."
+    icon: {fileID: 21300000, guid: 1b91459ea7e16fe4ba266b647d7aa249, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 2
+      operation: 1
+      value: 0.1
+  - displayName: "Sinh lực"
+    description: "+12% máu tối đa mỗi cấp."
+    icon: {fileID: 21300000, guid: 546a6a8f950186842a52a9fd104e21dd, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 0
+      operation: 1
+      value: 0.12
+  - displayName: "Hồi phục"
+    description: "Hồi thêm 1,5 máu mỗi giây mỗi cấp."
+    icon: {fileID: 21300000, guid: c5f0129b296400a4ab6ba6e90510516a, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 11
+      operation: 0
+      value: 1.5
+  - displayName: "Giáp đá"
+    description: "+2 phòng thủ mỗi cấp."
+    icon: {fileID: 21300000, guid: 83647ca265a61e5469df5fcb488360fc, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 3
+      operation: 0
+      value: 2
+  - displayName: "Mắt ưng"
+    description: "+5% tỉ lệ chí mạng mỗi cấp."
+    icon: {fileID: 21300000, guid: 2f7e0782c5c5f9640866a45b4cf739cf, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 4
+      operation: 0
+      value: 0.05
+  - displayName: "Bạo kích"
+    description: "+20% sát thương chí mạng mỗi cấp."
+    icon: {fileID: 21300000, guid: d75ad55b57c5b3f47a7404d9f77ba556, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 5
+      operation: 0
+      value: 0.2
+  - displayName: "Cuồng nộ"
+    description: "+10% tốc đánh mỗi cấp."
+    icon: {fileID: 21300000, guid: 76710b1e27305e84f9cb6a447aba1b42, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 6
+      operation: 1
+      value: 0.1
+  - displayName: "Gió lốc"
+    description: "+6% tốc chạy mỗi cấp."
+    icon: {fileID: 21300000, guid: a0c5ef0858bcddd43955c9d1b71bacf0, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 7
+      operation: 1
+      value: 0.06
+  - displayName: "Ma pháp"
+    description: "+10% sát thương kỹ năng mỗi cấp."
+    icon: {fileID: 21300000, guid: 2be202624b4d86e42950970cfce3cb65, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 9
+      operation: 1
+      value: 0.1
+  - displayName: "Băng tâm"
+    description: "Giảm 5% thời gian hồi chiêu mỗi cấp."
+    icon: {fileID: 21300000, guid: 1a4c59db824ec5946834f38301a8a385, type: 2}
+    maxStacks: 4
+    modifiers:
+    - stat: 8
+      operation: 0
+      value: 0.05
+  - displayName: "Nguồn mana"
+    description: "+15% mana tối đa và hồi thêm 1 mana mỗi giây mỗi cấp."
+    icon: {fileID: 21300000, guid: e738130aec4de844eac76348e5870881, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 1
+      operation: 1
+      value: 0.15
+    - stat: 10
+      operation: 0
+      value: 1
+  - displayName: "Hút máu"
+    description: "Hồi máu bằng 3% sát thương gây ra mỗi cấp."
+    icon: {fileID: 21300000, guid: ddb0584942ec3c847882b7aec3359a93, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 12
+      operation: 0
+      value: 0.03
+  - displayName: "Né tránh"
+    description: "+4% né đòn đánh của quái mỗi cấp."
+    icon: {fileID: 21300000, guid: 278f0085eebcc1641b316962f0b1cb11, type: 2}
+    maxStacks: 5
+    modifiers:
+    - stat: 13
+      operation: 0
+      value: 0.04
