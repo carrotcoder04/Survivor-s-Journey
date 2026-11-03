@@ -170,6 +170,8 @@ namespace Gameplay
                 return PlayGroundTarget(definition);
             if (definition.HitShape == SkillHitShape.Dash)
                 return PlayDashTrail(definition);
+            if (definition.HitShape == SkillHitShape.Zone && !definition.Channeled)
+                return PlayZone(definition, facingLeft);
 
             StopSkillVisual();
             SetFacing(facingLeft);
@@ -247,6 +249,32 @@ namespace Gameplay
         /// Starts a chain of explosions along the current aim. Positions are fixed in the world at cast
         /// time (they do not follow the player); each explosion stops itself when its particles finish.
         /// </summary>
+        /// <summary>
+        /// Zone around the caster (e.g. a quake, a burst): the server keeps hitting on the cast spot for Zone Duration
+        /// after the cast animation ends, so the visual stays there in the world for Zone Duration (a one-shot burst: its
+        /// own lifetime) instead of stopping with the cast.
+        /// </summary>
+        private bool PlayZone(SkillDefinition definition, bool facingLeft)
+        {
+            SetFacing(facingLeft);
+            Transform anchor = ResolveAnchor(definition.Anchor);
+            PooledVisual visual = GetAvailableVisual(definition);
+            Vector3 position = anchor.TransformPoint(definition.LocalPosition);
+            Quaternion rotation = anchor.rotation * GetVisualLocalRotation(definition, facingLeft, anchor == skillPosition);
+            visual.GameObject.transform.SetParent(null, true);
+            visual.GameObject.transform.SetPositionAndRotation(position, rotation);
+            visual.Play();
+
+            // A lasting zone shows exactly while it hits (some prefabs carry emitters far longer than the zone);
+            // a one-shot burst plays its own length. Visual Duration overrides both.
+            bool lasting = definition.ZoneDuration > definition.ZoneTickInterval;
+            float duration = definition.VisualDuration > 0f ? definition.VisualDuration
+                : lasting ? definition.ZoneDuration
+                : visual.Lifetime;
+            _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
+            return true;
+        }
+
         private bool PlayChain(SkillDefinition definition)
         {
             if (!CanOrbit)
@@ -507,6 +535,15 @@ namespace Gameplay
 
             GameObject indicator = ShowIndicator(prefab, ref _shownAimIndicator);
 
+            if (skill.HitShape == SkillHitShape.Self)
+            {
+                // Buff around the caster: the circle sits on the body and shows who Ally Radius reaches.
+                HideIndicator(ref _shownRangeIndicator);
+                indicator.transform.SetPositionAndRotation(GroundTargetCenter, Quaternion.identity);
+                PlaceSummonRow(skill, skillLevel, indicator, GroundTargetCenter, Vector2.right, Quaternion.identity, Vector3.one * skill.AimIndicatorScale);
+                return;
+            }
+
             if (skill.IsGroundTargeted)
             {
                 // Range circle around the player; the target circle moves inside it and reaches its edge at a full drag.
@@ -567,6 +604,7 @@ namespace Gameplay
             {
                 GameObject copy = Instantiate(prefab, effectContainer, false);
                 copy.name = $"{prefab.name}_AimIndicator_{_rowIndicators.Count + 2}";
+                ScaleParticlesWithIndicator(copy);
                 _rowIndicators.Add(copy);
             }
 
@@ -605,6 +643,7 @@ namespace Gameplay
             {
                 indicator = Instantiate(prefab, effectContainer, false);
                 indicator.name = $"{prefab.name}_AimIndicator";
+                ScaleParticlesWithIndicator(indicator);
                 _aimIndicators[prefab] = indicator;
             }
 
@@ -616,6 +655,19 @@ namespace Gameplay
             }
 
             return indicator;
+        }
+
+        /// <summary>
+        /// Circle indicators are particles on child objects in Local scaling, which ignores the indicator's own scale;
+        /// Hierarchy makes Aim Indicator Scale size them like sprite indicators.
+        /// </summary>
+        private static void ScaleParticlesWithIndicator(GameObject indicator)
+        {
+            foreach (ParticleSystem particles in indicator.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                ParticleSystem.MainModule main = particles.main;
+                main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            }
         }
 
         private static void HideIndicator(ref GameObject shown)
