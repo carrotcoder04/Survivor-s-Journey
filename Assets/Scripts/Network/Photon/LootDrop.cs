@@ -19,6 +19,8 @@ namespace Network.Photon
         private const float CollectedDespawnSeconds = 0.2f;
         private const float ChestOpenDespawnSeconds = 1.5f;
         private static readonly int OpenStateHash = Animator.StringToHash("Open");
+        // Clone effect under a Resources folder.
+        private const string ChestBurstPath = "prefabs/effects/Buff/Gain_Gold";
 
         [Networked] private Vector2 _position { get; set; }
         [Networked] public byte Kind { get; private set; }
@@ -113,6 +115,17 @@ namespace Network.Photon
             {
                 if (_animator != null && _animator.HasState(0, OpenStateHash))
                     _animator.CrossFadeInFixedTime(OpenStateHash, 0.05f, 0, 0f);
+
+                // A burst of gold from the lid; each player's own roll pops over their head (RewardPopups).
+                GameObject burst = Resources.Load<GameObject>(ChestBurstPath);
+                if (burst != null)
+                {
+                    GameObject effect = Instantiate(burst, transform.position + new Vector3(0f, 0.1f, 0f), Quaternion.identity);
+                    Gameplay.DepthSort.SetEffectOrder(effect, Gameplay.DepthSort.HitEffectOrder);
+                    Destroy(effect, 2f);
+                }
+
+                Gameplay.CameraShake.Shake(0.03f, 0.2f);
                 return;
             }
 
@@ -145,7 +158,7 @@ namespace Network.Photon
                 if (player == null || _chestTable == null)
                     continue;
 
-                player.ServerGrantReward(_chestTable.Roll(random));
+                player.ServerGrantReward(_chestTable.Roll(random), fromChest: true);
                 player.ServerCountChest();
             }
         }
