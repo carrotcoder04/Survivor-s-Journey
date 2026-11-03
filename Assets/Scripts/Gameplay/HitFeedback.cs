@@ -288,6 +288,7 @@ namespace Gameplay
             {
                 _effect = Instantiate(hitEffect);
                 _effect.name = $"{hitEffect.name}_Hit";
+                DepthSort.SetEffectOrder(_effect, DepthSort.HitEffectOrder);
                 _effectParticles = _effect.GetComponentsInChildren<ParticleSystem>(true);
             }
 

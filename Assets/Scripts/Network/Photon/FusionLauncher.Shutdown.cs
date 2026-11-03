@@ -39,7 +39,7 @@ namespace Network.Photon
                 _isDedicatedServerSession = false;
                 // Clients and the dedicated server both reload Home: the dedicated server waits there, idle,
                 // for the next room the backend assigns.
-                string fallback = _serverDisconnected ? "The dedicated server left the room." : "Left the room.";
+                string fallback = _serverDisconnected ? "Máy chủ trận đã rời phòng." : "Đã rời phòng.";
                 ReturnToMainMenu(ResolveClientEndMessage(string.IsNullOrWhiteSpace(LastError) ? fallback : LastError, true));
                 return;
             }
@@ -130,7 +130,7 @@ namespace Network.Photon
         {
             _isStarting = false;
             LastError = string.IsNullOrWhiteSpace(message)
-                ? "The network session failed."
+                ? "Phiên kết nối mạng bị lỗi."
                 : message;
 
             if (_sessionFailurePublished)
@@ -189,7 +189,7 @@ namespace Network.Photon
 
         private static string NormalizePlayerName(string playerName)
         {
-            string normalized = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName.Trim();
+            string normalized = string.IsNullOrWhiteSpace(playerName) ? "Người chơi" : playerName.Trim();
             return normalized.Length <= 31 ? normalized : normalized.Substring(0, 31);
         }
 
@@ -221,25 +221,25 @@ namespace Network.Photon
             bool serverDisconnected)
         {
             if (wasClientSession && serverDisconnected)
-                return "The dedicated server left the room.";
+                return "Máy chủ trận đã rời phòng.";
 
             switch (reason)
             {
                 case ShutdownReason.GameNotFound:
-                    return "Room was not found.";
+                    return "Không tìm thấy phòng.";
                 case ShutdownReason.GameIsFull:
-                    return "Room is full.";
+                    return "Phòng đã đầy.";
                 case ShutdownReason.GameClosed:
                 case ShutdownReason.DisconnectedByPluginLogic:
-                    return "Room is closed or the match has already started.";
+                    return "Phòng đã đóng hoặc trận đấu đã bắt đầu.";
                 case ShutdownReason.ConnectionTimeout:
                 case ShutdownReason.PhotonCloudTimeout:
                 case ShutdownReason.OperationTimeout:
-                    return "Connection to the server timed out.";
+                    return "Kết nối tới máy chủ bị quá thời gian.";
                 case ShutdownReason.Ok:
-                    return "Left the room.";
+                    return "Đã rời phòng.";
                 default:
-                    return "Could not connect to the room.";
+                    return "Không kết nối được tới phòng.";
             }
         }
 

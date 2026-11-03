@@ -149,7 +149,7 @@ namespace Network.Photon
             if (callbackRunner != _activeRunner)
                 return;
 
-            LastError = $"Connection failed: {reason}.";
+            LastError = $"Kết nối thất bại: {reason}.";
             UnityEngine.Debug.LogError($"[Session] Connect failed to {remoteAddress}: {reason}.");
         }
 

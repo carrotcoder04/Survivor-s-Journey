@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 4
   m_EditorClassIdentifier: 
-  displayName: Tank_EarthBurst
+  displayName: "Vụ nổ trái đất"
   icon: {fileID: 21300000, guid: 0346453e3a7a5d147beb40128a2dd4d4, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: c5359f84954afd3419434d8862598d58, type: 3}

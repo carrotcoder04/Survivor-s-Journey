@@ -36,7 +36,7 @@ namespace Network.Photon
                 avatarImage.gameObject.SetActive(avatar != null);
             }
             if (playerNameText != null)
-                playerNameText.text = string.IsNullOrWhiteSpace(playerName) ? "Player" : playerName;
+                playerNameText.text = string.IsNullOrWhiteSpace(playerName) ? "Người chơi" : playerName;
             if (playerRoot != null)
                 playerRoot.SetActive(true);
         }

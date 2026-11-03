@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 0
   m_EditorClassIdentifier: 
-  displayName: Tank_Slash
+  displayName: "Chém khiên"
   icon: {fileID: 21300000, guid: 1b91459ea7e16fe4ba266b647d7aa249, type: 2}
   playsCastAnimation: 0
   visualPrefab: {fileID: 1709254077376921, guid: 466a0fd91ac791f45b9cd59cdaad8e8f, type: 3}

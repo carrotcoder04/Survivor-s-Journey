@@ -15652,7 +15652,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: READY
+  m_Text: "SẴN SÀNG"
 --- !u!1 &1022941342
 GameObject:
   m_ObjectHideFlags: 0
@@ -22831,7 +22831,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: 'ROOM: 000000'
+  m_Text: "PHÒNG: 000000"
 --- !u!1 &1538977940
 GameObject:
   m_ObjectHideFlags: 0
@@ -28638,7 +28638,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: START
+  m_Text: "BẮT ĐẦU"
 --- !u!222 &1935012950
 CanvasRenderer:
   m_ObjectHideFlags: 0

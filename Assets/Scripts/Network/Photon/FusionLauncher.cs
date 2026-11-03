@@ -174,7 +174,7 @@ namespace Network.Photon
 
             LobbyManager manager = _lobbyCoordinator.Manager;
             if (!IsRunning || _activeRunner == null || manager == null)
-                return FailStart("The lobby is not available.");
+                return FailStart("Sảnh chờ hiện không khả dụng.");
 
             LobbyStartBlocker blocker = manager.GetStartBlocker(_activeRunner.LocalPlayer);
             if (blocker != LobbyStartBlocker.None)

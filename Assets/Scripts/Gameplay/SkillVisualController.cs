@@ -428,6 +428,7 @@ namespace Gameplay
 
             GameObject instance = Instantiate(prefab);
             instance.name = $"{prefab.name}_Pooled";
+            DepthSort.SetEffectOrder(instance, DepthSort.EffectOrder);
             instance.SetActive(false);
             instance.transform.SetParent(effectContainer, false);
             var created = new PooledVisual(instance);
@@ -735,6 +736,8 @@ namespace Gameplay
         {
             var instance = Instantiate(definition.VisualPrefab);
             instance.name = $"{definition.VisualPrefab.name}_Pooled";
+            // Detached skill effects draw above every actor (see DepthSort).
+            DepthSort.SetEffectOrder(instance, DepthSort.EffectOrder);
             instance.SetActive(false);
             instance.transform.SetParent(effectContainer, false);
             return new PooledVisual(instance);

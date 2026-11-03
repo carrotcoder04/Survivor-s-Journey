@@ -245,6 +245,7 @@ namespace Network.Photon
             {
                 Vector3 center = spriteRenderer != null ? spriteRenderer.bounds.center : transform.position;
                 GameObject burst = Instantiate(_deathEffect, center, Quaternion.identity);
+                DepthSort.SetEffectOrder(burst, DepthSort.HitEffectOrder);
                 burst.transform.localScale *= tier == EnemyTier.Normal ? 0.5f : tier == EnemyTier.Elite ? 0.8f : 1.3f;
                 Destroy(burst, 2f);
             }

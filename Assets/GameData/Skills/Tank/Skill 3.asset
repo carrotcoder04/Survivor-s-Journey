@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 3
   m_EditorClassIdentifier: 
-  displayName: Tank_EarthArmor
+  displayName: "Giáp đất"
   icon: {fileID: 21300000, guid: 83647ca265a61e5469df5fcb488360fc, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 414a6dcbb6f4c2e4a980abf09babcd46, type: 3}

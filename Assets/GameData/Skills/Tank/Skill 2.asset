@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Tank_Quake
+  displayName: "Động đất"
   icon: {fileID: 21300000, guid: 82d19e969c4a5b440bee6333d4b67e47, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: c05ec68919b39e4448ce835970c3a657, type: 3}

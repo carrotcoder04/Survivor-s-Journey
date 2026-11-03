@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Cinemachine;
+using Gameplay;
 using Gameplay.Environment;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -28,7 +29,6 @@ public static class BattleMapSetup
     private const int CarpetOrder = -980;
     private const int WallFaceOrder = -960;
     private const int BorderOrder = -950;
-    private const int PropOrder = -100;
 
     // # tường, . sàn, ~ nước, , thảm rêu, S tượng, b thùng, c nến. Hàng đầu là phía bắc; tâm map là gốc toạ độ (lõi phòng thủ).
     // Ô ngay dưới một ô tường có sàn bên dưới sẽ thành mặt tường (chặn đi). Khối tường nên dày ít nhất 2 ô để ghép đúng hình.
@@ -275,8 +275,9 @@ public static class BattleMapSetup
         var renderer = new GameObject(spriteName).AddComponent<SpriteRenderer>();
         renderer.transform.SetParent(parent, false);
         renderer.sprite = LoadSprite(spriteName);
-        renderer.sortingOrder = PropOrder;
         Vector2 foot = CellCenter(c, r) - new Vector2(0f, Tile / 2f);
+        // Same depth scale as the actors (DepthSort): a player south of a statue draws over it, north of it behind it.
+        renderer.sortingOrder = DepthSort.OrderAt(foot.y);
         float lift = renderer.sprite != null ? -renderer.sprite.bounds.min.y : 0f;
         renderer.transform.localPosition = foot + new Vector2(0f, lift);
 

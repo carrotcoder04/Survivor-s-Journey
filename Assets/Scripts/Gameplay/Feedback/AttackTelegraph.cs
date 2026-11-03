@@ -10,7 +10,7 @@ namespace Gameplay
     public sealed class AttackTelegraph : MonoBehaviour
     {
         private const int TextureSize = 64;
-        private const int SortingOrder = -900;
+        private const int SortingOrder = DepthSort.GroundOrder;
 
         private static AttackTelegraph _instance;
         private static Sprite _disc;

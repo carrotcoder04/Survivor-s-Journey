@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Fusion;
+using Gameplay;
 using Gameplay.Data;
 using Gameplay.Progression;
 using UnityEngine;
@@ -69,6 +70,7 @@ namespace Network.Photon
             _renderers = GetComponentsInChildren<Renderer>(true);
             _renderedCollected = false;
             _spawnedAt = Time.time;
+            DepthSort.Attach(gameObject, isStatic: true);
         }
 
         public override void FixedUpdateNetwork()

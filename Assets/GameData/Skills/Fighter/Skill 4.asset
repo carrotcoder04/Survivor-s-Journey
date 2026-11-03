@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 4
   m_EditorClassIdentifier: 
-  displayName: Fighter_MutiSlash
+  displayName: "Liên hoàn trảm"
   icon: {fileID: 21300000, guid: e4781fca2db6f804e83a5cc354b700fc, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 591d30c02dead6241b5b4f97406b79bc, type: 3}

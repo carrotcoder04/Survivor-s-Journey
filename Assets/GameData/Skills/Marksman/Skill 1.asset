@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 1
   m_EditorClassIdentifier: 
-  displayName: Marksman_ElecFan
+  displayName: "Quạt tên điện"
   icon: {fileID: 21300000, guid: 04410c09cfb7de54b9c1cc664899e695, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 5c166c70adaba2d4c86512dfdb829c42, type: 3}

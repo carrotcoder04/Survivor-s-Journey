@@ -75,7 +75,7 @@ namespace Network.Photon
             int nameLength = data[cursor++];
             if (cursor + nameLength + 1 != bodyLength)
                 return false;
-            string displayName = nameLength > 0 ? Encoding.UTF8.GetString(data, cursor, nameLength) : "Player";
+            string displayName = nameLength > 0 ? Encoding.UTF8.GetString(data, cursor, nameLength) : "Người chơi";
             cursor += nameLength;
             byte characterClass = data[cursor];
 

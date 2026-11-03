@@ -374,7 +374,7 @@ namespace Network.Photon
         private static string NormalizePlayerName(string playerName, PlayerRef player)
         {
             string normalized = string.IsNullOrWhiteSpace(playerName)
-                ? $"Player {player}"
+                ? $"Người chơi {player}"
                 : playerName.Trim();
 
             return normalized.Length <= 31

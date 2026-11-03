@@ -10,7 +10,7 @@ namespace Network.Photon
     public sealed class LoadingSceneController : MonoBehaviour
     {
         [SerializeField] private Text loadingText;
-        [SerializeField] private string loadingMessage = "LOADING";
+        [SerializeField] private string loadingMessage = "ĐANG TẢI";
         [SerializeField, Min(0.1f)] private float dotInterval = 0.5f;
 
         private float _elapsed;

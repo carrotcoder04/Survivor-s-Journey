@@ -34,6 +34,26 @@ public static partial class GameplayVerticalSliceSetup
     private const float MarksmanCastDuration = 0.67f;
 
 
+    /// <summary>Names shown in game (skill buttons) for each kit skill id.</summary>
+    private static readonly Dictionary<string, string> KitDisplayNames = new Dictionary<string, string>
+    {
+        ["Marksman_FireArrow"] = "Tên lửa",
+        ["Marksman_ElecFan"] = "Quạt tên điện",
+        ["Marksman_BatterySum"] = "Trụ điện",
+        ["Marksman_ElecFall"] = "Sét giáng",
+        ["Marksman_FireSnipe"] = "Tên phượng hoàng",
+        ["Fighter_BasicSlash"] = "Chém",
+        ["Fighter_DashSlash"] = "Lao chém",
+        ["Fighter_WarCry"] = "Chiến hống",
+        ["Fighter_StunSlash"] = "Chém choáng",
+        ["Fighter_MutiSlash"] = "Liên hoàn trảm",
+        ["Tank_Slash"] = "Chém khiên",
+        ["Tank_StoneWall"] = "Tường đá",
+        ["Tank_Quake"] = "Động đất",
+        ["Tank_EarthArmor"] = "Giáp đất",
+        ["Tank_EarthBurst"] = "Vụ nổ trái đất"
+    };
+
     private enum KitAim
     {
         None,
@@ -357,7 +377,9 @@ public static partial class GameplayVerticalSliceSetup
         if (vfx == null && !string.IsNullOrEmpty(spec.Vfx))
             Report.Add($"ERROR {spec.Asset}: VFX {spec.Vfx} not found.");
 
-        var fields = new Dictionary<string, object>(spec.Fields) { ["displayName"] = spec.Asset, ["visualPrefab"] = vfx };
+        // The asset id stays English (code, logs); players see the Vietnamese name.
+        string displayName = KitDisplayNames.TryGetValue(spec.Asset, out string vietnamese) ? vietnamese : spec.Asset;
+        var fields = new Dictionary<string, object>(spec.Fields) { ["displayName"] = displayName, ["visualPrefab"] = vfx };
         if (!string.IsNullOrEmpty(kit.AnimStand))
         {
             fields["castAnimationStand"] = kit.AnimStand;

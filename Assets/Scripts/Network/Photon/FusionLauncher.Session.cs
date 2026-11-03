@@ -31,7 +31,7 @@ namespace Network.Photon
 
             roomCode = NormalizeRoomCode(roomCode);
             if (!IsValidRoomCode(roomCode))
-                return FailStart("Room code must contain exactly six digits.");
+                return FailStart("Mã phòng phải gồm đúng 6 chữ số.");
 
             _localPlayerName = NormalizePlayerName(playerName);
             _roomCode = roomCode;
@@ -70,7 +70,7 @@ namespace Network.Photon
                 return FailStart(runnerError);
             }
 
-            PublishStatus($"Connecting to room {roomCode}...");
+            PublishStatus($"Đang vào phòng {roomCode}...");
             _ = StartSessionAsync(
                 _activeRunner,
                 gameMode,
@@ -146,7 +146,7 @@ namespace Network.Photon
             {
                 Debug.LogException(exception);
                 if (IsCurrentSession(currentSessionId, sessionRunner))
-                    AbortSession("The network session could not be started.");
+                    AbortSession("Không khởi động được phiên kết nối mạng.");
             }
         }
 

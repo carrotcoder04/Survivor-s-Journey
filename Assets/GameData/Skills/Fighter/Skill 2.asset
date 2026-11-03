@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Fighter_WarCry
+  displayName: "Chiến hống"
   icon: {fileID: 21300000, guid: 8e60a2e1e4c23c14cb057398e1dae4f4, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 68562b025e601754e936cdc843ab0d8f, type: 3}

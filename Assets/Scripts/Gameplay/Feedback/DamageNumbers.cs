@@ -14,7 +14,7 @@ namespace Gameplay
         private const float RiseDistance = 0.28f;
         private const float StartScale = 1.6f;
         private const float FontSize = 1.1f;
-        private const int SortingOrder = 500;
+        private const int SortingOrder = DepthSort.DamageNumberOrder;
 
         private static DamageNumbers _instance;
 

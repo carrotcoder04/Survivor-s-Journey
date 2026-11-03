@@ -117,7 +117,7 @@ namespace Network.Photon
                 return;
             }
 
-            name = $"Player {player}";
+            name = $"Người chơi {player}";
             characterId = 0;
             characterClass = 0;
         }

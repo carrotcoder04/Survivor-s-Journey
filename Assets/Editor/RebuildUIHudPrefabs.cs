@@ -239,7 +239,7 @@ public static class RebuildUIHudPrefabs
 
         CreateText(root.transform, "AttackBorder", "○", 270, new Color(0.15f, 0.65f, 0.95f), Vector2.zero, new Vector2(285f, 285f));
         Text icon = CreateText(root.transform, "AttackIconPlaceholder", "●", 196, new Color(0.15f, 0.55f, 0.8f), Vector2.zero, new Vector2(215f, 215f));
-        CreateText(root.transform, "AttackLabel", "ATK", 27, Color.white, new Vector2(0f, -95f), new Vector2(160f, 36f));
+        CreateText(root.transform, "AttackLabel", "ĐÁNH", 27, Color.white, new Vector2(0f, -95f), new Vector2(160f, 36f));
 
         button.targetGraphic = icon;
         GameObject prefab = SavePrefab(root, AttackPrefabPath);

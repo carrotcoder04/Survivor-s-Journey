@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 1
   m_EditorClassIdentifier: 
-  displayName: Fighter_DashSlash
+  displayName: "Lao chém"
   icon: {fileID: 21300000, guid: 3e54f9d0d980c3242b4c5ab4103e3a2a, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 7651f98d82c392245b89d51d6366f296, type: 3}

@@ -48,6 +48,8 @@ namespace Gameplay.UI
         {
             SetActive(targetRoot, false);
             SetActive(resultRoot, false);
+            // Arrows at the screen edge toward the enemy gates and off-screen enemies.
+            ThreatIndicators.Ensure(phaseText != null ? phaseText.font : null);
         }
 
         private void LateUpdate()
@@ -69,12 +71,12 @@ namespace Gameplay.UI
 
         private void UpdateTopBar(MatchDirector director)
         {
-            SetText(waveText, director.WaveNumber > 0 ? $"WAVE {director.WaveNumber}/{director.WaveCount}" : "WAVE -");
-            SetText(teamLevelText, $"Lv {director.TeamLevel}");
+            SetText(waveText, director.WaveNumber > 0 ? $"ĐỢT {director.WaveNumber}/{director.WaveCount}" : "ĐỢT -");
+            SetText(teamLevelText, $"Cấp {director.TeamLevel}");
             int toNext = director.ExperienceToNext;
             if (experienceFill != null)
                 experienceFill.fillAmount = toNext > 0 ? Mathf.Clamp01((float)director.TeamExperience / toNext) : 1f;
-            SetText(experienceText, toNext > 0 ? $"EXP {director.TeamExperience}/{toNext}" : "EXP MAX");
+            SetText(experienceText, toNext > 0 ? $"KN {director.TeamExperience}/{toNext}" : "KN TỐI ĐA");
 
             switch (director.Phase)
             {
@@ -82,10 +84,10 @@ namespace Gameplay.UI
                     SetText(phaseText, "Đang chờ người chơi vào trận...");
                     break;
                 case MatchPhase.Countdown:
-                    SetText(phaseText, $"Wave 1 bắt đầu sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
+                    SetText(phaseText, $"Đợt 1 bắt đầu sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
                     break;
                 case MatchPhase.Intermission:
-                    SetText(phaseText, $"Wave {director.WaveNumber + 1} sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
+                    SetText(phaseText, $"Đợt {director.WaveNumber + 1} sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
                     break;
                 case MatchPhase.WaveActive:
                     SetText(phaseText, $"Quái còn lại: {director.EnemiesAlive + director.EnemiesLeftToSpawn}");
@@ -106,15 +108,15 @@ namespace Gameplay.UI
                 healthFill.fillAmount = vitals.HealthRatio;
             if (manaFill != null)
                 manaFill.fillAmount = vitals.ManaRatio;
-            SetText(healthText, vitals.IsDead ? DeadText(local) : $"HP {Mathf.CeilToInt(vitals.CurrentHealth)}/{Mathf.CeilToInt(vitals.MaxHealth)}");
-            SetText(manaText, $"MP {Mathf.FloorToInt(vitals.CurrentMana)}/{Mathf.CeilToInt(vitals.MaxMana)}");
+            SetText(healthText, vitals.IsDead ? DeadText(local) : $"Máu {Mathf.CeilToInt(vitals.CurrentHealth)}/{Mathf.CeilToInt(vitals.MaxHealth)}");
+            SetText(manaText, $"Mana {Mathf.FloorToInt(vitals.CurrentMana)}/{Mathf.CeilToInt(vitals.MaxMana)}");
         }
 
         private static string DeadText(PlayerProgression local)
         {
             NetworkRunner runner = local.Runner;
             if (runner == null || !local.RespawnTimer.IsRunning)
-                return "ĐÃ GỤC - hồi sinh ở wave sau";
+                return "ĐÃ GỤC - hồi sinh ở đợt sau";
 
             float remaining = local.RespawnTimer.RemainingTime(runner) ?? 0f;
             return $"ĐÃ GỤC - hồi sinh sau {Mathf.CeilToInt(remaining)}s";
@@ -138,8 +140,8 @@ namespace Gameplay.UI
         {
             switch (definition != null ? definition.Tier : EnemyTier.Normal)
             {
-                case EnemyTier.Boss: return "BOSS: ";
-                case EnemyTier.MiniBoss: return "MINI BOSS: ";
+                case EnemyTier.Boss: return "TRÙM: ";
+                case EnemyTier.MiniBoss: return "TIỂU TRÙM: ";
                 case EnemyTier.Elite: return "TINH ANH: ";
                 default: return string.Empty;
             }
@@ -155,7 +157,7 @@ namespace Gameplay.UI
             bool victory = director.Phase == MatchPhase.Victory;
             SetText(resultTitleText, victory ? "CHIẾN THẮNG" : "THẤT BẠI");
             _builder.Clear();
-            _builder.Append("Wave hoàn thành: ").Append(director.WavesCleared).Append('/').Append(director.WaveCount)
+            _builder.Append("Đợt hoàn thành: ").Append(director.WavesCleared).Append('/').Append(director.WaveCount)
                 .Append("   Cấp đội: ").Append(director.TeamLevel).Append('\n');
             if (local != null)
             {

@@ -630,7 +630,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Skill x
+  m_Text: "Chiêu"
 --- !u!1 &6302413428200614280
 GameObject:
   m_ObjectHideFlags: 0

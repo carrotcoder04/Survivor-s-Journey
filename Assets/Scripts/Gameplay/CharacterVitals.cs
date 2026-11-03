@@ -122,6 +122,8 @@ namespace Gameplay
             _renderedCriticalSequence = _criticalSequence;
             if (GetComponent<HitFeedback>() == null)
                 gameObject.AddComponent<HitFeedback>();
+            // Players, enemies and the core draw by their depth on the map.
+            DepthSort.Attach(Object.gameObject);
 
             if (HasStateAuthority)
             {

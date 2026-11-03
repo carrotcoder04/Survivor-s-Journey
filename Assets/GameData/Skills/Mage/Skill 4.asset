@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 4
   m_EditorClassIdentifier: 
-  displayName: Mage FireFall
+  displayName: "Mưa lửa"
   icon: {fileID: 21300000, guid: 3918ee1b0ee775444886a5e6e0193d35, type: 2}
   playsCastAnimation: 0
   visualPrefab: {fileID: 1709254077376921, guid: bc1e5e925eeb062488e67699b828da0b, type: 3}

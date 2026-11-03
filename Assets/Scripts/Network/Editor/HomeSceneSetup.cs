@@ -917,7 +917,7 @@ namespace Network.Editor
             var panel = root.AddComponent<RoomPanelController>();
 
             var view = NetworkServicesSetup.CreateColumn("LobbyView", root.transform, resources, new Vector2(1400, 820));
-            var roomCode = NetworkServicesSetup.CreateText("RoomCode", view, "ROOM: 000000", 44);
+            var roomCode = NetworkServicesSetup.CreateText("RoomCode", view, "PHÒNG: 000000", 44);
             Height(roomCode, 70);
             var waiting = NetworkServicesSetup.CreateText("WaitingStatus", view, string.Empty, 28);
             Height(waiting, 60);
@@ -928,8 +928,8 @@ namespace Network.Editor
                 slots[i] = CreateSlot(slotsRow, resources, i + 1);
 
             var buttons = NetworkServicesSetup.CreateRow("Buttons", view, 80);
-            var ready = NetworkServicesSetup.CreateButton(buttons, resources, "ReadyButton", "READY");
-            var start = NetworkServicesSetup.CreateButton(buttons, resources, "StartButton", "START");
+            var ready = NetworkServicesSetup.CreateButton(buttons, resources, "ReadyButton", "SẴN SÀNG");
+            var start = NetworkServicesSetup.CreateButton(buttons, resources, "StartButton", "BẮT ĐẦU");
             var leave = NetworkServicesSetup.CreateButton(buttons, resources, "LeaveButton", "Rời phòng");
             view.gameObject.SetActive(false);
 

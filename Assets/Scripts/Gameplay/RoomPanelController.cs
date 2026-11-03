@@ -50,8 +50,8 @@ namespace Gameplay
         {
             SetEntryVisible(false);
             lobbyRoot?.SetActive(true);
-            SetText(roomCodeText, $"ROOM: {roomCode ?? string.Empty}");
-            SetStatus("Connecting to room...");
+            SetText(roomCodeText, $"PHÒNG: {roomCode ?? string.Empty}");
+            SetStatus("Đang vào phòng...");
             ResetSlots();
             HideLobbyControls();
         }
@@ -124,7 +124,7 @@ namespace Gameplay
                 if (_lobbyManager.TryGetPlayer(index, out LobbyPlayerData player))
                 {
                     string leaderPrefix = player.PlayerRef == _lobbyManager.RoomLeader ? "★ " : string.Empty;
-                    string state = player.IsReady ? "READY" : "NOT READY";
+                    string state = player.IsReady ? "SẴN SÀNG" : "CHƯA SẴN SÀNG";
                     string className = CharacterClassText.Get((CharacterClass)player.CharacterClass);
                     slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), $"{className}\n{state}", false);
                 }
@@ -144,27 +144,27 @@ namespace Gameplay
 
             SetControlState(startButton, isRoomLeader && !matchStarted, canStart);
             SetControlState(readyButton, canReady, canReady);
-            SetText(readyButtonLabel, _lobbyManager.IsLocalPlayerReady() ? "NOT READY" : "READY");
+            SetText(readyButtonLabel, _lobbyManager.IsLocalPlayerReady() ? "HỦY SẴN SÀNG" : "SẴN SÀNG");
 
             if (matchStarted)
             {
-                SetStatus("Match is starting...");
+                SetStatus("Trận đấu sắp bắt đầu...");
             }
             else if (_lobbyManager.CountPlayers() < requiredPlayers)
             {
-                SetStatus("WAITING FOR PLAYERS...");
+                SetStatus("ĐANG CHỜ NGƯỜI CHƠI...");
             }
             else if (isRoomLeader)
             {
                 SetStatus(_lobbyManager.AreAllPlayersReady()
-                    ? "ALL PLAYERS READY - PRESS START"
-                    : "WAITING FOR PLAYERS TO READY...");
+                    ? "MỌI NGƯỜI ĐÃ SẴN SÀNG - BẤM BẮT ĐẦU"
+                    : "ĐANG CHỜ MỌI NGƯỜI SẴN SÀNG...");
             }
             else
             {
                 SetStatus(_lobbyManager.IsLocalPlayerReady()
-                    ? "WAITING FOR ROOM LEADER..."
-                    : "PRESS READY TO CONTINUE");
+                    ? "ĐANG CHỜ CHỦ PHÒNG..."
+                    : "BẤM SẴN SÀNG ĐỂ TIẾP TỤC");
             }
         }
 
@@ -210,7 +210,7 @@ namespace Gameplay
         {
             SetControlState(startButton, false, false);
             SetControlState(readyButton, false, false);
-            SetText(readyButtonLabel, "READY");
+            SetText(readyButtonLabel, "SẴN SÀNG");
         }
 
         private void ResetSlots()

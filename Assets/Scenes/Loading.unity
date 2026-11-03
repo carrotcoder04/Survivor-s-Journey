@@ -449,7 +449,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: LOADING
+  m_Text: "ĐANG TẢI"
 --- !u!222 &400000004
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -502,7 +502,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   loadingText: {fileID: 400000003}
-  loadingMessage: LOADING
+  loadingMessage: "ĐANG TẢI"
   dotInterval: 0.5
 --- !u!166005753 &9223372036854775807
 SceneRoots:

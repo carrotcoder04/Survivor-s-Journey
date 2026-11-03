@@ -249,6 +249,8 @@ namespace Network.Photon
 
             Phase = MatchPhase.Countdown;
             _phaseTimer = TickTimer.CreateFromSeconds(Runner, config.FirstWaveDelaySeconds);
+            // Gates open now, so players see where the first wave will come from during the countdown.
+            EnsureGates();
             Debug.Log($"[MATCH] {spawned} player(s) ready. First wave in {config.FirstWaveDelaySeconds:0.#}s.");
         }
 
@@ -263,12 +265,7 @@ namespace Network.Photon
 
             WaveNumber = waveNumber;
             Phase = MatchPhase.WaveActive;
-            if (DefenseCore.Current != null && ActiveGates == 0)
-            {
-                ActiveGates = SpawnGateRules.PickGates(PlayerProgression.All.Count, _random);
-                SpawnGateRules.GetGates(ActiveGates, _gates);
-                Debug.Log($"[MATCH] Gates open: {string.Join(", ", _gates)}.");
-            }
+            EnsureGates();
 
             BuildSpawnQueue(wave);
             EnemiesLeftToSpawn = _spawnQueue.Count;
@@ -278,6 +275,17 @@ namespace Network.Photon
                 ReviveDeadPlayers();
 
             Debug.Log($"[MATCH] Wave {waveNumber}/{WaveCount} ({wave.kind}) started: {_spawnQueue.Count} enemies.");
+        }
+
+        /// <summary>Defend-core mode: opens one gate per player, once per run.</summary>
+        private void EnsureGates()
+        {
+            if (DefenseCore.Current == null || ActiveGates != 0)
+                return;
+
+            ActiveGates = SpawnGateRules.PickGates(PlayerProgression.All.Count, _random);
+            SpawnGateRules.GetGates(ActiveGates, _gates);
+            Debug.Log($"[MATCH] Gates open: {string.Join(", ", _gates)}.");
         }
 
         /// <summary>

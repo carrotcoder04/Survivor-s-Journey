@@ -43,6 +43,7 @@ namespace Network.Photon
         {
             Quaternion rotation = faceAim ? Quaternion.Euler(0f, 0f, _angle) : Quaternion.identity;
             transform.SetPositionAndRotation(new Vector3(_position.x, _position.y, transform.position.z), rotation);
+            DepthSort.Attach(gameObject, isStatic: true);
         }
 
         public override void FixedUpdateNetwork()

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 3
   m_EditorClassIdentifier: 
-  displayName: Fire DragonFire
+  displayName: "Hỏa long"
   icon: {fileID: 21300000, guid: 0ddd13faeed53ce46a82843dbfc049f3, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 40f9171710921ad44b3d66814992752d, type: 3}

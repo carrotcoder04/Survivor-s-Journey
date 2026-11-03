@@ -246,7 +246,7 @@ public static partial class GameplayVerticalSliceSetup
         Text label = EnsureComponent<Text>(labelTransform.gameObject);
         if (font != null)
             label.font = font;
-        label.text = "AUTO";
+        label.text = "TỰ ĐỘNG";
         label.fontSize = 20;
         label.alignment = TextAnchor.MiddleCenter;
         label.color = new Color(1f, 0.85f, 0.2f);

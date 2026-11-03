@@ -184,7 +184,11 @@ namespace Network.Photon
             {
                 _renderedPulses = _pulseCount;
                 if (pulseEffect != null)
-                    Destroy(Instantiate(pulseEffect, transform.position, Quaternion.identity), 3f);
+                {
+                    GameObject pulse = Instantiate(pulseEffect, transform.position, Quaternion.identity);
+                    DepthSort.SetEffectOrder(pulse, DepthSort.GroundOrder);
+                    Destroy(pulse, 3f);
+                }
             }
 
             MoveShots();
@@ -201,6 +205,7 @@ namespace Network.Photon
             Vector2 offset = target - (Vector2)start;
             float angle = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg;
             GameObject visual = Instantiate(shotPrefab, start, Quaternion.Euler(0f, 0f, angle));
+            DepthSort.SetEffectOrder(visual, DepthSort.EffectOrder);
             _shots.Add(new FlyingShot
             {
                 Visual = visual,

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Marksman_BatterySum
+  displayName: "Trụ điện"
   icon: {fileID: 21300000, guid: 19c5663b9a8a426409d12513061656c9, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 0}
