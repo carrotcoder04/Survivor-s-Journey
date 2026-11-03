@@ -27,12 +27,12 @@ namespace Gameplay.Combat.Shapes
 
         private void HitAroundBody(SkillCastContext context)
         {
-            context.Caster.CollectTargets(context.Skill, context.Caster.BodyPosition, context.Skill.HitRadius, Targets);
+            context.Caster.CollectTargets(context.Skill, context.Caster.OrbitPivot, context.Skill.HitRadius, Targets);
             Targets.RemoveAll(target => context.Hit.Contains(target));
             foreach (CharacterVitals target in Targets)
                 context.Hit.Add(target);
 
-            context.Caster.HitTargets(context, Targets, context.Caster.BodyPosition);
+            context.Caster.HitTargets(context, Targets, context.Caster.OrbitPivot);
         }
     }
 }

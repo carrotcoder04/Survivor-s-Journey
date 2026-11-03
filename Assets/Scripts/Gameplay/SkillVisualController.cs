@@ -30,6 +30,9 @@ namespace Gameplay
         private readonly List<PendingRelease> _releases = new();
         private readonly Dictionary<GameObject, List<PooledVisual>> _prefabPool = new();
         private readonly Dictionary<GameObject, GameObject> _aimIndicators = new();
+        // Extra copies of the aim indicator for summon skills with several pieces (one per piece after the first).
+        private readonly List<GameObject> _rowIndicators = new();
+        private GameObject _rowIndicatorPrefab;
         private PooledVisual _activeVisual;
         private GameObject _shownAimIndicator;
         private GameObject _shownRangeIndicator;
@@ -42,6 +45,24 @@ namespace Gameplay
         private float _orbitAngle;
 
         public SkillDefinition ConfiguredSkill => skillDefinition;
+
+        /// <summary>
+        /// Orbit center in SkillPos's parent space: aim indicators are drawn from here, so skill hits are measured
+        /// from here too. Read from the serialized setup, so it also works on the server (this component is off there).
+        /// </summary>
+        public Vector2 OrbitCenterLocal
+        {
+            get
+            {
+                if (useCustomOrbit)
+                    return orbitCenter;
+
+                float y = _hasSkillPositionBasePosition
+                    ? _skillPositionBaseLocalPosition.y
+                    : skillPosition != null ? skillPosition.localPosition.y : 0f;
+                return new Vector2(0f, y);
+            }
+        }
 
         private void Awake()
         {
@@ -472,8 +493,10 @@ namespace Gameplay
         /// <summary>
         /// Shows <paramref name="skill"/>'s aim indicator on the shared orbit circle (at the skill's
         /// own indicator radius), turned toward <paramref name="aim"/>. Zero aim keeps the current angle.
+        /// A skill leaving several summons (wall pieces) shows one indicator per piece, lined up across the aim
+        /// exactly where the server places them (Summon Spacing).
         /// </summary>
-        public void ShowAimIndicator(SkillDefinition skill, Vector2 aim)
+        public void ShowAimIndicator(SkillDefinition skill, Vector2 aim, int skillLevel = 1)
         {
             GameObject prefab = skill != null ? skill.AimIndicatorPrefab : null;
             if (prefab == null || !CanOrbit)
@@ -493,22 +516,86 @@ namespace Gameplay
                 else
                     HideIndicator(ref _shownRangeIndicator);
 
+                Vector2 facing = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
                 indicator.transform.SetPositionAndRotation(center + (Vector3)skill.GetGroundTargetOffset(aim), Quaternion.identity);
+                PlaceSummonRow(skill, skillLevel, indicator, center, facing, Quaternion.identity, Vector3.one * skill.AimIndicatorScale);
                 return;
             }
 
             HideIndicator(ref _shownRangeIndicator);
             float angle = aim.sqrMagnitude > 0.0001f ? Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg : _orbitAngle;
             GetOrbitPose(angle, skill.AimIndicatorRadius, out Vector3 position, out Quaternion turn);
-            indicator.transform.SetPositionAndRotation(position, turn * Quaternion.Euler(skill.AimIndicatorEulerAngles));
+            Quaternion rotation = turn * Quaternion.Euler(skill.AimIndicatorEulerAngles);
+            indicator.transform.SetPositionAndRotation(position, rotation);
             // Indicators are pooled per prefab, so every show sets the scale of the skill using it.
             indicator.transform.localScale = Vector3.one * skill.AimIndicatorScale;
+            Vector3 orbitCenter = skillPosition.parent.TransformPoint(_orbitCenter);
+            PlaceSummonRow(skill, skillLevel, indicator, orbitCenter, turn * Vector3.right, rotation, Vector3.one * skill.AimIndicatorScale);
+        }
+
+        /// <summary>
+        /// Summon skills: <paramref name="first"/> sits on the row center; spreads it plus extra copies exactly where
+        /// the server stands the pieces (SkillDefinition.GetSummonPiecePose). Hides the copies otherwise.
+        /// </summary>
+        private void PlaceSummonRow(SkillDefinition skill, int skillLevel, GameObject first, Vector3 pivot, Vector2 facing,
+            Quaternion rotation, Vector3 scale)
+        {
+            int count = skill.SummonPrefab != null ? skill.GetSummonCount(Mathf.Max(1, skillLevel)) : 1;
+            if (_rowIndicatorPrefab != skill.AimIndicatorPrefab)
+                ClearRowIndicators();
+
+            Vector3 center = first.transform.position;
+            float facingAngle = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
+            for (int index = 0; index < count; index++)
+            {
+                skill.GetSummonPiecePose(pivot, center, facing, index, count, out Vector2 position, out float angle);
+                GameObject piece = index == 0 ? first : RowIndicator(skill.AimIndicatorPrefab, index - 1);
+                // Each piece turns with its own facing (a curved row fans out).
+                piece.transform.SetPositionAndRotation(new Vector3(position.x, position.y, center.z),
+                    Quaternion.Euler(0f, 0f, angle - facingAngle) * rotation);
+                piece.transform.localScale = scale;
+            }
+
+            for (int index = Mathf.Max(0, count - 1); index < _rowIndicators.Count; index++)
+                _rowIndicators[index].SetActive(false);
+        }
+
+        private GameObject RowIndicator(GameObject prefab, int index)
+        {
+            _rowIndicatorPrefab = prefab;
+            while (_rowIndicators.Count <= index)
+            {
+                GameObject copy = Instantiate(prefab, effectContainer, false);
+                copy.name = $"{prefab.name}_AimIndicator_{_rowIndicators.Count + 2}";
+                _rowIndicators.Add(copy);
+            }
+
+            GameObject indicator = _rowIndicators[index];
+            indicator.SetActive(true);
+            return indicator;
+        }
+
+        private void ClearRowIndicators()
+        {
+            foreach (GameObject indicator in _rowIndicators)
+            {
+                if (indicator != null)
+                    Destroy(indicator);
+            }
+
+            _rowIndicators.Clear();
+            _rowIndicatorPrefab = null;
         }
 
         public void HideAimIndicator()
         {
             HideIndicator(ref _shownAimIndicator);
             HideIndicator(ref _shownRangeIndicator);
+            foreach (GameObject indicator in _rowIndicators)
+            {
+                if (indicator != null)
+                    indicator.SetActive(false);
+            }
         }
 
         /// <summary>Activates the pooled instance of <paramref name="prefab"/> in the <paramref name="shown"/> slot.</summary>

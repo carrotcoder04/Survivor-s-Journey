@@ -337,7 +337,7 @@ namespace Network.Photon
 
             SkillDefinition aimingSkill = combat.AimingSkill;
             if (aimingSkill != null)
-                visuals.ShowAimIndicator(aimingSkill, combat.AimDirection);
+                visuals.ShowAimIndicator(aimingSkill, combat.AimDirection, Mathf.Max(1, combat.GetSkillLevel(combat.AimingSlot)));
             else
                 visuals.HideAimIndicator();
         }

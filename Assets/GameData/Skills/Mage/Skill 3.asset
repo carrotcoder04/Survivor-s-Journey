@@ -33,7 +33,7 @@ MonoBehaviour:
   cooldown: 2
   baseDamage: 30
   castDuration: 0.8
-  hitRadius: 0.35
+  hitRadius: 0.104
   targetLayers:
     serializedVersion: 2
     m_Bits: 55

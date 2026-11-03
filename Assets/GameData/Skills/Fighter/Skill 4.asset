@@ -34,11 +34,12 @@ MonoBehaviour:
   chainSpacing: 0
   chainInterval: 0.15
   chainRotatesWithAim: 1
+  chainConeAngle: 180
   manaCost: 50
   cooldown: 20
   baseDamage: 20
   castDuration: 0.5
-  hitRadius: 0.5
+  hitRadius: 0.535
   targetLayers:
     serializedVersion: 2
     m_Bits: 55

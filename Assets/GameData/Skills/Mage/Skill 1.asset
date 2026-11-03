@@ -33,7 +33,7 @@ MonoBehaviour:
   cooldown: 2
   baseDamage: 10
   castDuration: 1
-  hitRadius: 1.25
+  hitRadius: 1.15
   targetLayers:
     serializedVersion: 2
     m_Bits: 55
@@ -56,8 +56,8 @@ MonoBehaviour:
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 0
-  coneAngle: 90
+  hitShape: 1
+  coneAngle: 45
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5

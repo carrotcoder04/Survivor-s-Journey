@@ -56,16 +56,16 @@ MonoBehaviour:
   aimHitDistance: 1
   releaseToCast: 1
   aimIndicatorPrefab: {fileID: 1709254077376921, guid: 81053f1fb39c9e3409033734b111a8ec, type: 3}
-  aimIndicatorRadius: 0.15
+  aimIndicatorRadius: 0.012
   aimIndicatorScale: 1.3
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 1
+  hitShape: 2
   coneAngle: 100
-  lineLength: 3
-  lineWidth: 0.3
+  lineLength: 1.18
+  lineWidth: 0.195
   dashDistance: 1.5
   dashDuration: 0.2
   zoneDuration: 3

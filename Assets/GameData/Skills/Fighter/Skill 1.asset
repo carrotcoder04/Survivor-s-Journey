@@ -37,7 +37,7 @@ MonoBehaviour:
   cooldown: 4
   baseDamage: 30
   castDuration: 0.5
-  hitRadius: 0.25
+  hitRadius: 0.094
   targetLayers:
     serializedVersion: 2
     m_Bits: 55
@@ -65,7 +65,7 @@ MonoBehaviour:
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
-  dashDistance: 1.2
+  dashDistance: 1.18
   dashDuration: 0.1
   zoneDuration: 3
   zoneTickInterval: 0.5

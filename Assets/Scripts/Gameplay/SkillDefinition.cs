@@ -103,6 +103,9 @@ namespace Gameplay
         [SerializeField, Min(0)] private int summonCountPerLevel;
         [Tooltip("Distance between two neighbouring summons of one cast.")]
         [SerializeField, Min(0f)] private float summonSpacing = 0.2f;
+        [Tooltip("On: the pieces stand on a curve around the caster (same distance from it, Summon Spacing apart along " +
+                 "the curve, each facing out). Off: a straight line across the aim.")]
+        [SerializeField] private bool summonArc;
 
         [Header("Chain (explosions along the aim)")]
         [Tooltip("Explosions placed one after another along the aim, each a separate hit (Hit Radius). 0 or 1 = no chain. " +
@@ -116,6 +119,9 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float chainInterval = 0.08f;
         [Tooltip("On: each explosion turns with the aim (e.g. slashes). Off: keeps the prefab's authored orientation (e.g. falling bolts).")]
         [SerializeField] private bool chainRotatesWithAim;
+        [Tooltip("Below 360: each explosion only hits the fan of this angle facing the aim, apex on the explosion " +
+                 "(match a fan aim indicator). 360 = full circle.")]
+        [SerializeField, Range(1f, 360f)] private float chainConeAngle = 360f;
 
         [Header("Gameplay")]
         [Tooltip("Mana consumed each time the skill is cast.")]
@@ -276,9 +282,37 @@ namespace Gameplay
         public float SummonDuration => Mathf.Max(0f, summonDuration);
         public float SummonSpacing => Mathf.Max(0f, summonSpacing);
 
+        public bool SummonArc => summonArc;
+
         public int GetSummonCount(int skillLevel)
         {
             return Mathf.Max(1, summonCount) + Mathf.Max(0, skillLevel - 1) * Mathf.Max(0, summonCountPerLevel);
+        }
+
+        /// <summary>
+        /// Where summon piece <paramref name="index"/> of <paramref name="count"/> stands and the angle it faces (degrees).
+        /// The row is centered on <paramref name="center"/>: a straight line across <paramref name="facing"/>, or with
+        /// Summon Arc a curve around <paramref name="pivot"/> through the center. The server, the aim indicator and the
+        /// preview all place pieces with this, so they always line up.
+        /// </summary>
+        public void GetSummonPiecePose(Vector2 pivot, Vector2 center, Vector2 facing, int index, int count,
+            out Vector2 position, out float angle)
+        {
+            float offset = (index - (count - 1) * 0.5f) * SummonSpacing;
+            Vector2 radial = center - pivot;
+            float radius = radial.magnitude;
+            if (summonArc && radius > 0.0001f)
+            {
+                // Arc length = Summon Spacing between neighbours.
+                angle = Mathf.Atan2(radial.y, radial.x) * Mathf.Rad2Deg + offset / radius * Mathf.Rad2Deg;
+                float radians = angle * Mathf.Deg2Rad;
+                position = pivot + new Vector2(Mathf.Cos(radians), Mathf.Sin(radians)) * radius;
+                return;
+            }
+
+            Vector2 direction = facing.sqrMagnitude > 0.0001f ? facing.normalized : Vector2.right;
+            angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
+            position = center + new Vector2(-direction.y, direction.x) * offset;
         }
         public bool IsChain => chainCount > 1;
         public int ChainCount => Mathf.Max(0, chainCount);
@@ -286,6 +320,7 @@ namespace Gameplay
         public float ChainSpacing => Mathf.Max(0f, chainSpacing);
         public float ChainInterval => Mathf.Max(0f, chainInterval);
         public bool ChainRotatesWithAim => chainRotatesWithAim;
+        public float ChainConeAngle => Mathf.Clamp(chainConeAngle, 1f, 360f);
         public bool ReleaseToCast => releaseToCast;
         public GameObject AimIndicatorPrefab => aimIndicatorPrefab;
         public float AimIndicatorRadius => Mathf.Max(0f, aimIndicatorRadius);
