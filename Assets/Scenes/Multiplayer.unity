@@ -1124,7 +1124,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f453f694addf4275988fac205bc91968, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_BoundingShape2D: {fileID: 4491836722145483601}
+  m_BoundingShape2D: {fileID: 7075256957975085274}
   m_Damping: 0.5
   m_MaxWindowSize: -1
   m_Padding: 0
@@ -5792,7 +5792,7 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 8714256341275081717, guid: 0b635659529c65c4580acdd62178843a, type: 3}
   m_PrefabInstance: {fileID: 2118664908}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &4491836722145483600
+--- !u!1001 &7075256957975085273
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -5849,10 +5849,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
---- !u!60 &4491836722145483601 stripped
+--- !u!60 &7075256957975085274 stripped
 PolygonCollider2D:
   m_CorrespondingSourceObject: {fileID: 3555560279211004254, guid: ff5c9188dd4204eee9f0c7e54d521926, type: 3}
-  m_PrefabInstance: {fileID: 4491836722145483600}
+  m_PrefabInstance: {fileID: 7075256957975085273}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
@@ -5867,4 +5867,4 @@ SceneRoots:
   - {fileID: 1510610258}
   - {fileID: 2003212230}
   - {fileID: 1310569661}
-  - {fileID: 4491836722145483600}
+  - {fileID: 7075256957975085273}
