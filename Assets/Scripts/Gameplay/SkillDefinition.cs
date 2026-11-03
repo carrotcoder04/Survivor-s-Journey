@@ -43,7 +43,12 @@ namespace Gameplay
         /// <summary>Hits one target, then jumps to the closest other one Bounce Count times.</summary>
         Bounce,
         /// <summary>No targets: only Self Effects.</summary>
-        Self
+        Self,
+        /// <summary>
+        /// Stationary turret on the hit center for Zone Duration. Every Zone Tick Interval the server picks the closest
+        /// hostile within Turret Range and fires a projectile at it (Turret Shot Speed / Range / Hit Radius).
+        /// </summary>
+        Turret
     }
 
     public enum SkillDamageSource
@@ -166,20 +171,34 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float dashDistance = 1.5f;
         [Tooltip("Dash: seconds the dash lasts.")]
         [SerializeField, Min(0.01f)] private float dashDuration = 0.2f;
-        [Tooltip("Zone: seconds the area stays.")]
+        [Tooltip("Zone / Turret: seconds the area (turret) stays.")]
         [SerializeField, Min(0.01f)] private float zoneDuration = 3f;
-        [Tooltip("Zone: seconds between two hits.")]
+        [Tooltip("Zone: seconds between two hits. Turret: seconds between two shots.")]
         [SerializeField, Min(0.05f)] private float zoneTickInterval = 0.5f;
         [Tooltip("Bounce: jumps after the first target.")]
         [SerializeField, Min(0)] private int bounceCount = 3;
         [Tooltip("Bounce: max distance of each jump.")]
         [SerializeField, Min(0.01f)] private float bounceRadius = 1.5f;
-        [Tooltip("Seconds between the cast and the hit (hit shapes only). 0 = immediate.")]
+        [Tooltip("Seconds between the cast and the hit (hit shapes and projectiles; the VFX waits too). 0 = immediate. " +
+                 "Time the hit to the frame of the cast animation where the shot leaves the hand.")]
         [SerializeField, Min(0f)] private float hitDelay;
-        [Tooltip("Shown on the hit spot during Hit Delay.")]
+        [Tooltip("Shown on the hit spot during Hit Delay (optional).")]
         [SerializeField] private GameObject warningPrefab;
         [Tooltip("> 0: without an explicit aim, aim at the selected / closest enemy within this range.")]
         [SerializeField, Min(0f)] private float autoAimRange;
+
+        [Header("Turret (Hit Shape = Turret)")]
+        [Tooltip("Radius around the turret in which it looks for the closest hostile to shoot.")]
+        [SerializeField, Min(0.1f)] private float turretRange = 1.8f;
+        [Tooltip("World units per second of each shot.")]
+        [SerializeField, Min(0.1f)] private float turretShotSpeed = 5f;
+        [Tooltip("Distance each shot flies before it disappears.")]
+        [SerializeField, Min(0.1f)] private float turretShotRange = 2.2f;
+        [Tooltip("Radius of each shot's authoritative hitbox. Max Targets above limits how many hostiles a shot can hit (0 = pierces).")]
+        [SerializeField, Min(0.01f)] private float turretShotHitRadius = 0.12f;
+        [Tooltip("Visual of a shot; faces +X, turned toward the shot direction.")]
+        [SerializeField] private GameObject turretShotPrefab;
+        [SerializeField] private Vector3 turretShotEulerAngles;
 
         [Header("Status Effects")]
         [Tooltip("Applied to every target the skill hits.")]
@@ -258,6 +277,13 @@ namespace Gameplay
         public float HitDelay => Mathf.Max(0f, hitDelay);
         public GameObject WarningPrefab => warningPrefab;
         public float AutoAimRange => Mathf.Max(0f, autoAimRange);
+        public bool IsTurret => hitShape == SkillHitShape.Turret;
+        public float TurretRange => Mathf.Max(0.1f, turretRange);
+        public float TurretShotSpeed => Mathf.Max(0.1f, turretShotSpeed);
+        public float TurretShotRange => Mathf.Max(0.1f, turretShotRange);
+        public float TurretShotHitRadius => Mathf.Max(0.01f, turretShotHitRadius);
+        public GameObject TurretShotPrefab => turretShotPrefab;
+        public Vector3 TurretShotEulerAngles => turretShotEulerAngles;
         public IReadOnlyList<StatusEffectSpec> TargetEffects => targetEffects ?? System.Array.Empty<StatusEffectSpec>();
         public IReadOnlyList<StatusEffectSpec> SelfEffects => selfEffects ?? System.Array.Empty<StatusEffectSpec>();
         public string CastAnimationStand => castAnimationStand ?? string.Empty;

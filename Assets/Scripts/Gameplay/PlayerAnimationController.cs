@@ -48,6 +48,8 @@ namespace Gameplay
         private int _playedStateHash;
         // A visual-only cast (basic attack) that played its own body animation returns to the current state then.
         private float _bodyOverrideUntil = -1f;
+        // A visual-only cast keeps the body turned toward its aim until then.
+        private float _visualOnlyFacingUntil = -1f;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
@@ -109,6 +111,13 @@ namespace Gameplay
             {
                 _bodyOverrideUntil = -1f;
                 PlayAnimation(CurrentState);
+            }
+
+            if (_visualOnlyFacingUntil >= 0f && Time.time >= _visualOnlyFacingUntil)
+            {
+                _visualOnlyFacingUntil = -1f;
+                if (_presentedSkill == null && !IsSkillAttackState(CurrentState))
+                    _isSkillFacingLocked = false;
             }
 
             Vector2 visualVelocity = GetVisualVelocity();
@@ -235,6 +244,14 @@ namespace Gameplay
         {
             if (skill == null)
                 return;
+
+            // Face the shot's direction (set through SetSkillAim) for as long as the cast lasts, even while running the other way.
+            if (Mathf.Abs(_skillAim.x) > 0.01f)
+            {
+                _isSkillFacingLocked = true;
+                ApplyAimFacing();
+                _visualOnlyFacingUntil = Time.time + Mathf.Max(0.2f, skill.CastDuration);
+            }
 
             // A basic attack with its own Cast Animation (e.g. a shoot clip) plays it once on the body.
             if (animator != null && TryGetCastAnimation(skill, PlayerAnimationStateId.HeroSkillAttackStand, out int hash))

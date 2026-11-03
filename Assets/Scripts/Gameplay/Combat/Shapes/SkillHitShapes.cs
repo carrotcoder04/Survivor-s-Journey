@@ -14,7 +14,8 @@ namespace Gameplay.Combat.Shapes
             new DashShape(),
             new ZoneShape(),
             new BounceShape(),
-            new SelfShape());
+            new SelfShape(),
+            new TurretShape());
 
         public static ISkillHitShape Get(SkillHitShape shape)
         {

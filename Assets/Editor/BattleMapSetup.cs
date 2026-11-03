@@ -285,11 +285,19 @@ public static class BattleMapSetup
         collider.offset = new Vector2(0f, -lift + footSize.y / 2f);
     }
 
-    /// <summary>Tường, mặt tường và nước chặn đi; gộp các ô liền nhau trên cùng hàng thành một BoxCollider2D.</summary>
+    /// <summary>
+    /// Tường, mặt tường và nước chặn đi; gộp các ô liền nhau trên cùng hàng thành một BoxCollider2D, rồi gộp tất cả vào
+    /// một CompositeCollider2D để không còn mép nối giữa các hộp (nhân vật trượt dọc tường không bị móc lại).
+    /// </summary>
     private static void CreateCollision(Transform root, bool[,] wallFace)
     {
         var collision = Child(root, "Collision").gameObject;
         collision.isStatic = true;
+        var body = collision.AddComponent<Rigidbody2D>();
+        body.bodyType = RigidbodyType2D.Static;
+        var composite = collision.AddComponent<CompositeCollider2D>();
+        composite.geometryType = CompositeCollider2D.GeometryType.Polygons;
+        composite.generationType = CompositeCollider2D.GenerationType.Synchronous;
         for (int r = 0; r < Height; r++)
         {
             int c = 0;
@@ -308,8 +316,11 @@ public static class BattleMapSetup
                 var box = collision.AddComponent<BoxCollider2D>();
                 box.size = new Vector2((c - start) * Tile, Tile);
                 box.offset = (CellCenter(start, r) + CellCenter(c - 1, r)) / 2f;
+                box.usedByComposite = true;
             }
         }
+
+        composite.GenerateGeometry();
     }
 
     private static bool Blocks(int c, int r, bool[,] wallFace) => IsWall(c, r) || wallFace[c, r] || At(c, r) == '~';

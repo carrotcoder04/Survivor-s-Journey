@@ -21,6 +21,21 @@ public static partial class GameplayVerticalSliceSetup
     private const string LineAimTemplatePath = "Assets/Resources/Skill 2.asset";
     private const string GroundAimTemplatePath = "Assets/Resources/Skill 4.asset";
 
+    /// <summary>
+    /// Seconds from the cast to the frame of the shoot clip (HeroShootAttackStand, 8 frames at 12 fps) where the hand lets go of the
+    /// bow. Shared by the basic attack and all four skills as Hit Delay: the hit, the shot and the VFX wait this long.
+    /// Change it, then run Tools/Gameplay/Apply Marksman Release Delay to push it to the existing assets.
+    /// </summary>
+    private const float MarksmanReleaseDelay = 0.5f;
+
+    /// <summary>Length of the shoot clip, so the pose plays through the release and the recoil.</summary>
+    private const float MarksmanCastDuration = 0.67f;
+
+    private static readonly string[] MarksmanSkillAssets =
+    {
+        "Marksman_FireArrow", "Marksman_FrostSnipe", "Marksman_FrostTrap", "Marksman_ElecFall", "Marksman_FireSnipe"
+    };
+
     private enum KitAim
     {
         None,
@@ -67,6 +82,32 @@ public static partial class GameplayVerticalSliceSetup
         FinishRun("Class kits");
     }
 
+    /// <summary>Pushes MarksmanReleaseDelay / MarksmanCastDuration to the existing Marksman skill assets.</summary>
+    [MenuItem("Tools/Gameplay/Apply Marksman Release Delay")]
+    public static void ApplyMarksmanReleaseDelay()
+    {
+        Report.Clear();
+        foreach (string asset in MarksmanSkillAssets)
+        {
+            string path = $"{ClassSkillRoot}/Marksman/{asset}.asset";
+            SkillDefinition skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>(path);
+            if (skill == null)
+            {
+                Report.Add($"ERROR {path} is missing.");
+                continue;
+            }
+
+            SerializedObject serialized = new SerializedObject(skill);
+            SetProperty(serialized, "hitDelay", MarksmanReleaseDelay);
+            SetProperty(serialized, "castDuration", MarksmanCastDuration);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(skill);
+        }
+
+        AssetDatabase.SaveAssets();
+        FinishRun("Marksman release delay");
+    }
+
     private static IEnumerable<ClassKit> ClassKits()
     {
         yield return new ClassKit
@@ -79,19 +120,26 @@ public static partial class GameplayVerticalSliceSetup
             Skills = new[]
             {
                 Basic("Marksman_FireArrow", "Hunt_FireArrow", Fields(
-                    ("projectileSpeed", 5f), ("projectileRange", 2.5f), ("maxTargets", 1), ("autoAimRange", 2f), ("hitRadius", 0.15f))),
+                    ("projectileSpeed", 5f), ("projectileRange", 2.5f), ("maxTargets", 1), ("autoAimRange", 2f), ("hitRadius", 0.15f),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null))),
                 Skill("Marksman_FrostSnipe", "Hunt_FrostSnipe", 1, KitAim.Line, Fields(
-                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 2.5f), ("lineWidth", 0.3f)),
+                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 2.5f), ("lineWidth", 0.3f),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null)),
                     target: Effects((StatusEffectType.Slow, 0.4f, 2f))),
+                // Frost totem: stands for 5s and, every 0.6s, the server shoots the closest enemy within 1.8 units.
                 Skill("Marksman_FrostTrap", "Hunt_FrostTrap", 2, KitAim.Ground, Fields(
-                    ("hitShape", (int)SkillHitShape.Zone), ("targetRange", 1f), ("hitRadius", 0.35f), ("zoneDuration", 5f),
-                    ("zoneTickInterval", 0.5f), ("baseDamage", 8f)),
+                    ("hitShape", (int)SkillHitShape.Turret), ("targetRange", 1f), ("hitRadius", 0.35f), ("zoneDuration", 5f),
+                    ("zoneTickInterval", 0.6f), ("baseDamage", 8f), ("maxTargets", 1), ("turretRange", 1.8f), ("turretShotSpeed", 5f),
+                    ("turretShotRange", 2.2f), ("turretShotHitRadius", 0.12f), ("turretShotVfx", "Hunt_FrostArrow"),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null)),
                     target: Effects((StatusEffectType.Slow, 0.5f, 1f))),
                 Skill("Marksman_ElecFall", "Hunt_ElecFall", 3, KitAim.Ground, Fields(
                     ("hitShape", (int)SkillHitShape.Zone), ("targetRange", 1f), ("hitRadius", 0.45f), ("zoneDuration", 3f),
-                    ("zoneTickInterval", 0.3f), ("baseDamage", 12f))),
+                    ("zoneTickInterval", 0.3f), ("baseDamage", 12f),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null))),
                 Skill("Marksman_FireSnipe", "Hunt_FireSnipe", 4, KitAim.Line, Fields(
-                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 3.5f), ("lineWidth", 0.35f), ("hitDelay", 0.3f)),
+                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 3.5f), ("lineWidth", 0.35f),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration)),
                     target: Effects((StatusEffectType.Knockback, 0.3f, 0f)))
             }
         };
@@ -168,7 +216,8 @@ public static partial class GameplayVerticalSliceSetup
         skill.Fields["manaCost"] = 0f;
         skill.Fields["playsCastAnimation"] = false;
         skill.Fields["requiresTarget"] = true;
-        skill.Fields["castDuration"] = 0.4f;
+        if (!skill.Fields.ContainsKey("castDuration"))
+            skill.Fields["castDuration"] = 0.4f;
         return skill;
     }
 
@@ -280,7 +329,14 @@ public static partial class GameplayVerticalSliceSetup
             fields["castAnimationMove"] = kit.AnimMove ?? string.Empty;
         }
 
-        if (fields.TryGetValue("hitDelay", out object delay) && System.Convert.ToSingle(delay) > 0f)
+        if (fields.TryGetValue("turretShotVfx", out object shotVfx))
+        {
+            fields.Remove("turretShotVfx");
+            fields["turretShotPrefab"] = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath((string)shotVfx));
+        }
+
+        // A kit that lists "warningPrefab" (even as null) decides it itself; otherwise a Hit Delay gets the range marker.
+        if (!fields.ContainsKey("warningPrefab") && fields.TryGetValue("hitDelay", out object delay) && System.Convert.ToSingle(delay) > 0f)
             fields["warningPrefab"] = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath("com_RangeAim_3x3"));
 
         SerializedObject serialized = new SerializedObject(skill);

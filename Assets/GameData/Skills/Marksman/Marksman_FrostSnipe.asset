@@ -31,7 +31,7 @@ MonoBehaviour:
   manaCost: 20
   cooldown: 4
   baseDamage: 30
-  castDuration: 0.5
+  castDuration: 0.67
   hitRadius: 1.25
   targetLayers:
     serializedVersion: 2
@@ -65,9 +65,15 @@ MonoBehaviour:
   zoneTickInterval: 0.5
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0
+  hitDelay: 0.5
   warningPrefab: {fileID: 0}
   autoAimRange: 0
+  turretRange: 1.8
+  turretShotSpeed: 5
+  turretShotRange: 2.2
+  turretShotHitRadius: 0.12
+  turretShotPrefab: {fileID: 0}
+  turretShotEulerAngles: {x: 0, y: 0, z: 0}
   targetEffects:
   - type: 1
     magnitude: 0.4

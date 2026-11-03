@@ -31,14 +31,14 @@ MonoBehaviour:
   manaCost: 25
   cooldown: 7
   baseDamage: 8
-  castDuration: 0.5
+  castDuration: 0.67
   hitRadius: 0.35
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitOffset: {x: 0, y: 0}
   targeting: 0
-  maxTargets: 0
+  maxTargets: 1
   damageSource: 0
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
@@ -55,19 +55,25 @@ MonoBehaviour:
   targetRange: 1
   rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
   visualDuration: 0
-  hitShape: 4
+  hitShape: 7
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5
   dashDuration: 0.2
   zoneDuration: 5
-  zoneTickInterval: 0.5
+  zoneTickInterval: 0.6
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0
+  hitDelay: 0.5
   warningPrefab: {fileID: 0}
   autoAimRange: 0
+  turretRange: 1.8
+  turretShotSpeed: 5
+  turretShotRange: 2.2
+  turretShotHitRadius: 0.12
+  turretShotPrefab: {fileID: 1709254077376921, guid: ab7ee62597c200b4bb1eed4cd9beb5fa, type: 3}
+  turretShotEulerAngles: {x: 0, y: 0, z: 0}
   targetEffects:
   - type: 1
     magnitude: 0.5

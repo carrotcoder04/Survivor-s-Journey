@@ -27,8 +27,15 @@ namespace Gameplay
         private readonly List<Projectile> _projectiles = new List<Projectile>();
         private readonly List<Chain> _chains = new List<Chain>();
         private readonly List<SkillCastContext> _shapeCasts = new List<SkillCastContext>();
+        private readonly List<PendingLaunch> _launches = new List<PendingLaunch>();
         private Collider2D[] _targetBuffer;
         private static readonly List<Collider2D> PreferredColliders = new List<Collider2D>();
+
+        /// <summary>
+        /// Server only: a turret fired a shot (skill, origin, direction). The owner of the caster replicates it so
+        /// every client draws the shot the server actually fired.
+        /// </summary>
+        public event System.Action<SkillDefinition, Vector2, Vector2> TurretShotFired;
 
         /// <summary>Enemy selected by this player (from input); single-target hits prefer it when in range.</summary>
         public CharacterVitals PreferredTarget { get; set; }
@@ -124,7 +131,8 @@ namespace Gameplay
 
         /// <summary>
         /// Spends mana and launches a piercing projectile along <paramref name="aim"/> from the shared
-        /// orbit (pivot + aim x Orbit Radius). Damage happens in <see cref="TickProjectilesAuthoritative"/>.
+        /// orbit (pivot + aim x Orbit Radius), after Hit Delay when the skill has one (the aim is fixed at cast time).
+        /// Damage happens in <see cref="TickProjectilesAuthoritative"/>.
         /// </summary>
         public bool TryLaunchProjectileAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
         {
@@ -141,18 +149,63 @@ namespace Gameplay
                 return false;
 
             Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+            float levelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel);
+            if (skill.HitDelay > 0f)
+            {
+                _launches.Add(new PendingLaunch
+                {
+                    Skill = skill,
+                    LevelMultiplier = levelMultiplier,
+                    Direction = direction,
+                    DelayLeft = skill.HitDelay
+                });
+                ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot());
+                return true;
+            }
+
+            Vector2 start = LaunchProjectile(skill, levelMultiplier, direction);
+            ApplyEffects(skill, skill.SelfEffects, vitals, start);
+            return true;
+        }
+
+        /// <returns>Where the projectile starts.</returns>
+        private Vector2 LaunchProjectile(SkillDefinition skill, float levelMultiplier, Vector2 direction)
+        {
             var projectile = new Projectile
             {
                 Skill = skill,
-                LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                LevelMultiplier = levelMultiplier,
                 Position = GetOrbitPivot() + direction * skill.OrbitRadius,
                 Direction = direction,
-                DistanceLeft = skill.ProjectileRange
+                DistanceLeft = skill.ProjectileRange,
+                Speed = skill.ProjectileSpeed,
+                HitRadius = skill.HitRadius
             };
             _projectiles.Add(projectile);
-            ApplyEffects(skill, skill.SelfEffects, vitals, projectile.Position);
             HitAlongPath(projectile);
-            return true;
+            return projectile.Position;
+        }
+
+        /// <summary>
+        /// Server, from <see cref="TurretShape"/>: fires one shot from the turret toward <paramref name="direction"/>
+        /// and announces it through <see cref="TurretShotFired"/>.
+        /// </summary>
+        public void FireTurretShot(SkillCastContext context, Vector2 direction)
+        {
+            SkillDefinition skill = context.Skill;
+            var projectile = new Projectile
+            {
+                Skill = skill,
+                LevelMultiplier = context.LevelMultiplier,
+                Position = context.HitCenter,
+                Direction = direction,
+                DistanceLeft = skill.TurretShotRange,
+                Speed = skill.TurretShotSpeed,
+                HitRadius = skill.TurretShotHitRadius
+            };
+            _projectiles.Add(projectile);
+            TurretShotFired?.Invoke(skill, context.HitCenter, direction);
+            HitAlongPath(projectile);
         }
 
         /// <summary>
@@ -213,7 +266,7 @@ namespace Gameplay
                 LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
                 Aim = direction,
                 Origin = GetOrbitPivot(),
-                HitCenter = skill.IsGroundTargeted || skill.Aimable ? GetHitCenter(skill, aim) : GetOrbitPivot() + skill.HitOffset,
+                HitCenter = GetShapeHitCenter(skill, aim),
                 DelayLeft = skill.HitDelay
             };
 
@@ -358,6 +411,14 @@ namespace Gameplay
                     if (context.DelayLeft > 0f)
                         continue;
 
+                    // The shot leaves from where the caster is now (it may have moved during Hit Delay), along the
+                    // cast-time aim. A ground-target spot stays where it was aimed.
+                    if (!context.Skill.IsGroundTargeted)
+                    {
+                        context.Origin = GetOrbitPivot();
+                        context.HitCenter = GetShapeHitCenter(context.Skill, context.Aim);
+                    }
+
                     context.Started = true;
                     shape.Begin(context);
                     if (shape.Tick(context, 0f))
@@ -375,17 +436,39 @@ namespace Gameplay
         {
             TickChains(deltaTime);
             TickShapeCasts(deltaTime);
+            TickLaunches(deltaTime);
 
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
                 Projectile projectile = _projectiles[index];
-                float step = Mathf.Min(projectile.Skill.ProjectileSpeed * deltaTime, projectile.DistanceLeft);
+                float step = Mathf.Min(projectile.Speed * deltaTime, projectile.DistanceLeft);
                 projectile.Position += projectile.Direction * step;
                 projectile.DistanceLeft -= step;
 
                 bool spent = HitAlongPath(projectile);
                 if (spent || projectile.DistanceLeft <= 0f)
                     _projectiles.RemoveAt(index);
+            }
+        }
+
+        /// <summary>Projectiles waiting for their Hit Delay; they are dropped when the caster dies meanwhile.</summary>
+        private void TickLaunches(float deltaTime)
+        {
+            for (int index = _launches.Count - 1; index >= 0; index--)
+            {
+                PendingLaunch launch = _launches[index];
+                if (vitals == null || vitals.IsDead)
+                {
+                    _launches.RemoveAt(index);
+                    continue;
+                }
+
+                launch.DelayLeft -= deltaTime;
+                if (launch.DelayLeft > 0f)
+                    continue;
+
+                _launches.RemoveAt(index);
+                LaunchProjectile(launch.Skill, launch.LevelMultiplier, launch.Direction);
             }
         }
 
@@ -428,6 +511,11 @@ namespace Gameplay
             }
         }
 
+        private Vector2 GetShapeHitCenter(SkillDefinition skill, Vector2 aim)
+        {
+            return skill.IsGroundTargeted || skill.Aimable ? GetHitCenter(skill, aim) : GetOrbitPivot() + skill.HitOffset;
+        }
+
         /// <summary>World position the skill orbit is measured from (SkillPos's parent).</summary>
         private Vector2 GetOrbitPivot()
         {
@@ -442,7 +530,7 @@ namespace Gameplay
             SkillDefinition skill = projectile.Skill;
             SkillTargetResolver.ResolveAll(
                 projectile.Position,
-                skill.HitRadius,
+                projectile.HitRadius,
                 skill.TargetLayers.value,
                 transform.root,
                 vitals,
@@ -464,7 +552,7 @@ namespace Gameplay
                     return true;
             }
 
-            return false;
+            return skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets;
         }
 
         private void OnDisable()
@@ -472,6 +560,7 @@ namespace Gameplay
             _projectiles.Clear();
             _chains.Clear();
             _shapeCasts.Clear();
+            _launches.Clear();
         }
 
         private sealed class Chain
@@ -484,6 +573,14 @@ namespace Gameplay
             public int Detonated;
         }
 
+        private sealed class PendingLaunch
+        {
+            public SkillDefinition Skill;
+            public float LevelMultiplier;
+            public Vector2 Direction;
+            public float DelayLeft;
+        }
+
         private sealed class Projectile
         {
             public SkillDefinition Skill;
@@ -491,6 +588,8 @@ namespace Gameplay
             public Vector2 Position;
             public Vector2 Direction;
             public float DistanceLeft;
+            public float Speed;
+            public float HitRadius;
             public readonly HashSet<CharacterVitals> Hit = new HashSet<CharacterVitals>();
         }
 

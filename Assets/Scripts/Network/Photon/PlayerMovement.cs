@@ -206,6 +206,11 @@ namespace Network.Photon
                 if (hit.collider == null || hit.collider.GetComponentInParent<NetworkObject>() != null)
                     continue;
 
+                // A surface we are moving away from (or already overlap and leave) never blocks, so a body pushed
+                // into a wall can always walk back out.
+                if (Vector2.Dot(hit.normal, direction) >= 0f)
+                    continue;
+
                 if (hit.distance < closest)
                 {
                     closest = hit.distance;
@@ -263,9 +268,8 @@ namespace Network.Photon
                 SkillDefinition lastCast = combat.LastCastSkill;
                 if (lastCast != null && !lastCast.PlaysCastAnimation)
                 {
-                    // Auto-aimed casts fly where the server aimed them.
-                    if (lastCast.AutoAimRange > 0f)
-                        animationController.SetSkillAim(combat.LastCastAim);
+                    // The body turns and the shot flies where the server aimed it.
+                    animationController.SetSkillAim(combat.LastCastAim);
                     animationController.PlaySkillVisualOnly(lastCast);
                 }
             }
@@ -275,7 +279,9 @@ namespace Network.Photon
             SkillDefinition presentedSkill = isCastActive ? combat.ActiveSkill : combat.PredictedSkill;
             bool autoAimed = shouldPresentSkill && presentedSkill != null && presentedSkill.AutoAimRange > 0f;
             bool aimsBody = isAiming || autoAimed || (shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable);
-            animationController.SetSkillAim(aimsBody ? (autoAimed && isCastActive ? combat.LastCastAim : combat.AimDirection) : Vector2.zero);
+            // A confirmed cast faces the aim the server used; a channel keeps following the live aim.
+            bool useCastAim = isCastActive && presentedSkill != null && !presentedSkill.Channeled;
+            animationController.SetSkillAim(aimsBody ? (useCastAim ? combat.LastCastAim : combat.AimDirection) : Vector2.zero);
             if (shouldPresentSkill && !_renderedSkillActive)
             {
                 if (isCastActive)

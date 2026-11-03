@@ -6,6 +6,14 @@ using UnityEngine;
 
 namespace Network.Photon
 {
+    /// <summary>A shot a turret skill fired on the server; clients draw it from this.</summary>
+    public struct TurretShotEvent : INetworkStruct
+    {
+        public Vector2 Origin;
+        public Vector2 Direction;
+        public int Slot;
+    }
+
     /// <summary>
     /// Authoritative basic attack + four-skill casting for one player.
     /// Combat slot 0 = basic attack, 1..4 = hero skills 1..4 (skill index = slot - 1).
@@ -21,6 +29,7 @@ namespace Network.Photon
         public const int BasicAttackSlot = 0;
         private const float PredictionWindowSeconds = 0.5f;
         private const string ClassStatSource = "hero-class";
+        private const int TurretShotCapacity = 8;
 
         [SerializeField] private HeroDefinition hero;
         [SerializeField] private CharacterSkillCaster skillCaster;
@@ -33,6 +42,13 @@ namespace Network.Photon
 
         [Networked, Capacity(SlotCount)]
         private NetworkArray<float> _cooldownDurations => default;
+
+        /// <summary>Ring of the latest turret shots; <see cref="_turretShotCount"/> says how many were ever fired.</summary>
+        [Networked, Capacity(TurretShotCapacity)]
+        private NetworkArray<TurretShotEvent> _turretShots => default;
+
+        [Networked]
+        private int _turretShotCount { get; set; }
 
         [Networked]
         private TickTimer _castTimer { get; set; }
@@ -78,6 +94,9 @@ namespace Network.Photon
         private Vector2 _localAim;
         private CharacterStatus _status;
         private bool _hasExplicitAim;
+        private SkillVisualController _visuals;
+        private int _renderedTurretShots;
+        private bool _isServerProcess;
 
         private static PlayerCombat _local;
 
@@ -128,9 +147,14 @@ namespace Network.Photon
         public override void Spawned()
         {
             CacheReferences();
+            _isServerProcess = DedicatedServerLaunchOptions.IsDedicatedServerProcess;
+            // A late joiner does not replay shots fired before it arrived.
+            _renderedTurretShots = _turretShotCount;
             bool classStatsApplied = ApplyClassStats();
             if (HasStateAuthority)
             {
+                if (skillCaster != null)
+                    skillCaster.TurretShotFired += OnTurretShotFired;
                 _activeSlot = -1;
                 _lastCastSlot = -1;
                 _aimingSlot = -1;
@@ -139,6 +163,54 @@ namespace Network.Photon
                 if (classStatsApplied)
                     characterVitals?.ResetResources();
             }
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (skillCaster != null)
+                skillCaster.TurretShotFired -= OnTurretShotFired;
+        }
+
+        /// <summary>Server: records a turret shot so every peer can draw it.</summary>
+        private void OnTurretShotFired(SkillDefinition skill, Vector2 origin, Vector2 direction)
+        {
+            int slot = -1;
+            for (int candidate = 1; candidate < SlotCount; candidate++)
+            {
+                if (GetSkill(candidate) == skill)
+                {
+                    slot = candidate;
+                    break;
+                }
+            }
+
+            if (slot < 0)
+                return;
+
+            _turretShots.Set(_turretShotCount % TurretShotCapacity, new TurretShotEvent { Origin = origin, Direction = direction, Slot = slot });
+            _turretShotCount++;
+        }
+
+        /// <summary>Every peer except a dedicated server: draws the turret shots the server fired since the last frame.</summary>
+        public override void Render()
+        {
+            int count = _turretShotCount;
+            if (_isServerProcess || count == _renderedTurretShots)
+                return;
+
+            if (_visuals == null)
+                CacheReferences();
+            if (_visuals != null)
+            {
+                // Shots older than the ring are gone; skip them instead of reading overwritten slots.
+                for (int shot = Mathf.Max(_renderedTurretShots, count - TurretShotCapacity); shot < count; shot++)
+                {
+                    TurretShotEvent fired = _turretShots[shot % TurretShotCapacity];
+                    _visuals.PlayTurretShot(GetSkill(fired.Slot), fired.Origin, fired.Direction);
+                }
+            }
+
+            _renderedTurretShots = count;
         }
 
         /// <summary>
@@ -514,6 +586,8 @@ namespace Network.Photon
                 characterStats = controller != null ? controller.Stats : GetComponentInChildren<CharacterStats>(true);
             if (characterVitals == null)
                 characterVitals = controller != null ? controller.Vitals : GetComponentInChildren<CharacterVitals>(true);
+            if (_visuals == null && controller != null)
+                _visuals = controller.SkillVisuals;
             if (progression == null)
                 progression = controller != null
                     ? controller.GetComponentInChildren<PlayerProgression>(true)
