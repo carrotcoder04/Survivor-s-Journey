@@ -31,12 +31,15 @@ namespace Gameplay.Preview
         private Transform _player;
         private PlayerAnimationController _animation;
         private SkillVisualController _visuals;
+        private Transform _skillPosition;
         private Camera _camera;
 
         private int _activeSlot = -1;
         private float _activeUntil;
         private int _aimingSlot = -1;
         private int _cancelledSlot = -1;
+        private Vector2 _dashVelocity;
+        private float _dashUntil;
 
         private void Start()
         {
@@ -53,6 +56,7 @@ namespace Gameplay.Preview
             var controller = instance.GetComponentInChildren<PlayerController>(true);
             _animation = controller != null ? controller.Animation : instance.GetComponentInChildren<PlayerAnimationController>(true);
             _visuals = controller != null ? controller.SkillVisuals : instance.GetComponentInChildren<SkillVisualController>(true);
+            _skillPosition = controller != null ? controller.SkillPosition : null;
         }
 
         private void Update()
@@ -62,7 +66,9 @@ namespace Gameplay.Preview
 
             Vector2 move = Vector2.ClampMagnitude(new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")), 1f);
             bool slowed = _activeSlot >= 0 || _aimingSlot >= 0;
-            _player.position += (Vector3)(move * moveSpeed * (slowed ? skillMoveSpeedMultiplier : 1f) * Time.deltaTime);
+            // Dash skill: the body moves along the aim instead of following input (PlayerMovement on the server).
+            Vector2 velocity = Time.time < _dashUntil ? _dashVelocity : move * moveSpeed * (slowed ? skillMoveSpeedMultiplier : 1f);
+            _player.position += (Vector3)(velocity * Time.deltaTime);
             _animation.SetMovementInput(move);
 
             if (_cancelledSlot >= 0 && !IsHeld(_cancelledSlot))
@@ -132,6 +138,9 @@ namespace Gameplay.Preview
 
         private void Cast(int slot, SkillDefinition skill, Vector2 aim, Vector2 move)
         {
+            if (skill.SummonPrefab != null)
+                SpawnPreviewSummon(skill, aim);
+
             if (!skill.PlaysCastAnimation)
             {
                 _animation.PlaySkillVisualOnly(skill);
@@ -142,6 +151,29 @@ namespace Gameplay.Preview
             _activeUntil = skill.Channeled ? float.PositiveInfinity : Time.time + skill.CastDuration;
             _animation.SetSkillAim(skill.Aimable ? aim : Vector2.zero);
             _animation.TryPlaySkillAttack(move.sqrMagnitude > 0.01f, skill);
+
+            if (skill.HitShape == SkillHitShape.Dash)
+            {
+                Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+                _dashVelocity = direction * (skill.DashDistance / skill.DashDuration);
+                _dashUntil = Time.time + skill.DashDuration;
+            }
+        }
+
+        /// <summary>
+        /// Offline there is no server to spawn the summon, so a local copy stands on the same spot the server
+        /// would use (CharacterSkillCaster: SkillPos's parent + ground offset + Hit Offset) for Summon Duration.
+        /// </summary>
+        private void SpawnPreviewSummon(SkillDefinition skill, Vector2 aim)
+        {
+            Transform pivot = _skillPosition != null && _skillPosition.parent != null ? _skillPosition.parent : _player;
+            Vector2 spot = (Vector2)pivot.position + skill.HitOffset;
+            if (skill.IsGroundTargeted)
+                spot += skill.GetGroundTargetOffset(aim);
+
+            GameObject summon = Instantiate(skill.SummonPrefab.gameObject, spot, Quaternion.identity);
+            if (skill.SummonDuration > 0f)
+                Destroy(summon, skill.SummonDuration);
         }
 
         private void UpdateActiveSkill(Vector2 aim)

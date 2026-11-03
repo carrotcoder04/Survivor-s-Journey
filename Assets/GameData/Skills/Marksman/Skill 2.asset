@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Tank_Slash
+  m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Tank_Slash
+  displayName: Marksman_BatterySum
   icon: {fileID: 0}
-  playsCastAnimation: 0
-  visualPrefab: {fileID: 1709254077376921, guid: 466a0fd91ac791f45b9cd59cdaad8e8f, type: 3}
+  playsCastAnimation: 1
+  visualPrefab: {fileID: 0}
   anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -24,53 +24,66 @@ MonoBehaviour:
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
+  releaseDelay: 0.5
+  projectileCount: 1
+  projectileSpreadAngle: 40
+  summonPrefab: {fileID: 3026594327351866799, guid: a6ff82f4375f9574dba4781c98220099, type: 3}
+  summonDuration: 8
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 0
-  cooldown: 2
-  baseDamage: 30
-  castDuration: 0.4
-  hitRadius: 0.38
+  chainRotatesWithAim: 0
+  manaCost: 25
+  cooldown: 7
+  baseDamage: 8
+  castDuration: 0.67
+  hitRadius: 0.35
   targetLayers:
     serializedVersion: 2
     m_Bits: 4294967295
   hitOffset: {x: 0, y: 0}
   targeting: 0
-  maxTargets: 0
-  damageSource: 1
-  attackPowerMultiplier: 0.8
-  useAttackSpeedAsCooldown: 1
-  requiresTarget: 1
+  maxTargets: 1
+  damageSource: 0
+  attackPowerMultiplier: 1
+  useAttackSpeedAsCooldown: 0
+  requiresTarget: 0
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
-  aimable: 0
+  aimable: 1
   aimHitDistance: 1
-  releaseToCast: 0
-  aimIndicatorPrefab: {fileID: 0}
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 4e5e036257e38ba4fb813e0c17dd4ee0, type: 3}
   aimIndicatorRadius: 1.4
+  aimIndicatorScale: 1
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
-  targetRange: 0
+  targetRange: 1
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 1
-  coneAngle: 110
+  hitShape: 0
+  coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5
   dashDuration: 0.2
-  zoneDuration: 3
-  zoneTickInterval: 0.5
+  zoneDuration: 5
+  zoneTickInterval: 0.6
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0
+  hitDelay: 0.5
   warningPrefab: {fileID: 0}
-  autoAimRange: 0.58
+  autoAimRange: 0
+  turretRange: 1.8
+  turretShotSpeed: 5
+  turretShotRange: 2.2
+  turretShotHitRadius: 0.12
+  turretShotPrefab: {fileID: 1709254077376921, guid: 5c166c70adaba2d4c86512dfdb829c42, type: 3}
+  turretShotEulerAngles: {x: 0, y: 0, z: 270}
   targetEffects: []
   selfEffects: []
-  castAnimationStand: 
-  castAnimationMove: 
+  castAnimationStand: HeroShootAttackStand
+  castAnimationMove: HeroShootAttackMove
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

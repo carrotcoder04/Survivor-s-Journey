@@ -10,13 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Tank_Charge
+  m_Name: Skill 3
   m_EditorClassIdentifier: 
-  displayName: Tank_Charge
+  displayName: Fire DragonFire
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: a1eb849714e72ab41b1945f00b76a0c4, type: 3}
-  anchor: 1
+  visualPrefab: {fileID: 1709254077376921, guid: 40f9171710921ad44b3d66814992752d, type: 3}
+  anchor: 0
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
@@ -24,18 +24,19 @@ MonoBehaviour:
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
-  chainCount: 0
+  releaseDelay: 0
+  chainCount: 10
   chainStartRadius: 0.3
-  chainSpacing: 0.18
+  chainSpacing: 0.23
   chainInterval: 0.08
   manaCost: 20
-  cooldown: 4
+  cooldown: 2
   baseDamage: 30
-  castDuration: 0.5
-  hitRadius: 0.25
+  castDuration: 0.8
+  hitRadius: 0.35
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -49,18 +50,18 @@ MonoBehaviour:
   aimable: 1
   aimHitDistance: 1
   releaseToCast: 1
-  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 5ee13fcfe28d94a45b6bc9a8b9d0a9fc, type: 3}
-  aimIndicatorRadius: 1.4
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: d7e6e1968d6f68148ae701823b727bf7, type: 3}
+  aimIndicatorRadius: 0.15
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 3
+  hitShape: 0
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
-  dashDistance: 1
-  dashDuration: 0.25
+  dashDistance: 1.5
+  dashDuration: 0.2
   zoneDuration: 3
   zoneTickInterval: 0.5
   bounceCount: 3
@@ -68,10 +69,7 @@ MonoBehaviour:
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects:
-  - type: 2
-    magnitude: 1
-    duration: 0.8
+  targetEffects: []
   selfEffects: []
   castAnimationStand: 
   castAnimationMove: 

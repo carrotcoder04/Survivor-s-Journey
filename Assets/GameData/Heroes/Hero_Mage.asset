@@ -13,9 +13,10 @@ MonoBehaviour:
   m_Name: Hero_Mage
   m_EditorClassIdentifier: 
   heroName: "Ph\xE1p S\u01B0"
-  basicAttack: {fileID: 11400000, guid: 56bf403137dd88b409f62d4ed400844d, type: 2}
+  basicAttack: {fileID: 11400000, guid: 3be1977c0c31b3f42aaa583b3d277100, type: 2}
   skills:
-  - {fileID: 11400000, guid: 94a3797965bb83a4d8883e355cf00999, type: 2}
-  - {fileID: 11400000, guid: 0a2b5709a775c7843b16b572c670de9a, type: 2}
-  - {fileID: 11400000, guid: 0d5828d50fc57ef43a9e4e6d87d919f1, type: 2}
-  - {fileID: 11400000, guid: a3d1e446bea31fe49b7c2f9b406b07f8, type: 2}
+  - {fileID: 11400000, guid: bf2a305b17e66f2498a041c46f451e8c, type: 2}
+  - {fileID: 11400000, guid: 8d8a7fae8f8d814419e4c2e74f7b45c6, type: 2}
+  - {fileID: 11400000, guid: db335641939f7df4aaba30bacfc7919c, type: 2}
+  - {fileID: 11400000, guid: 708915f8f388adb45bd64952ec150091, type: 2}
+  classStatModifiers: []

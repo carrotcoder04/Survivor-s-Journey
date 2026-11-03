@@ -10,51 +10,52 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Marksman_FireArrow
+  m_Name: Skill 4
   m_EditorClassIdentifier: 
-  displayName: Marksman_FireArrow
+  displayName: Mage FireFall
   icon: {fileID: 0}
   playsCastAnimation: 0
-  visualPrefab: {fileID: 1709254077376921, guid: ac24fd0fa8d7c2040bca680d5c961c56, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: bc1e5e925eeb062488e67699b828da0b, type: 3}
   anchor: 0
-  space: 0
+  space: 1
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
-  rotateWithFacing: 1
+  rotateWithFacing: 0
   orbitRadius: 0
-  projectileSpeed: 5
-  projectileRange: 2.5
+  projectileSpeed: 0
+  projectileRange: 6
+  releaseDelay: 0
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 0
+  manaCost: 20
   cooldown: 2
   baseDamage: 30
-  castDuration: 0.67
-  hitRadius: 0.15
+  castDuration: 1
+  hitRadius: 0.5
   targetLayers:
     serializedVersion: 2
     m_Bits: 55
   hitOffset: {x: 0, y: 0}
-  targeting: 0
-  maxTargets: 1
-  damageSource: 1
+  targeting: 1
+  maxTargets: 0
+  damageSource: 0
   attackPowerMultiplier: 1
-  useAttackSpeedAsCooldown: 1
-  requiresTarget: 1
+  useAttackSpeedAsCooldown: 0
+  requiresTarget: 0
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
-  aimable: 0
+  aimable: 1
   aimHitDistance: 1
-  releaseToCast: 0
-  aimIndicatorPrefab: {fileID: 0}
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
   aimIndicatorRadius: 1.4
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
-  targetRange: 0
-  rangeIndicatorPrefab: {fileID: 0}
-  visualDuration: 0
+  targetRange: 0.9
+  rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
+  visualDuration: 3
   hitShape: 0
   coneAngle: 90
   lineLength: 3
@@ -65,18 +66,12 @@ MonoBehaviour:
   zoneTickInterval: 0.5
   bounceCount: 3
   bounceRadius: 1.5
-  hitDelay: 0.5
+  hitDelay: 0
   warningPrefab: {fileID: 0}
-  autoAimRange: 2
-  turretRange: 1.8
-  turretShotSpeed: 5
-  turretShotRange: 2.2
-  turretShotHitRadius: 0.12
-  turretShotPrefab: {fileID: 0}
-  turretShotEulerAngles: {x: 0, y: 0, z: 0}
+  autoAimRange: 0
   targetEffects: []
   selfEffects: []
-  castAnimationStand: HeroShootAttackStand
-  castAnimationMove: HeroShootAttackMove
+  castAnimationStand: 
+  castAnimationMove: 
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

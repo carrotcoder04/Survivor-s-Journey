@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Hero1_BasicAttack
+  m_Name: Skill 1
   m_EditorClassIdentifier: 
-  displayName: 
+  displayName: Fire Blow
   icon: {fileID: 0}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 648c18d00c423dd4c88a57705936c143, type: 3}
@@ -21,14 +21,22 @@ MonoBehaviour:
   localPosition: {x: 0, y: 0, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 0}
   rotateWithFacing: 1
-  manaCost: 20
+  orbitRadius: 0
+  projectileSpeed: 0
+  projectileRange: 6
+  releaseDelay: 0
+  chainCount: 0
+  chainStartRadius: 0.3
+  chainSpacing: 0.18
+  chainInterval: 0.08
+  manaCost: 5
   cooldown: 2
-  baseDamage: 30
+  baseDamage: 10
   castDuration: 1
   hitRadius: 1.25
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -36,5 +44,34 @@ MonoBehaviour:
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
   requiresTarget: 0
+  channeled: 1
+  channelTickInterval: 0.25
+  maxChannelDuration: 0
+  aimable: 1
+  aimHitDistance: 1
+  releaseToCast: 0
+  aimIndicatorPrefab: {fileID: 0}
+  aimIndicatorRadius: 1.4
+  aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
+  targetRange: 0
+  rangeIndicatorPrefab: {fileID: 0}
+  visualDuration: 0
+  hitShape: 0
+  coneAngle: 90
+  lineLength: 3
+  lineWidth: 0.3
+  dashDistance: 1.5
+  dashDuration: 0.2
+  zoneDuration: 3
+  zoneTickInterval: 0.5
+  bounceCount: 3
+  bounceRadius: 1.5
+  hitDelay: 0
+  warningPrefab: {fileID: 0}
+  autoAimRange: 0
+  targetEffects: []
+  selfEffects: []
+  castAnimationStand: 
+  castAnimationMove: 
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

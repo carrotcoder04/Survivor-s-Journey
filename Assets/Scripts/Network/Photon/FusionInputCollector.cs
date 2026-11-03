@@ -1,13 +1,14 @@
 using Fusion;
 using Gameplay;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Network.Photon
 {
     /// <summary>
     /// Samples local Unity input and converts it to the Fusion input contract.
     /// It owns no gameplay decisions and allocates no collections per sample.
-    /// Keyboard: 1 = Skill 1, Q/2 = Skill 2, E/3 = Skill 3, R/4 = Ultimate, J = basic attack, Z / X = health / mana potion.
+    /// Keyboard: 1 = Skill 1, Q/2 = Skill 2, E/3 = Skill 3, R/4 = Ultimate, left mouse / J = basic attack, Z / X = health / mana potion.
     /// HUD buttons call <see cref="SetUiHeld"/> on pointer down/up (held while pressed).
     /// Aim: dragging from a held HUD button (<see cref="SetUiAim"/>), otherwise toward the mouse while a skill key is held.
     /// Cancel aim: releasing over the HUD cancel zone (<see cref="SetUiCancel"/>), or right mouse while a skill key is held.
@@ -96,6 +97,9 @@ namespace Network.Photon
                         _pressedSinceLastCollect[index] = true;
                 }
             }
+
+            if (Input.GetMouseButtonDown(0) && IsMouseOverWorld())
+                _pressedSinceLastCollect[(int)PlayerInputButton.BasicAttack] = true;
         }
 
         /// <summary>Local smoke-test bot input. Null in normal play.</summary>
@@ -114,6 +118,8 @@ namespace Network.Photon
                     || Time.unscaledTime < UiPressedUntil[index];
                 foreach (KeyCode key in ButtonKeys[index])
                     held |= Input.GetKey(key);
+                if (index == (int)PlayerInputButton.BasicAttack)
+                    held |= Input.GetMouseButton(0) && IsMouseOverWorld();
 
                 buttons.Set(index, held);
                 _pressedSinceLastCollect[index] = false;
@@ -167,6 +173,18 @@ namespace Network.Photon
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Left mouse = basic attack only on PC: touches (simulated as mouse) and clicks on the HUD don't count.
+        /// </summary>
+        private static bool IsMouseOverWorld()
+        {
+            if (Input.touchCount > 0)
+                return false;
+
+            EventSystem eventSystem = EventSystem.current;
+            return eventSystem == null || !eventSystem.IsPointerOverGameObject();
         }
 
         private static Vector2 GetMouseAim()

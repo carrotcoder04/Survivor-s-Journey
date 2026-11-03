@@ -18,12 +18,14 @@ public static partial class GameplayVerticalSliceSetup
 {
     private const string ClassSkillRoot = "Assets/GameData/Skills";
     private const string StatusCatalogPath = "Assets/GameData/Status/StatusEffectVisualCatalog.asset";
-    private const string LineAimTemplatePath = "Assets/Resources/Skill 2.asset";
-    private const string GroundAimTemplatePath = "Assets/Resources/Skill 4.asset";
+    private const string LineAimTemplatePath = "Assets/GameData/Skills/Hero1/Skill 2.asset";
+    private const string GroundAimTemplatePath = "Assets/GameData/Skills/Hero1/Skill 4.asset";
+    private const string BatterySumPath = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar/BatterySum.prefab";
 
     /// <summary>
     /// Seconds from the cast to the frame of the shoot clip (HeroShootAttackStand, 8 frames at 12 fps) where the hand lets go of the
-    /// bow. Shared by the basic attack and all four skills as Hit Delay: the hit, the shot and the VFX wait this long.
+    /// bow. Shared by the basic attack and all four skills: Release Delay for projectiles, Hit Delay for the rest (zone, summon);
+    /// the hit, the shot and the VFX wait this long.
     /// Change it, then run Tools/Gameplay/Apply Marksman Release Delay to push it to the existing assets.
     /// </summary>
     private const float MarksmanReleaseDelay = 0.5f;
@@ -31,10 +33,6 @@ public static partial class GameplayVerticalSliceSetup
     /// <summary>Length of the shoot clip, so the pose plays through the release and the recoil.</summary>
     private const float MarksmanCastDuration = 0.67f;
 
-    private static readonly string[] MarksmanSkillAssets =
-    {
-        "Marksman_FireArrow", "Marksman_FrostSnipe", "Marksman_FrostTrap", "Marksman_ElecFall", "Marksman_FireSnipe"
-    };
 
     private enum KitAim
     {
@@ -82,14 +80,14 @@ public static partial class GameplayVerticalSliceSetup
         FinishRun("Class kits");
     }
 
-    /// <summary>Pushes MarksmanReleaseDelay / MarksmanCastDuration to the existing Marksman skill assets.</summary>
+    /// <summary>Pushes MarksmanReleaseDelay / MarksmanCastDuration to the existing Marksman skill assets (Skill 0..4).</summary>
     [MenuItem("Tools/Gameplay/Apply Marksman Release Delay")]
     public static void ApplyMarksmanReleaseDelay()
     {
         Report.Clear();
-        foreach (string asset in MarksmanSkillAssets)
+        for (int slot = 0; slot < PlayerCombat.SlotCount; slot++)
         {
-            string path = $"{ClassSkillRoot}/Marksman/{asset}.asset";
+            string path = $"{ClassSkillRoot}/Marksman/Skill {slot}.asset";
             SkillDefinition skill = AssetDatabase.LoadAssetAtPath<SkillDefinition>(path);
             if (skill == null)
             {
@@ -98,7 +96,7 @@ public static partial class GameplayVerticalSliceSetup
             }
 
             SerializedObject serialized = new SerializedObject(skill);
-            SetProperty(serialized, "hitDelay", MarksmanReleaseDelay);
+            SetProperty(serialized, skill.IsProjectile ? "releaseDelay" : "hitDelay", MarksmanReleaseDelay);
             SetProperty(serialized, "castDuration", MarksmanCastDuration);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(skill);
@@ -119,27 +117,40 @@ public static partial class GameplayVerticalSliceSetup
             Stats = new[] { new ClassStatModifier(CharacterStatId.AttackSpeed, 1.3f), new ClassStatModifier(CharacterStatId.MaxHealth, 0.85f) },
             Skills = new[]
             {
-                Basic("Marksman_FireArrow", "Hunt_FireArrow", Fields(
+                // Neture_Arrow's sprite and Player_Marksman's SkillPos are each turned 90°, so 180 points the tip along the flight.
+                // Every Marksman skill leaves the bow at MarksmanReleaseDelay (projectiles: Release Delay, others: Hit Delay).
+                Basic("Marksman_FireArrow", "Neture_Arrow", Fields(
                     ("projectileSpeed", 5f), ("projectileRange", 2.5f), ("maxTargets", 1), ("autoAimRange", 2f), ("hitRadius", 0.15f),
-                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null))),
-                Skill("Marksman_FrostSnipe", "Hunt_FrostSnipe", 1, KitAim.Line, Fields(
-                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 2.5f), ("lineWidth", 0.3f),
-                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null)),
-                    target: Effects((StatusEffectType.Slow, 0.4f, 2f))),
-                // Frost totem: stands for 5s and, every 0.6s, the server shoots the closest enemy within 1.8 units.
-                Skill("Marksman_FrostTrap", "Hunt_FrostTrap", 2, KitAim.Ground, Fields(
-                    ("hitShape", (int)SkillHitShape.Turret), ("targetRange", 1f), ("hitRadius", 0.35f), ("zoneDuration", 5f),
-                    ("zoneTickInterval", 0.6f), ("baseDamage", 8f), ("maxTargets", 1), ("turretRange", 1.8f), ("turretShotSpeed", 5f),
-                    ("turretShotRange", 2.2f), ("turretShotHitRadius", 0.12f), ("turretShotVfx", "Hunt_FrostArrow"),
-                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null)),
-                    target: Effects((StatusEffectType.Slow, 0.5f, 1f))),
+                    ("localEulerAngles", new Vector3(0f, 0f, 180f)),
+                    ("releaseDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration))),
+                // 5 electric arrows fanned over 45°; Hunt_ElecArrow's bullet uses Local alignment so each tip follows its flight.
+                // The 45° cone indicator (about 1 unit long, apex at its pivot) is stretched to the 2.5 range.
+                Skill("Marksman_ElecFan", "Hunt_ElecArrow", 1, KitAim.Line, Fields(
+                    ("projectileSpeed", 5f), ("projectileRange", 2.5f), ("hitRadius", 0.15f), ("maxTargets", 1),
+                    ("projectileCount", 5), ("projectileSpreadAngle", 45f),
+                    ("localEulerAngles", new Vector3(0f, 0f, 180f)),
+                    ("releaseDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration),
+                    ("aimIndicatorPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath("com_aimAngle45_5block"))),
+                    ("aimIndicatorRadius", 0f), ("aimIndicatorScale", 2.5f))),
+                // Server spawns a networked BatterySum turret on the aimed spot; for 8s it shoots the closest enemy within
+                // 1.8 units every 0.6s (the server picks the target and deals the damage, clients only draw the shots).
+                Skill("Marksman_BatterySum", null, 2, KitAim.Ground, Fields(
+                    ("targetRange", 1f), ("baseDamage", 8f), ("summonDuration", 8f), ("maxTargets", 1),
+                    ("zoneTickInterval", 0.6f), ("turretRange", 1.8f), ("turretShotSpeed", 5f), ("turretShotRange", 2.2f),
+                    ("turretShotHitRadius", 0.12f), ("turretShotVfx", "Hunt_ElecArrow"),
+                    // Same tip turn as the fan arrows (180) plus SkillPos's 90, which the turret shot does not have.
+                    ("turretShotEulerAngles", new Vector3(0f, 0f, 270f)),
+                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null),
+                    ("summonPrefab", MakeNetworked(BatterySumPath, root => EnsureComponent<Summon>(root))))),
                 Skill("Marksman_ElecFall", "Hunt_ElecFall", 3, KitAim.Ground, Fields(
                     ("hitShape", (int)SkillHitShape.Zone), ("targetRange", 1f), ("hitRadius", 0.45f), ("zoneDuration", 3f),
                     ("zoneTickInterval", 0.3f), ("baseDamage", 12f),
                     ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration), ("warningPrefab", null))),
-                Skill("Marksman_FireSnipe", "Hunt_FireSnipe", 4, KitAim.Line, Fields(
-                    ("hitShape", (int)SkillHitShape.Line), ("lineLength", 3.5f), ("lineWidth", 0.35f),
-                    ("hitDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration)),
+                // Piercing phoenix; its bullet particle uses Local alignment so the head turns with the flight.
+                Skill("Marksman_FireSnipe", "Earth_Phoenix", 4, KitAim.Line, Fields(
+                    ("projectileSpeed", 5f), ("projectileRange", 4f), ("hitRadius", 0.4f), ("maxTargets", 0),
+                    ("localEulerAngles", new Vector3(0f, 0f, 180f)),
+                    ("releaseDelay", MarksmanReleaseDelay), ("castDuration", MarksmanCastDuration)),
                     target: Effects((StatusEffectType.Knockback, 0.3f, 0f)))
             }
         };
@@ -281,7 +292,8 @@ public static partial class GameplayVerticalSliceSetup
         SerializedObject serializedHero = new SerializedObject(hero);
         for (int slot = 0; slot < kit.Skills.Length; slot++)
         {
-            SkillDefinition skill = CreateKitSkill($"{folder}/{kit.Skills[slot].Asset}.asset", kit.Skills[slot], kit);
+            // Files are named by slot (Skill 0 = basic attack); the kit's Asset name stays the display name.
+            SkillDefinition skill = CreateKitSkill($"{folder}/Skill {slot}.asset", kit.Skills[slot], kit);
             SerializedProperty property = slot == 0
                 ? serializedHero.FindProperty("basicAttack")
                 : serializedHero.FindProperty("skills").GetArrayElementAtIndex(slot - 1);
@@ -318,8 +330,9 @@ public static partial class GameplayVerticalSliceSetup
         SkillDefinition skill = ScriptableObject.CreateInstance<SkillDefinition>();
         AssetDatabase.CreateAsset(skill, path);
 
-        GameObject vfx = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath(spec.Vfx));
-        if (vfx == null)
+        // No VFX = the skill shows itself another way (a summon is its own visual).
+        GameObject vfx = string.IsNullOrEmpty(spec.Vfx) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath(spec.Vfx));
+        if (vfx == null && !string.IsNullOrEmpty(spec.Vfx))
             Report.Add($"ERROR {spec.Asset}: VFX {spec.Vfx} not found.");
 
         var fields = new Dictionary<string, object>(spec.Fields) { ["displayName"] = spec.Asset, ["visualPrefab"] = vfx };
@@ -340,15 +353,17 @@ public static partial class GameplayVerticalSliceSetup
             fields["warningPrefab"] = AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath("com_RangeAim_3x3"));
 
         SerializedObject serialized = new SerializedObject(skill);
+        // Template first so a kit can override targetLayers (0 = hits nobody).
+        CopyFromTemplate(serialized, LineAimTemplatePath, "targetLayers");
         foreach (KeyValuePair<string, object> field in fields)
             SetProperty(serialized, field.Key, field.Value);
 
-        CopyFromTemplate(serialized, LineAimTemplatePath, "targetLayers");
         if (spec.Aim != KitAim.None)
         {
             SetProperty(serialized, "aimable", true);
             SetProperty(serialized, "releaseToCast", true);
-            CopyFromTemplate(serialized, spec.Aim == KitAim.Ground ? GroundAimTemplatePath : LineAimTemplatePath, "aimIndicatorPrefab");
+            if (!fields.ContainsKey("aimIndicatorPrefab"))
+                CopyFromTemplate(serialized, spec.Aim == KitAim.Ground ? GroundAimTemplatePath : LineAimTemplatePath, "aimIndicatorPrefab");
             if (spec.Aim == KitAim.Ground)
                 CopyFromTemplate(serialized, GroundAimTemplatePath, "rangeIndicatorPrefab");
         }

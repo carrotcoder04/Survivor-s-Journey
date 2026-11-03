@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
+  m_Name: Skill 1
+  m_EditorClassIdentifier: 
+  displayName: Marksman_ElecFan
+  icon: {fileID: 0}
+  playsCastAnimation: 1
+  visualPrefab: {fileID: 1709254077376921, guid: 5c166c70adaba2d4c86512dfdb829c42, type: 3}
+  anchor: 0
+  space: 0
+  localPosition: {x: 0, y: 0, z: 0}
+  localEulerAngles: {x: 0, y: 0, z: 180}
+  rotateWithFacing: 1
+  orbitRadius: 0
+  projectileSpeed: 2
+  projectileRange: 1
+  releaseDelay: 0.5
+  projectileCount: 5
+  projectileSpreadAngle: 45
+  summonPrefab: {fileID: 0}
+  summonDuration: 8
+  chainCount: 0
+  chainStartRadius: 0.3
+  chainSpacing: 0.18
+  chainInterval: 0.08
+  chainRotatesWithAim: 0
+  manaCost: 20
+  cooldown: 4
+  baseDamage: 30
+  castDuration: 0.67
+  hitRadius: 0.15
+  targetLayers:
+    serializedVersion: 2
+    m_Bits: 55
+  hitOffset: {x: 0, y: 0}
+  targeting: 0
+  maxTargets: 1
+  damageSource: 0
+  attackPowerMultiplier: 1
+  useAttackSpeedAsCooldown: 0
+  requiresTarget: 0
+  channeled: 0
+  channelTickInterval: 0.25
+  maxChannelDuration: 0
+  aimable: 1
+  aimHitDistance: 1
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: f551d936e85994a4699bef926ac8a6ca, type: 3}
+  aimIndicatorRadius: 0.15
+  aimIndicatorScale: 1
+  aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
+  targetRange: 0
+  rangeIndicatorPrefab: {fileID: 0}
+  visualDuration: 0
+  hitShape: 0
+  coneAngle: 90
+  lineLength: 2.5
+  lineWidth: 0.3
+  dashDistance: 1.5
+  dashDuration: 0.2
+  zoneDuration: 3
+  zoneTickInterval: 0.5
+  bounceCount: 3
+  bounceRadius: 1.5
+  hitDelay: 0
+  warningPrefab: {fileID: 0}
+  autoAimRange: 0
+  targetEffects: []
+  selfEffects: []
+  castAnimationStand: HeroShootAttackStand
+  castAnimationMove: HeroShootAttackMove
+  damageBonusPerLevel: 0.25
+  cooldownReductionPerLevel: 0.05

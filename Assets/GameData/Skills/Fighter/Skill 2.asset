@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
-  m_Name: Tank_Push
+  m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Tank_Push
+  displayName: Fighter_RingSlash
   icon: {fileID: 0}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: a2a3c6ea2925a9443af36c5c40e839c9, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: ee5443161d24e014788807246159a250, type: 3}
   anchor: 1
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -24,18 +24,24 @@ MonoBehaviour:
   orbitRadius: 0
   projectileSpeed: 0
   projectileRange: 6
+  releaseDelay: 0
+  projectileCount: 1
+  projectileSpreadAngle: 40
+  summonPrefab: {fileID: 0}
+  summonDuration: 8
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 30
-  cooldown: 9
-  baseDamage: 40
+  chainRotatesWithAim: 0
+  manaCost: 25
+  cooldown: 7
+  baseDamage: 35
   castDuration: 0.5
   hitRadius: 0.5
   targetLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 55
   hitOffset: {x: 0, y: 0}
   targeting: 0
   maxTargets: 0
@@ -51,6 +57,7 @@ MonoBehaviour:
   releaseToCast: 0
   aimIndicatorPrefab: {fileID: 0}
   aimIndicatorRadius: 1.4
+  aimIndicatorScale: 1
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
@@ -68,15 +75,9 @@ MonoBehaviour:
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects:
-  - type: 5
-    magnitude: 0
-    duration: 3
-  - type: 3
-    magnitude: 0.3
-    duration: 0
+  targetEffects: []
   selfEffects: []
-  castAnimationStand: 
-  castAnimationMove: 
+  castAnimationStand: Skill_Attack1
+  castAnimationMove: Skill_Attack1
   damageBonusPerLevel: 0.25
   cooldownReductionPerLevel: 0.05

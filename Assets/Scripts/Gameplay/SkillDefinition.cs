@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Fusion;
 using Gameplay.Combat;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -43,12 +44,7 @@ namespace Gameplay
         /// <summary>Hits one target, then jumps to the closest other one Bounce Count times.</summary>
         Bounce,
         /// <summary>No targets: only Self Effects.</summary>
-        Self,
-        /// <summary>
-        /// Stationary turret on the hit center for Zone Duration. Every Zone Tick Interval the server picks the closest
-        /// hostile within Turret Range and fires a projectile at it (Turret Shot Speed / Range / Hit Radius).
-        /// </summary>
-        Turret
+        Self
     }
 
     public enum SkillDamageSource
@@ -89,6 +85,18 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float projectileSpeed;
         [Tooltip("Distance the projectile flies before it disappears. Every enemy it passes (Hit Radius) is hit once.")]
         [SerializeField, Min(0.1f)] private float projectileRange = 6f;
+        [Tooltip("Seconds from the cast until the projectile leaves (the release frame of the Cast Animation). 0 = immediate.")]
+        [SerializeField, Min(0f)] private float releaseDelay;
+        [Tooltip("Projectiles fired at once, fanned evenly across Projectile Spread Angle around the aim.")]
+        [SerializeField, Min(1)] private int projectileCount = 1;
+        [Tooltip("Total fan angle in degrees between the outermost projectiles.")]
+        [SerializeField, Range(0f, 360f)] private float projectileSpreadAngle = 40f;
+
+        [Header("Summon")]
+        [Tooltip("Networked object (with a Summon component) the server spawns on the hit center, owned by the caster. Leave Visual Prefab empty: the summon is its own visual.")]
+        [SerializeField] private NetworkObject summonPrefab;
+        [Tooltip("Seconds the summon stays before the server despawns it. 0 = until the match ends.")]
+        [SerializeField, Min(0f)] private float summonDuration = 8f;
 
         [Header("Chain (explosions along the aim)")]
         [Tooltip("Explosions placed one after another along the aim, each a separate hit (Hit Radius). 0 or 1 = no chain. " +
@@ -100,6 +108,8 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float chainSpacing = 0.18f;
         [Tooltip("Seconds between two consecutive explosions.")]
         [SerializeField, Min(0f)] private float chainInterval = 0.08f;
+        [Tooltip("On: each explosion turns with the aim (e.g. slashes). Off: keeps the prefab's authored orientation (e.g. falling bolts).")]
+        [SerializeField] private bool chainRotatesWithAim;
 
         [Header("Gameplay")]
         [Tooltip("Mana consumed each time the skill is cast.")]
@@ -145,6 +155,8 @@ namespace Gameplay
         [SerializeField] private GameObject aimIndicatorPrefab;
         [Tooltip("Distance from the shared orbit center to the aim indicator's pivot.")]
         [SerializeField, Min(0f)] private float aimIndicatorRadius = 1.4f;
+        [Tooltip("Scale of the aim indicator, e.g. to stretch a cone to the projectile's range.")]
+        [SerializeField, Min(0.01f)] private float aimIndicatorScale = 1f;
         [Tooltip("Extra rotation of the indicator; the indicator is turned so its local +X follows the aim before this is applied.")]
         [SerializeField] private Vector3 aimIndicatorEulerAngles = new Vector3(0f, 0f, -90f);
 
@@ -171,23 +183,23 @@ namespace Gameplay
         [SerializeField, Min(0f)] private float dashDistance = 1.5f;
         [Tooltip("Dash: seconds the dash lasts.")]
         [SerializeField, Min(0.01f)] private float dashDuration = 0.2f;
-        [Tooltip("Zone / Turret: seconds the area (turret) stays.")]
+        [Tooltip("Zone: seconds the area stays.")]
         [SerializeField, Min(0.01f)] private float zoneDuration = 3f;
-        [Tooltip("Zone: seconds between two hits. Turret: seconds between two shots.")]
+        [Tooltip("Zone: seconds between two hits. Turret summon: seconds between two shots.")]
         [SerializeField, Min(0.05f)] private float zoneTickInterval = 0.5f;
         [Tooltip("Bounce: jumps after the first target.")]
         [SerializeField, Min(0)] private int bounceCount = 3;
         [Tooltip("Bounce: max distance of each jump.")]
         [SerializeField, Min(0.01f)] private float bounceRadius = 1.5f;
-        [Tooltip("Seconds between the cast and the hit (hit shapes and projectiles; the VFX waits too). 0 = immediate. " +
-                 "Time the hit to the frame of the cast animation where the shot leaves the hand.")]
+        [Tooltip("Seconds between the cast and the hit (hit shapes and summons; the VFX waits too). 0 = immediate. " +
+                 "Projectiles use Release Delay instead. Time it to the frame of the cast animation where the shot leaves the hand.")]
         [SerializeField, Min(0f)] private float hitDelay;
         [Tooltip("Shown on the hit spot during Hit Delay (optional).")]
         [SerializeField] private GameObject warningPrefab;
         [Tooltip("> 0: without an explicit aim, aim at the selected / closest enemy within this range.")]
         [SerializeField, Min(0f)] private float autoAimRange;
 
-        [Header("Turret (Hit Shape = Turret)")]
+        [Header("Turret (summon that shoots; needs Summon Prefab)")]
         [Tooltip("Radius around the turret in which it looks for the closest hostile to shoot.")]
         [SerializeField, Min(0.1f)] private float turretRange = 1.8f;
         [Tooltip("World units per second of each shot.")]
@@ -243,14 +255,27 @@ namespace Gameplay
         public float ProjectileRange => Mathf.Max(0.1f, projectileRange);
         public bool IsProjectile => projectileSpeed > 0f;
         public float ProjectileLifetime => IsProjectile ? ProjectileRange / ProjectileSpeed : 0f;
+        public float ReleaseDelay => IsProjectile ? Mathf.Max(0f, releaseDelay) : 0f;
+        public int ProjectileCount => Mathf.Max(1, projectileCount);
+
+        /// <summary>Degrees projectile <paramref name="index"/> turns from the aim (fanned evenly, centered).</summary>
+        public float GetProjectileAngleOffset(int index)
+        {
+            int count = ProjectileCount;
+            return count > 1 ? -projectileSpreadAngle * 0.5f + projectileSpreadAngle * index / (count - 1) : 0f;
+        }
+        public NetworkObject SummonPrefab => summonPrefab;
+        public float SummonDuration => Mathf.Max(0f, summonDuration);
         public bool IsChain => chainCount > 1;
         public int ChainCount => Mathf.Max(0, chainCount);
         public float ChainStartRadius => Mathf.Max(0f, chainStartRadius);
         public float ChainSpacing => Mathf.Max(0f, chainSpacing);
         public float ChainInterval => Mathf.Max(0f, chainInterval);
+        public bool ChainRotatesWithAim => chainRotatesWithAim;
         public bool ReleaseToCast => releaseToCast;
         public GameObject AimIndicatorPrefab => aimIndicatorPrefab;
         public float AimIndicatorRadius => Mathf.Max(0f, aimIndicatorRadius);
+        public float AimIndicatorScale => Mathf.Max(0.01f, aimIndicatorScale);
         public Vector3 AimIndicatorEulerAngles => aimIndicatorEulerAngles;
         public bool IsGroundTargeted => targetRange > 0f;
         public float TargetRange => Mathf.Max(0f, targetRange);
@@ -277,7 +302,6 @@ namespace Gameplay
         public float HitDelay => Mathf.Max(0f, hitDelay);
         public GameObject WarningPrefab => warningPrefab;
         public float AutoAimRange => Mathf.Max(0f, autoAimRange);
-        public bool IsTurret => hitShape == SkillHitShape.Turret;
         public float TurretRange => Mathf.Max(0.1f, turretRange);
         public float TurretShotSpeed => Mathf.Max(0.1f, turretShotSpeed);
         public float TurretShotRange => Mathf.Max(0.1f, turretShotRange);

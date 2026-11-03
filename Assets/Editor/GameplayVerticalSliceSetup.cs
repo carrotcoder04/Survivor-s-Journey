@@ -19,7 +19,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Idempotent setup for the co-op vertical slice. It reuses existing assets only:
 /// - enemy / loot art prefabs under Assets/Clone get NetworkObject + gameplay components in place,
-/// - Hero 1 keeps Fire Blow (Resources/Skill 1.asset) as Skill 1 and existing VFX prefabs for the rest,
+/// - Hero 1 keeps Fire Blow (Skills/Hero1/Skill 1.asset) as Skill 1 and existing VFX prefabs for the rest,
 /// - the HUD is wired onto the existing Multiplayer scene and SkillButton prefabs.
 /// All numbers it writes are TEMPORARY balancing placeholders (see Documentation/ProjectStatus.md).
 /// Run from the menu or batchmode: -executeMethod GameplayVerticalSliceSetup.RunBatch
@@ -27,6 +27,8 @@ using UnityEngine.UI;
 public static partial class GameplayVerticalSliceSetup
 {
     private const string DataRoot = "Assets/GameData";
+    // Each hero keeps its skills in Skills/<Hero>/ named by slot: Skill 0 = basic attack, Skill 1..4.
+    private const string Hero1SkillRoot = DataRoot + "/Skills/Hero1";
     private const string AvatarRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/avatar";
     private const string ItemRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/item";
     private const string EffectRoot = "Assets/Clone/PhysicsMaterial2D/Resources/prefabs/effects";
@@ -188,14 +190,14 @@ public static partial class GameplayVerticalSliceSetup
 
     private static HeroDefinition SetupHero()
     {
-        SkillDefinition fireBlow = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Resources/Skill 1.asset");
+        SkillDefinition fireBlow = AssetDatabase.LoadAssetAtPath<SkillDefinition>($"{Hero1SkillRoot}/Skill 1.asset");
         if (fireBlow == null)
-            Report.Add("ERROR Resources/Skill 1.asset (Fire Blow) is missing.");
+            Report.Add("ERROR Hero1/Skill 1.asset (Fire Blow) is missing.");
         else
             SetSkillFields(fireBlow, new Dictionary<string, object> { ["displayName"] = "Fire Blow" });
 
-        // Skill_Slash.asset already existed (unused); it becomes Skill 2. Its 5s cast was not usable.
-        SkillDefinition slash = AssetDatabase.LoadAssetAtPath<SkillDefinition>("Assets/Skills/Skill_Slash.asset");
+        // Hero1_Slash.asset already existed (unused); it becomes Skill 2. Its 5s cast was not usable.
+        SkillDefinition slash = AssetDatabase.LoadAssetAtPath<SkillDefinition>($"{Hero1SkillRoot}/Hero1_Slash.asset");
         if (slash != null)
         {
             SetSkillFields(slash, new Dictionary<string, object>
@@ -211,7 +213,7 @@ public static partial class GameplayVerticalSliceSetup
             });
         }
 
-        SkillDefinition basic = CreateOrLoadSkill("Hero1_BasicAttack", EffectPath("FireHit_Melee"), new Dictionary<string, object>
+        SkillDefinition basic = CreateOrLoadSkill("Skill 0",EffectPath("FireHit_Melee"), new Dictionary<string, object>
         {
             ["displayName"] = "Đánh thường",
             ["playsCastAnimation"] = false,
@@ -264,13 +266,13 @@ public static partial class GameplayVerticalSliceSetup
         skills.GetArrayElementAtIndex(3).objectReferenceValue = ultimate;
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(hero);
-        Report.Add("Hero1: basic=FireHit_Melee VFX, S1=Fire Blow (Skill 1.asset), S2=Skill_Slash.asset, S3=BSlime_fireExplo_6x6, S4=BSlime_fireExplo_8x8.");
+        Report.Add("Hero1: basic=FireHit_Melee VFX, S1=Fire Blow (Hero1/Skill 1.asset), S2=Hero1_Slash.asset, S3=BSlime_fireExplo_6x6, S4=BSlime_fireExplo_8x8.");
         return hero;
     }
 
     private static SkillDefinition CreateOrLoadSkill(string assetName, string visualPrefabPath, Dictionary<string, object> fields)
     {
-        string path = $"{DataRoot}/Skills/{assetName}.asset";
+        string path = $"{Hero1SkillRoot}/{assetName}.asset";
         bool existed = File.Exists(path);
         SkillDefinition skill = LoadOrCreate<SkillDefinition>(path);
         GameObject visual = AssetDatabase.LoadAssetAtPath<GameObject>(visualPrefabPath);
@@ -1046,9 +1048,10 @@ public static partial class GameplayVerticalSliceSetup
                 removed += GameObjectUtility.RemoveMonoBehavioursWithMissingScript(child.gameObject);
 
             EnsureComponent<NetworkObject>(root);
-            if (root.GetComponent<LootDrop>() == null && !prefabPath.StartsWith(ItemRoot))
-                EnsureComponent<NetworkTransform>(root);
             configure(root);
+            // Loot and summons stay put and send their position once; everything else moves.
+            if (root.GetComponent<LootDrop>() == null && root.GetComponent<Summon>() == null && !prefabPath.StartsWith(ItemRoot))
+                EnsureComponent<NetworkTransform>(root);
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             if (removed > 0)
                 Report.Add($"{Path.GetFileName(prefabPath)}: removed {removed} missing-script component(s).");
@@ -1148,6 +1151,12 @@ public static partial class GameplayVerticalSliceSetup
                 break;
             case SerializedPropertyType.String:
                 property.stringValue = (string)value;
+                break;
+            case SerializedPropertyType.Vector3:
+                property.vector3Value = (Vector3)value;
+                break;
+            case SerializedPropertyType.LayerMask:
+                property.intValue = System.Convert.ToInt32(value);
                 break;
             default:
                 Report.Add($"WARN unsupported property type for '{name}'.");

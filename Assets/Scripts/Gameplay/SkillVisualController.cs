@@ -27,6 +27,7 @@ namespace Gameplay
         private readonly List<FlyingVisual> _projectiles = new();
         private readonly List<PendingChain> _chains = new();
         private readonly List<DelayedVisual> _delayed = new();
+        private readonly List<PendingRelease> _releases = new();
         private readonly Dictionary<GameObject, List<PooledVisual>> _prefabPool = new();
         private readonly Dictionary<GameObject, GameObject> _aimIndicators = new();
         private PooledVisual _activeVisual;
@@ -81,6 +82,7 @@ namespace Gameplay
         {
             UpdateChains();
             UpdateDelayed();
+            UpdateReleases();
 
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
@@ -122,13 +124,9 @@ namespace Gameplay
                 return false;
 
             // Hit Delay: the optional warning marks the spot first, the skill's own visual follows when the hit lands.
-            if (definition.HitDelay > 0f)
-            {
-                if (definition.UsesHitShape)
-                    return PlayWithWarning(definition, facingLeft);
-                if (definition.IsProjectile)
-                    return DelayProjectile(definition, facingLeft);
-            }
+            // Projectiles wait for Release Delay on their own (PlayNow).
+            if (definition.HitDelay > 0f && definition.UsesHitShape)
+                return PlayWithWarning(definition, facingLeft);
 
             return PlayNow(definition, facingLeft);
         }
@@ -137,12 +135,20 @@ namespace Gameplay
         {
             // Projectiles fly on their own and keep the current aim, so they neither stop the
             // active visual nor reset SkillPos to the facing pose.
+            if (definition.IsProjectile && definition.ReleaseDelay > 0f)
+            {
+                // Keeps the cast-time aim: the aim resets to the facing once a basic attack's cast is presented.
+                _releases.Add(new PendingRelease(definition, facingLeft, _orbitAngle, Time.time + definition.ReleaseDelay));
+                return true;
+            }
             if (definition.IsProjectile)
                 return PlayProjectile(definition, facingLeft, _orbitAngle);
             if (definition.IsChain)
                 return PlayChain(definition);
             if (definition.IsGroundTargeted && CanOrbit)
                 return PlayGroundTarget(definition);
+            if (definition.HitShape == SkillHitShape.Dash)
+                return PlayDashTrail(definition);
 
             StopSkillVisual();
             SetFacing(facingLeft);
@@ -176,14 +182,15 @@ namespace Gameplay
             return true;
         }
 
-        /// <summary>The projectile leaves after Hit Delay, along the aim of the cast (the server fixed it then too).</summary>
-        private bool DelayProjectile(SkillDefinition definition, bool facingLeft)
+        /// <summary>Projectile Count visuals fanned around <paramref name="angle"/>, matching the server's directions.</summary>
+        private bool PlayProjectile(SkillDefinition definition, bool facingLeft, float angle)
         {
-            _delayed.Add(DelayedVisual.ForProjectile(definition, facingLeft, _orbitAngle, Time.time + definition.HitDelay));
+            for (int index = 0; index < definition.ProjectileCount; index++)
+                LaunchProjectile(definition, facingLeft, angle + definition.GetProjectileAngleOffset(index));
             return true;
         }
 
-        private bool PlayProjectile(SkillDefinition definition, bool facingLeft, float orbitAngle)
+        private void LaunchProjectile(SkillDefinition definition, bool facingLeft, float angle)
         {
             Vector3 worldPosition;
             Quaternion worldRotation;
@@ -191,7 +198,7 @@ namespace Gameplay
             if (definition.Anchor == SkillVisualAnchor.SkillPosition && CanOrbit)
             {
                 float radius = definition.OrbitRadius > 0f ? definition.OrbitRadius : _orbitRadius;
-                GetOrbitPose(orbitAngle, radius, out worldPosition, out Quaternion turn);
+                GetOrbitPose(angle, radius, out worldPosition, out Quaternion turn);
                 worldRotation = turn * _skillPositionBaseLocalRotation * Quaternion.Euler(definition.LocalEulerAngles);
                 worldPosition += worldRotation * definition.LocalPosition;
                 forward = turn * Vector3.right;
@@ -213,7 +220,6 @@ namespace Gameplay
                 visual,
                 forward * definition.ProjectileSpeed,
                 Time.time + definition.ProjectileLifetime));
-            return true;
         }
 
         /// <summary>
@@ -248,9 +254,28 @@ namespace Gameplay
             visual.Play();
 
             float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
-            // A zone (or turret) stays for as long as it keeps hitting (shooting).
-            if (definition.HitShape == SkillHitShape.Zone || definition.IsTurret)
+            // A zone stays for as long as it keeps hitting.
+            if (definition.HitShape == SkillHitShape.Zone)
                 duration = Mathf.Max(duration, definition.ZoneDuration);
+            _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
+            return true;
+        }
+
+        /// <summary>
+        /// Dash: the visual stays in the world over the dash path (centered on it, turned along the cast-time aim)
+        /// instead of following the player, so it is left behind as the trail. Local Position is along the aim.
+        /// </summary>
+        private bool PlayDashTrail(SkillDefinition definition)
+        {
+            Quaternion turn = Quaternion.Euler(0f, 0f, _orbitAngle);
+            Vector3 center = transform.position + turn * (Vector3.right * definition.DashDistance * 0.5f + definition.LocalPosition);
+
+            PooledVisual visual = GetAvailableVisual(definition);
+            visual.GameObject.transform.SetParent(null, true);
+            visual.GameObject.transform.SetPositionAndRotation(center, turn * Quaternion.Euler(definition.LocalEulerAngles));
+            visual.Play();
+
+            float duration = definition.VisualDuration > 0f ? definition.VisualDuration : visual.Lifetime;
             _projectiles.Add(new FlyingVisual(visual, Vector3.zero, Time.time + duration));
             return true;
         }
@@ -343,12 +368,23 @@ namespace Gameplay
                     continue;
 
                 _delayed.RemoveAt(index);
-                if (delayed.Projectile)
-                    PlayProjectile(delayed.Skill, delayed.FacingLeft, delayed.OrbitAngle);
-                else if (delayed.Ground)
+                if (delayed.Ground)
                     PlayGroundTargetAt(delayed.Skill, delayed.Spot);
                 else
                     PlayFromAnchor(delayed.Skill, delayed.FacingLeft);
+            }
+        }
+
+        private void UpdateReleases()
+        {
+            for (int index = _releases.Count - 1; index >= 0; index--)
+            {
+                PendingRelease release = _releases[index];
+                if (Time.time < release.PlayAt)
+                    continue;
+
+                _releases.RemoveAt(index);
+                PlayProjectile(release.Skill, release.FacingLeft, release.Angle);
             }
         }
 
@@ -411,10 +447,12 @@ namespace Gameplay
                 while (chain.Detonated < skill.ChainCount
                     && Time.time >= chain.StartTime + chain.Detonated * skill.ChainInterval)
                 {
-                    // Only the position follows the aim: explosions keep the prefab's authored orientation
-                    // (plus Local Euler Angles) so every direction looks the same.
+                    // By default only the position follows the aim: explosions keep the prefab's authored
+                    // orientation (plus Local Euler Angles). Chain Rotates With Aim turns them with the aim too.
                     float distance = skill.ChainStartRadius + chain.Detonated * skill.ChainSpacing;
                     Quaternion rotation = Quaternion.Euler(skill.LocalEulerAngles);
+                    if (skill.ChainRotatesWithAim)
+                        rotation = chain.Turn * rotation;
                     Vector3 position = chain.Origin + chain.Turn * Vector3.right * distance + skill.LocalPosition;
 
                     PooledVisual visual = GetAvailableVisual(skill);
@@ -462,6 +500,8 @@ namespace Gameplay
             float angle = aim.sqrMagnitude > 0.0001f ? Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg : _orbitAngle;
             GetOrbitPose(angle, skill.AimIndicatorRadius, out Vector3 position, out Quaternion turn);
             indicator.transform.SetPositionAndRotation(position, turn * Quaternion.Euler(skill.AimIndicatorEulerAngles));
+            // Indicators are pooled per prefab, so every show sets the scale of the skill using it.
+            indicator.transform.localScale = Vector3.one * skill.AimIndicatorScale;
         }
 
         public void HideAimIndicator()
@@ -624,6 +664,7 @@ namespace Gameplay
 
             _chains.Clear();
             _delayed.Clear();
+            _releases.Clear();
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
                 if (_projectiles[index].Visual.GameObject != null)
@@ -707,9 +748,7 @@ namespace Gameplay
             public readonly Vector3 Spot;
             public readonly Quaternion Rotation;
             public readonly float PlayAt;
-            public readonly bool Projectile;
             public readonly bool FacingLeft;
-            public readonly float OrbitAngle;
 
             public DelayedVisual(SkillDefinition skill, bool ground, Vector3 spot, Quaternion rotation, float playAt)
             {
@@ -718,32 +757,40 @@ namespace Gameplay
                 Spot = spot;
                 Rotation = rotation;
                 PlayAt = playAt;
-                Projectile = false;
                 FacingLeft = false;
-                OrbitAngle = 0f;
             }
 
-            private DelayedVisual(SkillDefinition skill, bool facingLeft, float orbitAngle, float playAt, bool projectile = true)
+            private DelayedVisual(SkillDefinition skill, bool facingLeft, float playAt)
             {
                 Skill = skill;
                 Ground = false;
                 Spot = Vector3.zero;
                 Rotation = Quaternion.identity;
                 PlayAt = playAt;
-                Projectile = projectile;
                 FacingLeft = facingLeft;
-                OrbitAngle = orbitAngle;
             }
 
             /// <summary>Non-ground visual whose pose is taken from its anchor when it plays.</summary>
             public static DelayedVisual FollowingCaster(SkillDefinition skill, bool facingLeft, float playAt)
             {
-                return new DelayedVisual(skill, facingLeft, 0f, playAt, false);
+                return new DelayedVisual(skill, facingLeft, playAt);
             }
+        }
 
-            public static DelayedVisual ForProjectile(SkillDefinition skill, bool facingLeft, float orbitAngle, float playAt)
+        /// <summary>A projectile waiting for its Release Delay (the animation's release frame).</summary>
+        private readonly struct PendingRelease
+        {
+            public readonly SkillDefinition Skill;
+            public readonly bool FacingLeft;
+            public readonly float Angle;
+            public readonly float PlayAt;
+
+            public PendingRelease(SkillDefinition skill, bool facingLeft, float angle, float playAt)
             {
-                return new DelayedVisual(skill, facingLeft, orbitAngle, playAt);
+                Skill = skill;
+                FacingLeft = facingLeft;
+                Angle = angle;
+                PlayAt = playAt;
             }
         }
 

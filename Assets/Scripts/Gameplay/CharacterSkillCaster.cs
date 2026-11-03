@@ -27,7 +27,8 @@ namespace Gameplay
         private readonly List<Projectile> _projectiles = new List<Projectile>();
         private readonly List<Chain> _chains = new List<Chain>();
         private readonly List<SkillCastContext> _shapeCasts = new List<SkillCastContext>();
-        private readonly List<PendingLaunch> _launches = new List<PendingLaunch>();
+        private readonly List<CharacterVitals> _turretTargets = new List<CharacterVitals>();
+        private readonly List<PendingSummon> _summons = new List<PendingSummon>();
         private Collider2D[] _targetBuffer;
         private static readonly List<Collider2D> PreferredColliders = new List<Collider2D>();
 
@@ -125,14 +126,57 @@ namespace Gameplay
             }
 
             ApplyEffects(skill, skill.SelfEffects, vitals, center);
+            if (skill.SummonPrefab != null)
+            {
+                // The summon lands at the release frame (Hit Delay), on the spot aimed at cast time.
+                if (skill.HitDelay > 0f)
+                    _summons.Add(new PendingSummon { Skill = skill, LevelMultiplier = levelMultiplier, Position = center, DelayLeft = skill.HitDelay });
+                else
+                    SpawnSummon(skill, levelMultiplier, center);
+            }
             result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
         }
 
         /// <summary>
-        /// Spends mana and launches a piercing projectile along <paramref name="aim"/> from the shared
-        /// orbit (pivot + aim x Orbit Radius), after Hit Delay when the skill has one (the aim is fixed at cast time).
-        /// Damage happens in <see cref="TickProjectilesAuthoritative"/>.
+        /// Server: leaves the skill's summon on <paramref name="position"/>, owned by this caster's player. A summon with a
+        /// Turret Shot Prefab shoots for this caster (see <see cref="TryFireTurretShot"/>).
+        /// </summary>
+        private void SpawnSummon(SkillDefinition skill, float levelMultiplier, Vector2 position)
+        {
+            NetworkRunner runner = _networkObject != null ? _networkObject.Runner : null;
+            if (runner == null)
+                return;
+
+            float lifetime = skill.SummonDuration;
+            runner.Spawn(skill.SummonPrefab, position, Quaternion.identity, _networkObject.InputAuthority,
+                (_, created) => created.GetComponent<Summon>()?.ServerInitialize(position, lifetime, this, skill, levelMultiplier));
+        }
+
+        /// <summary>Summons waiting for Hit Delay; dropped when the caster dies meanwhile.</summary>
+        private void TickSummons(float deltaTime)
+        {
+            for (int index = _summons.Count - 1; index >= 0; index--)
+            {
+                PendingSummon summon = _summons[index];
+                if (vitals == null || vitals.IsDead)
+                {
+                    _summons.RemoveAt(index);
+                    continue;
+                }
+
+                summon.DelayLeft -= deltaTime;
+                if (summon.DelayLeft > 0f)
+                    continue;
+
+                _summons.RemoveAt(index);
+                SpawnSummon(summon.Skill, summon.LevelMultiplier, summon.Position);
+            }
+        }
+
+        /// <summary>
+        /// Spends mana and launches Projectile Count piercing projectiles along <paramref name="aim"/> from the shared
+        /// orbit (pivot + aim x Orbit Radius). Damage happens in <see cref="TickProjectilesAuthoritative"/>.
         /// </summary>
         public bool TryLaunchProjectileAuthoritative(SkillDefinition skill, int skillLevel, Vector2 aim)
         {
@@ -148,64 +192,75 @@ namespace Gameplay
             if (!vitals.TrySpendMana(GetManaCost(skill)))
                 return false;
 
-            Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
-            float levelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel);
-            if (skill.HitDelay > 0f)
+            Vector2 aimDirection = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+            ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot() + aimDirection * skill.OrbitRadius);
+            // Projectile Count > 1 fans them evenly around the aim; each one hits on its own.
+            for (int index = 0; index < skill.ProjectileCount; index++)
             {
-                _launches.Add(new PendingLaunch
+                Vector2 direction = Quaternion.Euler(0f, 0f, skill.GetProjectileAngleOffset(index)) * aimDirection;
+                var projectile = new Projectile
                 {
                     Skill = skill,
-                    LevelMultiplier = levelMultiplier,
+                    LevelMultiplier = skill.GetDamageMultiplierForLevel(skillLevel),
+                    Position = GetOrbitPivot() + direction * skill.OrbitRadius,
                     Direction = direction,
-                    DelayLeft = skill.HitDelay
-                });
-                ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot());
-                return true;
+                    DistanceLeft = skill.ProjectileRange,
+                    Speed = skill.ProjectileSpeed,
+                    HitRadius = skill.HitRadius,
+                    ReleaseLeft = skill.ReleaseDelay
+                };
+                _projectiles.Add(projectile);
+                if (projectile.ReleaseLeft <= 0f)
+                    HitAlongPath(projectile);
             }
 
-            Vector2 start = LaunchProjectile(skill, levelMultiplier, direction);
-            ApplyEffects(skill, skill.SelfEffects, vitals, start);
             return true;
         }
 
-        /// <returns>Where the projectile starts.</returns>
-        private Vector2 LaunchProjectile(SkillDefinition skill, float levelMultiplier, Vector2 direction)
+        /// <summary>
+        /// Server, from a turret summon (<see cref="Network.Photon.Summon"/>): shoots the closest hostile within Turret Range of
+        /// <paramref name="origin"/> and announces the shot through <see cref="TurretShotFired"/> so every peer draws it.
+        /// </summary>
+        /// <returns>False when nobody is in range (nothing fired).</returns>
+        public bool TryFireTurretShot(SkillDefinition skill, float levelMultiplier, Vector2 origin)
         {
+            CacheReferences();
+            EnsureTargetBuffer();
+            if (skill == null || vitals == null || (_networkObject != null && !_networkObject.HasStateAuthority))
+                return false;
+
+            CollectTargets(skill, origin, skill.TurretRange, _turretTargets);
+            CharacterVitals closest = null;
+            float bestSqrDistance = float.PositiveInfinity;
+            foreach (CharacterVitals target in _turretTargets)
+            {
+                float sqrDistance = ((Vector2)target.transform.position - origin).sqrMagnitude;
+                if (sqrDistance < bestSqrDistance)
+                {
+                    bestSqrDistance = sqrDistance;
+                    closest = target;
+                }
+            }
+
+            if (closest == null)
+                return false;
+
+            Vector2 offset = (Vector2)closest.transform.position - origin;
+            Vector2 direction = offset.sqrMagnitude > 0.0001f ? offset.normalized : Vector2.right;
             var projectile = new Projectile
             {
                 Skill = skill,
                 LevelMultiplier = levelMultiplier,
-                Position = GetOrbitPivot() + direction * skill.OrbitRadius,
-                Direction = direction,
-                DistanceLeft = skill.ProjectileRange,
-                Speed = skill.ProjectileSpeed,
-                HitRadius = skill.HitRadius
-            };
-            _projectiles.Add(projectile);
-            HitAlongPath(projectile);
-            return projectile.Position;
-        }
-
-        /// <summary>
-        /// Server, from <see cref="TurretShape"/>: fires one shot from the turret toward <paramref name="direction"/>
-        /// and announces it through <see cref="TurretShotFired"/>.
-        /// </summary>
-        public void FireTurretShot(SkillCastContext context, Vector2 direction)
-        {
-            SkillDefinition skill = context.Skill;
-            var projectile = new Projectile
-            {
-                Skill = skill,
-                LevelMultiplier = context.LevelMultiplier,
-                Position = context.HitCenter,
+                Position = origin,
                 Direction = direction,
                 DistanceLeft = skill.TurretShotRange,
                 Speed = skill.TurretShotSpeed,
                 HitRadius = skill.TurretShotHitRadius
             };
             _projectiles.Add(projectile);
-            TurretShotFired?.Invoke(skill, context.HitCenter, direction);
+            TurretShotFired?.Invoke(skill, origin, direction);
             HitAlongPath(projectile);
+            return true;
         }
 
         /// <summary>
@@ -436,11 +491,30 @@ namespace Gameplay
         {
             TickChains(deltaTime);
             TickShapeCasts(deltaTime);
-            TickLaunches(deltaTime);
+            TickSummons(deltaTime);
 
             for (int index = _projectiles.Count - 1; index >= 0; index--)
             {
                 Projectile projectile = _projectiles[index];
+                if (projectile.ReleaseLeft > 0f)
+                {
+                    // Still on the bow: it leaves from where the caster stands at the release frame.
+                    projectile.ReleaseLeft -= deltaTime;
+                    if (projectile.ReleaseLeft > 0f)
+                        continue;
+
+                    if (vitals == null || vitals.IsDead)
+                    {
+                        _projectiles.RemoveAt(index);
+                        continue;
+                    }
+
+                    projectile.Position = GetOrbitPivot() + projectile.Direction * projectile.Skill.OrbitRadius;
+                    if (HitAlongPath(projectile))
+                        _projectiles.RemoveAt(index);
+                    continue;
+                }
+
                 float step = Mathf.Min(projectile.Speed * deltaTime, projectile.DistanceLeft);
                 projectile.Position += projectile.Direction * step;
                 projectile.DistanceLeft -= step;
@@ -448,27 +522,6 @@ namespace Gameplay
                 bool spent = HitAlongPath(projectile);
                 if (spent || projectile.DistanceLeft <= 0f)
                     _projectiles.RemoveAt(index);
-            }
-        }
-
-        /// <summary>Projectiles waiting for their Hit Delay; they are dropped when the caster dies meanwhile.</summary>
-        private void TickLaunches(float deltaTime)
-        {
-            for (int index = _launches.Count - 1; index >= 0; index--)
-            {
-                PendingLaunch launch = _launches[index];
-                if (vitals == null || vitals.IsDead)
-                {
-                    _launches.RemoveAt(index);
-                    continue;
-                }
-
-                launch.DelayLeft -= deltaTime;
-                if (launch.DelayLeft > 0f)
-                    continue;
-
-                _launches.RemoveAt(index);
-                LaunchProjectile(launch.Skill, launch.LevelMultiplier, launch.Direction);
             }
         }
 
@@ -560,7 +613,7 @@ namespace Gameplay
             _projectiles.Clear();
             _chains.Clear();
             _shapeCasts.Clear();
-            _launches.Clear();
+            _summons.Clear();
         }
 
         private sealed class Chain
@@ -573,11 +626,11 @@ namespace Gameplay
             public int Detonated;
         }
 
-        private sealed class PendingLaunch
+        private sealed class PendingSummon
         {
             public SkillDefinition Skill;
             public float LevelMultiplier;
-            public Vector2 Direction;
+            public Vector2 Position;
             public float DelayLeft;
         }
 
@@ -590,6 +643,8 @@ namespace Gameplay
             public float DistanceLeft;
             public float Speed;
             public float HitRadius;
+            /// <summary>Seconds until it leaves the bow (Release Delay); it neither moves nor hits before.</summary>
+            public float ReleaseLeft;
             public readonly HashSet<CharacterVitals> Hit = new HashSet<CharacterVitals>();
         }
 
