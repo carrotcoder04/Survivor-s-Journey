@@ -38,7 +38,7 @@ MonoBehaviour:
   cooldown: 4
   baseDamage: 30
   castDuration: 0.67
-  hitRadius: 0.15
+  hitRadius: 0.95
   targetLayers:
     serializedVersion: 2
     m_Bits: 55
@@ -56,14 +56,14 @@ MonoBehaviour:
   aimHitDistance: 1
   releaseToCast: 1
   aimIndicatorPrefab: {fileID: 1709254077376921, guid: f551d936e85994a4699bef926ac8a6ca, type: 3}
-  aimIndicatorRadius: 0.15
+  aimIndicatorRadius: 0
   aimIndicatorScale: 1
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 0
-  coneAngle: 90
+  hitShape: 1
+  coneAngle: 45
   lineLength: 2.5
   lineWidth: 0.3
   dashDistance: 1.5

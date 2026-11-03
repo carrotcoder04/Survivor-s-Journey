@@ -29,9 +29,10 @@ MonoBehaviour:
   projectileSpreadAngle: 40
   summonPrefab: {fileID: 8733639441021136296, guid: 7b4e036d0b5c540f090ae40b7fb1f4a2, type: 3}
   summonDuration: 4.8
-  summonCount: 2
-  summonCountPerLevel: 1
-  summonSpacing: 0.2
+  summonCount: 4
+  summonCountPerLevel: 0
+  summonSpacing: 0.16
+  summonArc: 1
   chainCount: 0
   chainStartRadius: 0.3
   chainSpacing: 0.18
@@ -41,7 +42,7 @@ MonoBehaviour:
   cooldown: 4
   baseDamage: 0
   castDuration: 0.5
-  hitRadius: 1.25
+  hitRadius: 0.15
   targetLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -56,13 +57,13 @@ MonoBehaviour:
   channelTickInterval: 0.25
   maxChannelDuration: 0
   aimable: 1
-  aimHitDistance: 1
+  aimHitDistance: 0.5
   releaseToCast: 1
-  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 99c08399ca8f3714084279b1db821a3f, type: 3}
-  aimIndicatorRadius: 1.4
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 53de14ae4468485448f8f0d39c8d53c4, type: 3}
+  aimIndicatorRadius: 0.5
   aimIndicatorScale: 1
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
-  targetRange: 0.7
+  targetRange: 0
   rangeIndicatorPrefab: {fileID: 1709254077376921, guid: 725f08fca49e2184c9be8c7038a329ac, type: 3}
   visualDuration: 0
   hitShape: 0

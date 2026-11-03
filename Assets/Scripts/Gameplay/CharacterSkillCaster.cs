@@ -129,14 +129,12 @@ namespace Gameplay
             if (skill.SummonPrefab != null)
             {
                 // The summon lands at the release frame (Hit Delay), on the spot aimed at cast time.
-                // Summons face the aim and line up across it, centered on the spot (wall pieces: more per level).
-                Vector2 facing = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
-                Vector2 across = new Vector2(-facing.y, facing.x);
-                float angle = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
+                // Pieces line up across the aim (or on a curve around the caster), centered on the spot.
+                Vector2 pivot = skill.IsGroundTargeted ? GetGroundPivot() : GetOrbitPivot();
                 int count = skill.GetSummonCount(skillLevel);
                 for (int index = 0; index < count; index++)
                 {
-                    Vector2 position = center + across * ((index - (count - 1) * 0.5f) * skill.SummonSpacing);
+                    skill.GetSummonPiecePose(pivot, center, aim, index, count, out Vector2 position, out float angle);
                     if (skill.HitDelay > 0f)
                         _summons.Add(new PendingSummon { Skill = skill, LevelMultiplier = levelMultiplier, Position = position, Angle = angle, DelayLeft = skill.HitDelay });
                     else
@@ -564,7 +562,7 @@ namespace Gameplay
                 while (chain.Detonated < skill.ChainCount && chain.Elapsed >= chain.Detonated * skill.ChainInterval)
                 {
                     float distance = skill.ChainStartRadius + chain.Detonated * skill.ChainSpacing;
-                    Detonate(skill, chain.Origin + chain.Direction * distance, chain.LevelMultiplier);
+                    Detonate(skill, chain.Origin + chain.Direction * distance, chain.Direction, chain.LevelMultiplier);
                     chain.Detonated++;
                 }
 
@@ -573,8 +571,9 @@ namespace Gameplay
             }
         }
 
-        private void Detonate(SkillDefinition skill, Vector2 center, float levelMultiplier)
+        private void Detonate(SkillDefinition skill, Vector2 center, Vector2 direction, float levelMultiplier)
         {
+            bool fan = skill.ChainConeAngle < 360f;
             SkillTargetResolver.ResolveAll(
                 center,
                 skill.HitRadius,
@@ -583,7 +582,16 @@ namespace Gameplay
                 vitals,
                 _targetBuffer,
                 _targets,
-                skill.MaxTargets);
+                fan ? 0 : skill.MaxTargets);
+
+            if (fan)
+            {
+                // Fan facing the aim with its apex on the explosion (Chain Cone Angle), like a fan aim indicator.
+                _targets.RemoveAll(target => !SkillShapeRules.IsInCone(
+                    center, direction, target.transform.position, skill.HitRadius, skill.ChainConeAngle));
+                if (skill.MaxTargets > 0 && _targets.Count > skill.MaxTargets)
+                    _targets.RemoveRange(skill.MaxTargets, _targets.Count - skill.MaxTargets);
+            }
 
             for (int index = 0; index < _targets.Count; index++)
             {
@@ -598,12 +606,35 @@ namespace Gameplay
             return skill.IsGroundTargeted || skill.Aimable ? GetHitCenter(skill, aim) : GetOrbitPivot() + skill.HitOffset;
         }
 
-        /// <summary>World position the skill orbit is measured from (SkillPos's parent).</summary>
+        /// <summary>
+        /// World position aimed skills are measured from: the orbit center the aim indicator is drawn from
+        /// (SkillPos's parent + SkillVisualController.OrbitCenterLocal).
+        /// </summary>
         private Vector2 GetOrbitPivot()
         {
             Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
-            Transform pivot = skillPosition != null && skillPosition.parent != null ? skillPosition.parent : transform;
-            return pivot.position;
+            if (skillPosition == null || skillPosition.parent == null)
+                return transform.position;
+
+            Vector2 center = visualController != null ? visualController.OrbitCenterLocal : Vector2.zero;
+            return skillPosition.parent.TransformPoint(center);
+        }
+
+        /// <summary>Ground-target spots are offset from SkillPos's parent itself, like the range indicator.</summary>
+        private Vector2 GetGroundPivot()
+        {
+            Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
+            return skillPosition != null && skillPosition.parent != null ? skillPosition.parent.position : transform.position;
+        }
+
+        /// <summary>World orbit center (moves with the body, e.g. during a dash).</summary>
+        public Vector2 OrbitPivot
+        {
+            get
+            {
+                CacheReferences();
+                return GetOrbitPivot();
+            }
         }
 
         /// <returns>True once the projectile reached Max Targets (0 = pierces without limit).</returns>
@@ -722,6 +753,21 @@ namespace Gameplay
         private void ResolveTargets(SkillDefinition skill, Vector2 aim)
         {
             _targets.Clear();
+            if (skill.HitShape == SkillHitShape.Cone || skill.HitShape == SkillHitShape.Line)
+            {
+                // Channel ticks of a fan / strip skill (e.g. a flamethrower) hit the same shape as the first tick,
+                // turned toward the current aim.
+                Vector2 origin = GetOrbitPivot();
+                Vector2 direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+                bool cone = skill.HitShape == SkillHitShape.Cone;
+                float reach = cone ? skill.HitRadius : skill.LineLength + skill.LineWidth;
+                CollectTargets(skill, origin, reach, _targets);
+                _targets.RemoveAll(target => cone
+                    ? !SkillShapeRules.IsInCone(origin, direction, target.transform.position, skill.HitRadius, skill.ConeAngle)
+                    : !SkillShapeRules.IsInLine(origin, direction, target.transform.position, skill.LineLength, skill.LineWidth));
+                return;
+            }
+
             Vector2 center = GetHitCenter(skill, aim);
             if (skill.Targeting == SkillTargeting.AllInRadius)
             {
@@ -787,17 +833,12 @@ namespace Gameplay
         private Vector2 GetHitCenter(SkillDefinition skill, Vector2 aim)
         {
             if (skill.IsGroundTargeted)
-                return GetOrbitPivot() + skill.GetGroundTargetOffset(aim) + skill.HitOffset;
+                return GetGroundPivot() + skill.GetGroundTargetOffset(aim) + skill.HitOffset;
 
             Transform skillPosition = _playerController != null ? _playerController.SkillPosition : null;
+            // SkillPos orbits with the aim, so the orbit center is the stable pivot.
             if (skill.Aimable && aim.sqrMagnitude > 0.0001f)
-            {
-                // SkillPos orbits its parent with the aim, so the parent is the stable pivot.
-                Transform pivot = skillPosition != null && skillPosition.parent != null
-                    ? skillPosition.parent
-                    : transform;
-                return (Vector2)pivot.position + aim.normalized * skill.AimHitDistance + skill.HitOffset;
-            }
+                return GetOrbitPivot() + aim.normalized * skill.AimHitDistance + skill.HitOffset;
 
             Transform origin = hitOrigin != null
                 ? hitOrigin

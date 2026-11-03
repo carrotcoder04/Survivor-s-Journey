@@ -4,14 +4,6 @@ using UnityEngine;
 
 namespace Gameplay.Preview
 {
-    /// <summary>
-    /// Offline, client-only skill preview for the SkillPreview scene: spawns the Player prefab without
-    /// a NetworkRunner and drives the same animation/VFX entry points PlayerMovement.Render uses,
-    /// so visuals (orbit, aim indicator, projectiles) can be tuned without building the server.
-    /// No damage, mana or cooldowns: those live on the dedicated server.
-    /// Keys: WASD move, J basic, 1 / Q / E / R skills, mouse aims while a skill key is held,
-    /// right mouse cancels the skill being aimed.
-    /// </summary>
     public sealed class SkillVisualPreview : MonoBehaviour
     {
         private static readonly KeyCode[][] SlotKeys =
@@ -28,7 +20,25 @@ namespace Gameplay.Preview
         [SerializeField, Min(0f)] private float moveSpeed = 3f;
         [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
 
+        [Header("Training dummies")]
+        [Tooltip("Empty = Dummy from the Clone Resources (prefabs/avatar/Dummy).")]
+        [SerializeField] private GameObject dummyPrefab;
+        [SerializeField, Min(0)] private int dummyColumns = 10;
+        [SerializeField, Min(0)] private int dummyRows = 2;
+        [Tooltip("Bottom row center, from the player's start position (columns are centered on it).")]
+        [SerializeField] private Vector2 dummyGridOffset = new Vector2(0f, 0.5f);
+        [SerializeField] private Vector2 dummySpacing = new Vector2(0.5f, 0.5f);
+        [Tooltip("Body size added to every hit test.")]
+        [SerializeField, Min(0f)] private float dummyHitRadius = 0.08f;
+        [SerializeField, Min(0.1f)] private float damagePopupSize = 1f;
+        [Tooltip("Stands in for the Attack stat on Attack Power skills (basic attack).")]
+        [SerializeField, Min(0f)] private float previewAttackPower = 100f;
+
+        private const string DefaultDummyPath = "prefabs/avatar/Dummy";
+
         private Transform _player;
+        private PreviewSkillHits _hits;
+        private float _nextChannelTick;
         private PlayerAnimationController _animation;
         private SkillVisualController _visuals;
         private Transform _skillPosition;
@@ -57,6 +67,35 @@ namespace Gameplay.Preview
             _animation = controller != null ? controller.Animation : instance.GetComponentInChildren<PlayerAnimationController>(true);
             _visuals = controller != null ? controller.SkillVisuals : instance.GetComponentInChildren<SkillVisualController>(true);
             _skillPosition = controller != null ? controller.SkillPosition : null;
+
+            _hits = gameObject.AddComponent<PreviewSkillHits>();
+            _hits.Setup(_player, _skillPosition, _visuals, previewAttackPower);
+            SpawnDummies();
+        }
+
+        private void SpawnDummies()
+        {
+            GameObject prefab = dummyPrefab != null ? dummyPrefab : UnityEngine.Resources.Load<GameObject>(DefaultDummyPath);
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[SkillPreview] Dummy prefab not found ({DefaultDummyPath}).", this);
+                return;
+            }
+
+            // Grid like the reference video: rows stacked above the player, columns centered on it.
+            Vector2 origin = (Vector2)transform.position + dummyGridOffset;
+            for (int row = 0; row < dummyRows; row++)
+            {
+                for (int column = 0; column < dummyColumns; column++)
+                {
+                    Vector2 position = origin + new Vector2(
+                        (column - (dummyColumns - 1) * 0.5f) * dummySpacing.x,
+                        row * dummySpacing.y);
+                    GameObject dummy = Instantiate(prefab, position, Quaternion.identity);
+                    dummy.name = $"{prefab.name}_{row + 1}_{column + 1}";
+                    dummy.AddComponent<PreviewDummy>().Setup(dummyHitRadius, damagePopupSize);
+                }
+            }
         }
 
         private void Update()
@@ -127,6 +166,7 @@ namespace Gameplay.Preview
                     ? PlayerAnimationStateId.HeroSkillAttackMove
                     : PlayerAnimationStateId.HeroSkillAttackStand);
                 _visuals.ShowAimIndicator(skill, aim);
+                _hits.ShowRange(skill, aim);
                 return;
             }
 
@@ -140,6 +180,9 @@ namespace Gameplay.Preview
         {
             if (skill.SummonPrefab != null)
                 SpawnPreviewSummon(skill, aim);
+
+            _hits.Cast(skill, aim);
+            _nextChannelTick = Time.time + skill.ChannelTickInterval;
 
             if (!skill.PlaysCastAnimation)
             {
@@ -161,19 +204,21 @@ namespace Gameplay.Preview
         }
 
         /// <summary>
-        /// Offline there is no server to spawn the summon, so a local copy stands on the same spot the server
-        /// would use (CharacterSkillCaster: SkillPos's parent + ground offset + Hit Offset) for Summon Duration.
+        /// Offline there is no server to spawn the summons, so local copies stand where CharacterSkillCaster puts them:
+        /// (SkillDefinition.GetSummonPiecePose: a line across the aim or a curve around the caster), for Summon Duration.
         /// </summary>
         private void SpawnPreviewSummon(SkillDefinition skill, Vector2 aim)
         {
-            Transform pivot = _skillPosition != null && _skillPosition.parent != null ? _skillPosition.parent : _player;
-            Vector2 spot = (Vector2)pivot.position + skill.HitOffset;
-            if (skill.IsGroundTargeted)
-                spot += skill.GetGroundTargetOffset(aim);
-
-            GameObject summon = Instantiate(skill.SummonPrefab.gameObject, spot, Quaternion.identity);
-            if (skill.SummonDuration > 0f)
-                Destroy(summon, skill.SummonDuration);
+            Vector2 center = _hits.HitCenter(skill, aim);
+            Vector2 pivot = _hits.SummonPivot(skill);
+            int count = skill.GetSummonCount(1);
+            for (int index = 0; index < count; index++)
+            {
+                skill.GetSummonPiecePose(pivot, center, aim, index, count, out Vector2 spot, out float angle);
+                GameObject summon = Instantiate(skill.SummonPrefab.gameObject, spot, Quaternion.Euler(0f, 0f, angle));
+                if (skill.SummonDuration > 0f)
+                    Destroy(summon, skill.SummonDuration);
+            }
         }
 
         private void UpdateActiveSkill(Vector2 aim)
@@ -193,6 +238,15 @@ namespace Gameplay.Preview
 
             if (skill.Aimable && skill.Channeled)
                 _animation.SetSkillAim(aim);
+            if (skill.Channeled)
+                _hits.ShowRange(skill, aim);
+
+            // The press was the first tick (Cast); then one plain hit every Channel Tick Interval, like the server.
+            if (skill.Channeled && Time.time >= _nextChannelTick)
+            {
+                _hits.HitOnce(skill, aim);
+                _nextChannelTick += skill.ChannelTickInterval;
+            }
         }
 
         private Vector2 GetMouseAim()
