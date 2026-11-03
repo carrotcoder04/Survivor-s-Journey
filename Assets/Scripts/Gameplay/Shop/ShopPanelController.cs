@@ -4,6 +4,7 @@ using System.Linq;
 using Base;
 using Data.Models;
 using Gameplay.Items;
+using Gameplay.UI;
 using Network;
 using Network.Messages;
 using UnityEngine;
@@ -186,10 +187,12 @@ namespace Gameplay.Shop
             var entry = _selected;
             int.TryParse(quantityInput.text, out var quantity);
             var canBuy = entry != null && !_buying && entry.Remaining > 0;
-            priceText.text = entry == null
-                ? string.Empty
-                : $"Tổng: {ItemDisplay.Price(entry.Price * Math.Max(1, quantity), entry.Currency)}"
-                  + (entry.IsLimited ? $"\n{LimitText(entry)}" : string.Empty);
+            var priceRow = CurrencyRow.Overlay(priceText);
+            if (entry == null)
+                priceRow.Clear();
+            else
+                priceRow.SetAmount("Tổng:", entry.Price * Math.Max(1, quantity), entry.Currency,
+                    entry.IsLimited ? $"  ({LimitText(entry)})" : string.Empty);
             buyButton.interactable = canBuy;
             minusButton.interactable = canBuy;
             plusButton.interactable = canBuy;
@@ -239,9 +242,12 @@ namespace Gameplay.Shop
         private void RefreshCurrency()
         {
             var character = NetworkManager != null ? NetworkManager.MyCharacter : null;
-            currencyText.text = character != null
-                ? $"{ItemDisplay.Price(character.Gold, CurrencyType.Gold)}    {ItemDisplay.Price(character.Gem, CurrencyType.Gem)}"
-                : string.Empty;
+            // Coin and diamond icons instead of the words "Vàng" / "Kim cương".
+            var currencyRow = CurrencyRow.Overlay(currencyText);
+            if (character != null)
+                currencyRow.SetBalance(character.Gold, character.Gem);
+            else
+                currencyRow.Clear();
         }
 
         private void SetStatus(string message)

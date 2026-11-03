@@ -4,6 +4,7 @@ using Data.Models;
 using Gameplay.Home;
 using Gameplay.Items;
 using Gameplay.Shop;
+using Gameplay.UI;
 using Network.Messages;
 using Network.Photon;
 using UnityEngine;
@@ -246,9 +247,14 @@ namespace Gameplay
         {
             var character = NetworkManager.MyCharacter;
             characterText.text = character != null
-                ? $"{character.Name} - {CharacterClassText.Get(character.Class)}\n"
-                  + $"{ItemDisplay.Price(character.Gold, CurrencyType.Gold)}    {ItemDisplay.Price(character.Gem, CurrencyType.Gem)}"
+                ? $"{character.Name} - {CharacterClassText.Get(character.Class)}"
                 : string.Empty;
+            // Coin and diamond icons on the line under the name.
+            var currencyRow = CurrencyRow.Below(characterText);
+            if (character != null)
+                currencyRow.SetBalance(character.Gold, character.Gem);
+            else
+                currencyRow.Clear();
         }
 
         private void OpenLobby()

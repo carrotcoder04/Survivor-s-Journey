@@ -4,6 +4,7 @@ using System.Linq;
 using Base;
 using Data.Models;
 using Gameplay.Items;
+using Gameplay.UI;
 using Network;
 using Network.Messages;
 using UnityEngine;
@@ -145,9 +146,10 @@ namespace Gameplay.Shop
             view.SetSelected(item.Id == _selectedId);
         }
 
+        /// <summary>Tapping the selected item again deselects it and the detail goes back to the character's stats.</summary>
         private void Select(uint itemId)
         {
-            _selectedId = itemId;
+            _selectedId = _selectedId == itemId ? 0 : itemId;
             Render();
         }
 
@@ -159,9 +161,13 @@ namespace Gameplay.Shop
 
             detailIcon.sprite = definition != null ? definition.Icon : null;
             detailIcon.enabled = detailIcon.sprite != null;
-            detailName.text = item == null ? "Chọn một vật phẩm" : ItemDisplay.Name(definition, item);
+            // Nothing selected: the detail area shows the character's full stat sheet.
+            detailName.text = item == null ? "Chỉ số nhân vật" : ItemDisplay.Name(definition, item);
             detailName.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
-            detailInfo.text = definition != null ? ItemDisplay.Details(definition, Multiplier(item)) + SellLine(definition) : string.Empty;
+            detailInfo.text = item == null
+                ? CharacterStatsSummary.Build(NetworkManager.MyCharacter, NetworkManager.UpgradeRules)
+                  + "\n\nChạm một vật phẩm để xem chi tiết, chạm lần nữa để quay lại."
+                : definition != null ? ItemDisplay.Details(definition, Multiplier(item)) + SellLine(definition) : string.Empty;
 
             var equipped = item != null && item.Container == ContainerType.Equipped;
             equipButton.gameObject.SetActive(definition != null && definition.IsEquipment);
@@ -255,9 +261,12 @@ namespace Gameplay.Shop
         private void RefreshCurrency()
         {
             var character = NetworkManager.MyCharacter;
-            currencyText.text = character != null
-                ? $"{ItemDisplay.Price(character.Gold, CurrencyType.Gold)}    {ItemDisplay.Price(character.Gem, CurrencyType.Gem)}"
-                : string.Empty;
+            // Coin and diamond icons instead of the words "Vàng" / "Kim cương".
+            var currencyRow = CurrencyRow.Overlay(currencyText);
+            if (character != null)
+                currencyRow.SetBalance(character.Gold, character.Gem);
+            else
+                currencyRow.Clear();
         }
 
         private void SetStatus(string message)

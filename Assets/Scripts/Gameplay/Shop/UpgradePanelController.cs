@@ -5,6 +5,7 @@ using System.Text;
 using Base;
 using Data.Models;
 using Gameplay.Items;
+using Gameplay.UI;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
@@ -260,9 +261,12 @@ namespace Gameplay.Shop
         private void RefreshCurrency()
         {
             var character = NetworkManager.MyCharacter;
-            currencyText.text = character != null
-                ? $"{ItemDisplay.Price(character.Gold, CurrencyType.Gold)}    {ItemDisplay.Price(character.Gem, CurrencyType.Gem)}"
-                : string.Empty;
+            // Coin and diamond icons instead of the words "Vàng" / "Kim cương".
+            var currencyRow = CurrencyRow.Overlay(currencyText);
+            if (character != null)
+                currencyRow.SetBalance(character.Gold, character.Gem);
+            else
+                currencyRow.Clear();
         }
 
         private void SetStatus(string message)
