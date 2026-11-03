@@ -45,12 +45,17 @@ namespace Gameplay
         [Networked, OnChangedRender(nameof(OnNetworkStateChanged))]
         private int _networkStateVersion { get; set; }
 
+        /// <summary>Counts hits that took health; every peer plays the hit feedback once per new hit.</summary>
+        [Networked]
+        private int _hitSequence { get; set; }
+
         private CharacterResourcePool _health;
         private CharacterResourcePool _mana;
         private CharacterStatus _status;
         private bool _hasNetworkState;
         private bool _subscribedToStats;
         private bool _renderedDeadState;
+        private int _renderedHitSequence;
 
         public CharacterStats Stats => stats;
         public CombatTeam Team => team;
@@ -70,6 +75,9 @@ namespace Gameplay
 
         /// <summary>Raised on the state authority after damage was applied (amount, isCritical not tracked here).</summary>
         public event Action<CharacterVitals, float> DamageTaken;
+
+        /// <summary>Raised on every peer (in Render) when the character was hit; drives <see cref="HitFeedback"/>.</summary>
+        public event Action Hit;
 
         private void Awake()
         {
@@ -95,6 +103,10 @@ namespace Gameplay
             CreateResourcePools();
             SubscribeToChanges();
             _hasNetworkState = true;
+            // Hits from before this peer saw the character are not replayed.
+            _renderedHitSequence = _hitSequence;
+            if (GetComponent<HitFeedback>() == null)
+                gameObject.AddComponent<HitFeedback>();
 
             if (HasStateAuthority)
             {
@@ -144,10 +156,21 @@ namespace Gameplay
             if (_health.IsEmpty)
                 SetDeadState(true);
 
+            if (damage > 0f && _hasNetworkState)
+                _hitSequence++;
             PublishNetworkState();
             if (damage > 0f)
                 DamageTaken?.Invoke(this, damage);
             return damage;
+        }
+
+        public override void Render()
+        {
+            if (_hitSequence == _renderedHitSequence)
+                return;
+
+            _renderedHitSequence = _hitSequence;
+            Hit?.Invoke();
         }
 
         public float Heal(float amount)

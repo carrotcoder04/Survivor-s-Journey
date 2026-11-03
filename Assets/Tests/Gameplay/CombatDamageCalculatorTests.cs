@@ -34,7 +34,7 @@ namespace SurvivorJourney.Tests.Gameplay
         }
 
         [Test]
-        public void CalculateBasicAttack_NeverReturnsNegativeDamage()
+        public void CalculateBasicAttack_HighDefenseStillLetsMinimumThrough()
         {
             var attacker = new TestStats(
                 (CharacterStatId.Attack, 5f),
@@ -46,7 +46,7 @@ namespace SurvivorJourney.Tests.Gameplay
                 defender,
                 0.99f);
 
-            Assert.That(result.Amount, Is.EqualTo(0f));
+            Assert.That(result.Amount, Is.EqualTo(5f * CombatDamageCalculator.MinimumDamageFraction).Within(0.001f));
             Assert.That(result.IsCritical, Is.False);
         }
 

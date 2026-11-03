@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 2
   m_EditorClassIdentifier: 
   displayName: Fire Phoenix
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: a54c7be3f534b35419fc685dd04ca6ed, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 3734bf4d69c2fad4b867b11584543801, type: 3}
   anchor: 0

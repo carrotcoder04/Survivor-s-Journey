@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 0
   m_EditorClassIdentifier: 
   displayName: Marksman_FireArrow
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 848f452adf610d74ca607f248c45bba4, type: 2}
   playsCastAnimation: 0
   visualPrefab: {fileID: 1709254077376921, guid: 08c42f5da14acc44087bb4c0a70f6cc9, type: 3}
   anchor: 0

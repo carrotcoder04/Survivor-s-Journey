@@ -125,14 +125,23 @@ namespace Gameplay
                 }
             }
 
-            ApplyEffects(skill, skill.SelfEffects, vitals, center);
+            ApplySelfEffects(skill, center);
             if (skill.SummonPrefab != null)
             {
                 // The summon lands at the release frame (Hit Delay), on the spot aimed at cast time.
-                if (skill.HitDelay > 0f)
-                    _summons.Add(new PendingSummon { Skill = skill, LevelMultiplier = levelMultiplier, Position = center, DelayLeft = skill.HitDelay });
-                else
-                    SpawnSummon(skill, levelMultiplier, center);
+                // Summons face the aim and line up across it, centered on the spot (wall pieces: more per level).
+                Vector2 facing = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
+                Vector2 across = new Vector2(-facing.y, facing.x);
+                float angle = Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg;
+                int count = skill.GetSummonCount(skillLevel);
+                for (int index = 0; index < count; index++)
+                {
+                    Vector2 position = center + across * ((index - (count - 1) * 0.5f) * skill.SummonSpacing);
+                    if (skill.HitDelay > 0f)
+                        _summons.Add(new PendingSummon { Skill = skill, LevelMultiplier = levelMultiplier, Position = position, Angle = angle, DelayLeft = skill.HitDelay });
+                    else
+                        SpawnSummon(skill, levelMultiplier, position, angle);
+                }
             }
             result = new SkillCastResult(true, firstTarget, firstDamage);
             return true;
@@ -142,15 +151,15 @@ namespace Gameplay
         /// Server: leaves the skill's summon on <paramref name="position"/>, owned by this caster's player. A summon with a
         /// Turret Shot Prefab shoots for this caster (see <see cref="TryFireTurretShot"/>).
         /// </summary>
-        private void SpawnSummon(SkillDefinition skill, float levelMultiplier, Vector2 position)
+        private void SpawnSummon(SkillDefinition skill, float levelMultiplier, Vector2 position, float angle)
         {
             NetworkRunner runner = _networkObject != null ? _networkObject.Runner : null;
             if (runner == null)
                 return;
 
             float lifetime = skill.SummonDuration;
-            runner.Spawn(skill.SummonPrefab, position, Quaternion.identity, _networkObject.InputAuthority,
-                (_, created) => created.GetComponent<Summon>()?.ServerInitialize(position, lifetime, this, skill, levelMultiplier));
+            runner.Spawn(skill.SummonPrefab, position, Quaternion.Euler(0f, 0f, angle), _networkObject.InputAuthority,
+                (_, created) => created.GetComponent<Summon>()?.ServerInitialize(position, angle, lifetime, this, skill, levelMultiplier));
         }
 
         /// <summary>Summons waiting for Hit Delay; dropped when the caster dies meanwhile.</summary>
@@ -170,7 +179,7 @@ namespace Gameplay
                     continue;
 
                 _summons.RemoveAt(index);
-                SpawnSummon(summon.Skill, summon.LevelMultiplier, summon.Position);
+                SpawnSummon(summon.Skill, summon.LevelMultiplier, summon.Position, summon.Angle);
             }
         }
 
@@ -193,7 +202,7 @@ namespace Gameplay
                 return false;
 
             Vector2 aimDirection = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right;
-            ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot() + aimDirection * skill.OrbitRadius);
+            ApplySelfEffects(skill, GetOrbitPivot() + aimDirection * skill.OrbitRadius);
             // Projectile Count > 1 fans them evenly around the aim; each one hits on its own.
             for (int index = 0; index < skill.ProjectileCount; index++)
             {
@@ -288,7 +297,7 @@ namespace Gameplay
                 Origin = GetOrbitPivot(),
                 Direction = aim.sqrMagnitude > 0.0001f ? aim.normalized : Vector2.right
             });
-            ApplyEffects(skill, skill.SelfEffects, vitals, GetOrbitPivot());
+            ApplySelfEffects(skill, GetOrbitPivot());
             TickChains(0f);
             return true;
         }
@@ -331,7 +340,7 @@ namespace Gameplay
             if (!vitals.TrySpendMana(GetManaCost(skill)))
                 return false;
 
-            ApplyEffects(skill, skill.SelfEffects, vitals, context.HitCenter);
+            ApplySelfEffects(skill, context.HitCenter);
             if (context.DelayLeft <= 0f)
             {
                 context.Started = true;
@@ -433,6 +442,26 @@ namespace Gameplay
 
         /// <summary>World position of the caster's body (NetworkObject root).</summary>
         public Vector2 BodyPosition => _networkObject != null ? (Vector2)_networkObject.transform.position : (Vector2)transform.position;
+
+        /// <summary>Self Effects on the caster and, with Ally Radius, on every living allied player that close to it.</summary>
+        private void ApplySelfEffects(SkillDefinition skill, Vector2 hitCenter)
+        {
+            ApplyEffects(skill, skill.SelfEffects, vitals, hitCenter);
+            float radius = skill.AllyRadius;
+            if (radius <= 0f || skill.SelfEffects.Count == 0)
+                return;
+
+            Vector2 origin = BodyPosition;
+            foreach (PlayerProgression player in PlayerProgression.All)
+            {
+                CharacterVitals ally = player != null && player.Controller != null ? player.Controller.Vitals : null;
+                if (ally == null || ally == vitals || ally.IsDead || SkillTargetResolver.IsHostile(vitals, ally))
+                    continue;
+
+                if (((Vector2)ally.transform.position - origin).sqrMagnitude <= radius * radius)
+                    ApplyEffects(skill, skill.SelfEffects, ally, hitCenter);
+            }
+        }
 
         private void ApplyEffects(SkillDefinition skill, IReadOnlyList<StatusEffectSpec> effects, CharacterVitals receiver, Vector2 hitCenter)
         {
@@ -631,6 +660,7 @@ namespace Gameplay
             public SkillDefinition Skill;
             public float LevelMultiplier;
             public Vector2 Position;
+            public float Angle;
             public float DelayLeft;
         }
 

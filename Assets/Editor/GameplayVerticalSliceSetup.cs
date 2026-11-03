@@ -881,11 +881,7 @@ public static partial class GameplayVerticalSliceSetup
         SetObjectFields(defenseCore, new Dictionary<string, object> { ["vitals"] = vitals, ["radius"] = 0.35f });
         EnsureUniqueSortKey(networkObject, scene);
 
-        Transform visual = Recreate3D(core.transform, "Visual");
-        visual.localScale = Vector3.one * 0.7f;
-        SpriteRenderer sprite = visual.gameObject.AddComponent<SpriteRenderer>();
-        sprite.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-        sprite.color = new Color(0.35f, 0.85f, 1f);
+        BuildDefenseCoreVisual(defenseCore);
 
         Transform playerHeadBar = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefabPath)?.transform.Find("HeadBar");
         Transform oldBar = core.transform.Find("HeadBar");
@@ -919,7 +915,7 @@ public static partial class GameplayVerticalSliceSetup
             });
         }
 
-        Report.Add("Multiplayer.unity: + DefenseCore at (0,0) (HP 3000 / DEF 5 TEMP, placeholder circle).");
+        Report.Add("Multiplayer.unity: + DefenseCore at (0,0) (HP 3000 / DEF 5 TEMP, crystal tower).");
     }
 
     private static void SetupTargetSelection(Scene scene)

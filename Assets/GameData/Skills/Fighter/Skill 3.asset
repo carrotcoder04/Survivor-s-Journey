@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 3
   m_EditorClassIdentifier: 
   displayName: Fighter_StunSlash
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 67b31665c2ffa0f459534861f26cebed, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 5e8c83c025ff65146b085196f52071f2, type: 3}
   anchor: 0

@@ -19,7 +19,12 @@ namespace Gameplay.UI
         [Tooltip("0 = basic attack, 1..4 = Skill 1..4")]
         [SerializeField, Range(0, 4)] private int combatSlot = 1;
         [SerializeField] private Button button;
+        [Tooltip("The button face (spell frame); tinted when locked or out of mana.")]
         [SerializeField] private Image icon;
+        [Tooltip("The skill's Icon, shown as a disc inside the frame (skills 1-4 only). Created under Icon when empty.")]
+        [SerializeField] private Image skillIcon;
+        [Tooltip("Inset of the round icon inside the frame (keeps the frame's rim visible), as a fraction per side.")]
+        [SerializeField, Range(0f, 0.45f)] private float skillIconInset = 0.1f;
         [SerializeField] private Text cooldownText;
         [Tooltip("Radial-filled dark overlay showing the remaining cooldown.")]
         [SerializeField] private Image cooldownOverlay;
@@ -34,8 +39,9 @@ namespace Gameplay.UI
         [Tooltip("Drag length (canvas units) that reaches the full aim distance of ground-target skills.")]
         [SerializeField, Min(1f)] private float aimDragRadius = 150f;
 
-        private static readonly Color LockedTint = new Color(0.35f, 0.35f, 0.35f, 1f);
-        private static readonly Color NoManaTint = new Color(0.45f, 0.55f, 1f, 1f);
+        // Locked: dark grey. Not enough mana: muted slate (dimmed, a hint of mana blue) instead of a saturated blue frame.
+        private static readonly Color LockedTint = new Color(0.4f, 0.4f, 0.4f, 0.85f);
+        private static readonly Color NoManaTint = new Color(0.5f, 0.56f, 0.72f, 1f);
         // Screen pixels the pointer must leave the button center before the drag counts as aiming.
         private const float AimDeadZonePixels = 20f;
 
@@ -64,6 +70,43 @@ namespace Gameplay.UI
                 upgradeButton.gameObject.SetActive(false);
             if (cooldownOverlay != null)
                 cooldownOverlay.fillAmount = 0f;
+            EnsureSkillIcon();
+        }
+
+        /// <summary>
+        /// Under the frame: a circular mask (the frame's own round sprite, inset inside its rim) and the skill art filling
+        /// it, so square icons show as a disc. Children of the frame draw above it and under the cooldown overlay.
+        /// </summary>
+        private void EnsureSkillIcon()
+        {
+            if (skillIcon != null || icon == null)
+                return;
+
+            var maskObject = new GameObject("SkillIconMask", typeof(RectTransform), typeof(Image), typeof(Mask));
+            var maskRect = (RectTransform)maskObject.transform;
+            maskRect.SetParent(icon.transform, false);
+            Stretch(maskRect, skillIconInset);
+            var maskImage = maskObject.GetComponent<Image>();
+            maskImage.sprite = icon.sprite;
+            maskImage.raycastTarget = false;
+            maskObject.GetComponent<Mask>().showMaskGraphic = false;
+
+            var child = new GameObject("SkillIcon", typeof(RectTransform), typeof(Image));
+            var rect = (RectTransform)child.transform;
+            rect.SetParent(maskRect, false);
+            // Slightly larger than the mask so the art's own square border is cut away.
+            Stretch(rect, -0.08f);
+            skillIcon = child.GetComponent<Image>();
+            skillIcon.raycastTarget = false;
+            skillIcon.enabled = false;
+        }
+
+        private static void Stretch(RectTransform rect, float inset)
+        {
+            rect.anchorMin = new Vector2(inset, inset);
+            rect.anchorMax = new Vector2(1f - inset, 1f - inset);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
         }
 
         private void OnDestroy()
@@ -101,11 +144,19 @@ namespace Gameplay.UI
             if (icon == null)
                 return;
 
-            if (skill != null && skill.Icon != null)
-                icon.sprite = skill.Icon;
             bool hasMana = local.Controller == null || local.Controller.Vitals == null || skill == null
                 || local.Controller.Vitals.CurrentMana >= CharacterSkillCaster.GetManaCost(skill);
-            icon.color = !unlocked ? LockedTint : hasMana ? Color.white : NoManaTint;
+            Color tint = !unlocked ? LockedTint : hasMana ? Color.white : NoManaTint;
+            icon.color = tint;
+
+            // The frame stays; the skill's own art sits inside it. The basic attack keeps its aim pad.
+            if (skillIcon == null)
+                return;
+
+            Sprite art = IsSkillSlot && skill != null ? skill.Icon : null;
+            skillIcon.sprite = art;
+            skillIcon.enabled = art != null;
+            skillIcon.color = tint;
         }
 
         private void UpdateCooldown(PlayerCombat combat, bool unlocked)

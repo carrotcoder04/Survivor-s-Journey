@@ -97,6 +97,12 @@ namespace Gameplay
         [SerializeField] private NetworkObject summonPrefab;
         [Tooltip("Seconds the summon stays before the server despawns it. 0 = until the match ends.")]
         [SerializeField, Min(0f)] private float summonDuration = 8f;
+        [Tooltip("Summons spawned per cast at skill level 1, side by side across the aim (e.g. wall pieces).")]
+        [SerializeField, Min(1)] private int summonCount = 1;
+        [Tooltip("Extra summons per skill level above 1.")]
+        [SerializeField, Min(0)] private int summonCountPerLevel;
+        [Tooltip("Distance between two neighbouring summons of one cast.")]
+        [SerializeField, Min(0f)] private float summonSpacing = 0.2f;
 
         [Header("Chain (explosions along the aim)")]
         [Tooltip("Explosions placed one after another along the aim, each a separate hit (Hit Radius). 0 or 1 = no chain. " +
@@ -217,6 +223,8 @@ namespace Gameplay
         [SerializeField] private StatusEffectSpec[] targetEffects = new StatusEffectSpec[0];
         [Tooltip("Applied to the caster when the cast succeeds.")]
         [SerializeField] private StatusEffectSpec[] selfEffects = new StatusEffectSpec[0];
+        [Tooltip("> 0: Self Effects also go to every allied player within this radius of the caster (team buffs).")]
+        [SerializeField, Min(0f)] private float allyRadius;
 
         [Header("Cast Animation")]
         [Tooltip("Animator state played while casting standing still. Empty or missing in the controller = default cast animation.")]
@@ -266,6 +274,12 @@ namespace Gameplay
         }
         public NetworkObject SummonPrefab => summonPrefab;
         public float SummonDuration => Mathf.Max(0f, summonDuration);
+        public float SummonSpacing => Mathf.Max(0f, summonSpacing);
+
+        public int GetSummonCount(int skillLevel)
+        {
+            return Mathf.Max(1, summonCount) + Mathf.Max(0, skillLevel - 1) * Mathf.Max(0, summonCountPerLevel);
+        }
         public bool IsChain => chainCount > 1;
         public int ChainCount => Mathf.Max(0, chainCount);
         public float ChainStartRadius => Mathf.Max(0f, chainStartRadius);
@@ -310,6 +324,7 @@ namespace Gameplay
         public Vector3 TurretShotEulerAngles => turretShotEulerAngles;
         public IReadOnlyList<StatusEffectSpec> TargetEffects => targetEffects ?? System.Array.Empty<StatusEffectSpec>();
         public IReadOnlyList<StatusEffectSpec> SelfEffects => selfEffects ?? System.Array.Empty<StatusEffectSpec>();
+        public float AllyRadius => Mathf.Max(0f, allyRadius);
         public string CastAnimationStand => castAnimationStand ?? string.Empty;
         public string CastAnimationMove => castAnimationMove ?? string.Empty;
 

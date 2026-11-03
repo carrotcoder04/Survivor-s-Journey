@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e0c3f5b8b7e74e2b9d20a96d1a4f5c66, type: 3}
   m_Name: Skill 2
   m_EditorClassIdentifier: 
-  displayName: Fighter_RingSlash
-  icon: {fileID: 0}
+  displayName: Fighter_WarCry
+  icon: {fileID: 21300000, guid: 8e60a2e1e4c23c14cb057398e1dae4f4, type: 2}
   playsCastAnimation: 1
-  visualPrefab: {fileID: 1709254077376921, guid: ee5443161d24e014788807246159a250, type: 3}
+  visualPrefab: {fileID: 1709254077376921, guid: 68562b025e601754e936cdc843ab0d8f, type: 3}
   anchor: 1
   space: 0
   localPosition: {x: 0, y: 0, z: 0}
@@ -36,7 +36,7 @@ MonoBehaviour:
   chainRotatesWithAim: 0
   manaCost: 25
   cooldown: 7
-  baseDamage: 35
+  baseDamage: 0
   castDuration: 0.5
   hitRadius: 0.5
   targetLayers:
@@ -62,7 +62,7 @@ MonoBehaviour:
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 4
+  hitShape: 6
   coneAngle: 90
   lineLength: 3
   lineWidth: 0.3
@@ -76,7 +76,13 @@ MonoBehaviour:
   warningPrefab: {fileID: 0}
   autoAimRange: 0
   targetEffects: []
-  selfEffects: []
+  selfEffects:
+  - type: 10
+    magnitude: 0.35
+    duration: 6
+  - type: 6
+    magnitude: 0.15
+    duration: 6
   castAnimationStand: Skill_Attack1
   castAnimationMove: Skill_Attack1
   damageBonusPerLevel: 0.25

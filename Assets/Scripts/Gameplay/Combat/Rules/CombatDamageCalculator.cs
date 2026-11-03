@@ -9,6 +9,9 @@ namespace Gameplay.Combat
     /// </summary>
     public static class CombatDamageCalculator
     {
+        /// <summary>Defense never blocks more than this share of a hit: at least 25% always gets through.</summary>
+        public const float MinimumDamageFraction = 0.25f;
+
         public static DamageResult CalculateBasicAttack(
             ICharacterStatReader attacker,
             ICharacterStatReader defender,
@@ -53,7 +56,7 @@ namespace Gameplay.Combat
             float damage = Mathf.Max(0f, baseDamage) * criticalMultiplier;
 
             if (defender != null)
-                damage = Mathf.Max(0f, damage - CharacterStatRules.GetDefense(defender));
+                damage = Mathf.Max(damage * MinimumDamageFraction, damage - CharacterStatRules.GetDefense(defender));
 
             return new DamageResult(damage, isCritical);
         }

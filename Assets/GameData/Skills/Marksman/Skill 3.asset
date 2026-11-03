@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 3
   m_EditorClassIdentifier: 
   displayName: Marksman_ElecFall
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 49f8135f2473fea44b72e2fc3001777d, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: f9604325b177b8648a9dfc0af0632a65, type: 3}
   anchor: 0

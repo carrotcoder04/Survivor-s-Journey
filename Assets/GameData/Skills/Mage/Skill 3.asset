@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 3
   m_EditorClassIdentifier: 
   displayName: Fire DragonFire
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: 0ddd13faeed53ce46a82843dbfc049f3, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 40f9171710921ad44b3d66814992752d, type: 3}
   anchor: 0

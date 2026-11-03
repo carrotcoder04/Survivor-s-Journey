@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 4
   m_EditorClassIdentifier: 
   displayName: Marksman_FireSnipe
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ad229a62a21dc7b45aa118764b21b52a, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 1e23a444893e42c44ada024c274ae484, type: 3}
   anchor: 0

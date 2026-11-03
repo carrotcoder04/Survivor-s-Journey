@@ -15,6 +15,8 @@ namespace Network.Photon
     {
         // Static object: the position is sent once instead of a NetworkTransform.
         [Networked] private Vector2 _position { get; set; }
+        /// <summary>Degrees around Z: the summon faces the cast aim (a wall stands across it).</summary>
+        [Networked] private float _angle { get; set; }
         [Networked] private TickTimer _lifetime { get; set; }
 
         // Server only: who the shots belong to.
@@ -24,9 +26,10 @@ namespace Network.Photon
         private TickTimer _shotTimer;
 
         /// <summary>Server only, from OnBeforeSpawned.</summary>
-        public void ServerInitialize(Vector2 position, float lifetimeSeconds, CharacterSkillCaster caster, SkillDefinition skill, float levelMultiplier)
+        public void ServerInitialize(Vector2 position, float angle, float lifetimeSeconds, CharacterSkillCaster caster, SkillDefinition skill, float levelMultiplier)
         {
             _position = position;
+            _angle = angle;
             _lifetime = lifetimeSeconds > 0f ? TickTimer.CreateFromSeconds(Runner, lifetimeSeconds) : TickTimer.None;
             _caster = caster;
             _skill = skill;
@@ -35,7 +38,7 @@ namespace Network.Photon
 
         public override void Spawned()
         {
-            transform.position = new Vector3(_position.x, _position.y, transform.position.z);
+            transform.SetPositionAndRotation(new Vector3(_position.x, _position.y, transform.position.z), Quaternion.Euler(0f, 0f, _angle));
         }
 
         public override void FixedUpdateNetwork()

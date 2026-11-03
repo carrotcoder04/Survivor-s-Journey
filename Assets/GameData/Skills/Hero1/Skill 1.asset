@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Skill 1
   m_EditorClassIdentifier: 
   displayName: Fire Blow
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: d534416f03196ed49b05540d92c56581, type: 2}
   playsCastAnimation: 1
   visualPrefab: {fileID: 1709254077376921, guid: 648c18d00c423dd4c88a57705936c143, type: 3}
   anchor: 0

@@ -169,7 +169,10 @@ public static partial class GameplayVerticalSliceSetup
                 Skill("Fighter_DashSlash", "Samuri_DashSlash", 1, KitAim.Line, Fields(
                     ("hitShape", (int)SkillHitShape.Dash), ("dashDistance", 0.8f), ("dashDuration", 0.2f), ("hitRadius", 0.25f),
                     ("anchor", (int)SkillVisualAnchor.CharacterRoot))),
-                Skill("Fighter_RingSlash", "Samuri_RingSlash_4x4", 2, KitAim.None, AroundSelf(0.5f)),
+                // War cry: the brawler's sustain between the dash and the stun: +35% attack and a shield (15% max HP) for 6s.
+                Skill("Fighter_WarCry", "Samuri_FireShield", 2, KitAim.None, Fields(
+                    ("hitShape", (int)SkillHitShape.Self), ("baseDamage", 0f), ("anchor", (int)SkillVisualAnchor.CharacterRoot)),
+                    self: Effects((StatusEffectType.AttackUp, 0.35f, 6f), (StatusEffectType.Shield, 0.15f, 6f))),
                 Skill("Fighter_StunSlash", "Samuri_StunSlash", 3, KitAim.None, Fields(
                     ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 100f), ("hitRadius", 0.5f), ("autoAimRange", 0.7f)),
                     target: Effects((StatusEffectType.Stun, 1f, 1f))),
@@ -179,7 +182,13 @@ public static partial class GameplayVerticalSliceSetup
             }
         };
 
-        yield return new ClassKit
+        yield return TankKit();
+    }
+
+    /// <summary>Đỡ đòn (Tank): earth support kit — stone wall, earthquake, team armor, earth burst.</summary>
+    private static ClassKit TankKit()
+    {
+        return new ClassKit
         {
             Folder = "Tank",
             Hero = "Hero_Tank",
@@ -194,19 +203,26 @@ public static partial class GameplayVerticalSliceSetup
                 Basic("Tank_Slash", "Swdm_slash", Fields(
                     ("hitShape", (int)SkillHitShape.Cone), ("coneAngle", 110f), ("hitRadius", 0.38f), ("attackPowerMultiplier", 0.8f),
                     ("autoAimRange", 0.58f))),
-                Skill("Tank_Charge", "Swdm_charge", 1, KitAim.Line, Fields(
-                    ("hitShape", (int)SkillHitShape.Dash), ("dashDistance", 1f), ("dashDuration", 0.25f), ("hitRadius", 0.25f),
+                // Stone wall across the aim, up to 0.7 in front: enemies cannot walk or strike through it (StoneBarrier).
+                // One rock pillar (earth_Wall, stands 4.8s) per piece: 2 at level 1, one more per level (5 at level 4).
+                Skill("Tank_StoneWall", null, 1, KitAim.Ground, Fields(
+                    ("targetRange", 0.7f), ("baseDamage", 0f), ("targetLayers", 0), ("summonDuration", 4.8f),
+                    ("summonCount", 2), ("summonCountPerLevel", 1), ("summonSpacing", 0.2f),
+                    ("summonPrefab", EnsureStoneWallPrefab()))),
+                // Earthquake around the Tank for 3s: damage every 0.5s and a short slow.
+                Skill("Tank_Quake", "Earth_Quake", 2, KitAim.None, Fields(
+                    ("hitShape", (int)SkillHitShape.Zone), ("zoneDuration", 3f), ("zoneTickInterval", 0.5f), ("hitRadius", 0.9f),
+                    ("baseDamage", 10f), ("anchor", (int)SkillVisualAnchor.CharacterRoot)),
+                    target: Effects((StatusEffectType.Slow, 0.4f, 0.6f))),
+                // Armor for the Tank and every ally within 1.2: incoming damage -35% for 6s.
+                Skill("Tank_EarthArmor", "Earth_RangeShield", 3, KitAim.None, Fields(
+                    ("hitShape", (int)SkillHitShape.Self), ("baseDamage", 0f), ("allyRadius", 1.2f),
                     ("anchor", (int)SkillVisualAnchor.CharacterRoot)),
-                    target: Effects((StatusEffectType.Stun, 1f, 0.8f))),
-                Skill("Tank_ShieldStart", "Swdm_ShieldStart", 2, KitAim.None, Fields(
-                    ("hitShape", (int)SkillHitShape.Self), ("baseDamage", 0f), ("anchor", (int)SkillVisualAnchor.CharacterRoot)),
-                    self: Effects((StatusEffectType.Shield, 0.25f, 4f), (StatusEffectType.DamageReduction, 0.3f, 4f))),
-                Skill("Tank_Push", "Kit_Push", 3, KitAim.None, AroundSelf(0.5f),
-                    target: Effects((StatusEffectType.Taunt, 0f, 3f), (StatusEffectType.Knockback, 0.3f, 0f))),
-                Skill("Tank_Gravity", "Kit_Gravity", 4, KitAim.Ground, Fields(
-                    ("hitShape", (int)SkillHitShape.Zone), ("zoneDuration", 0.01f), ("zoneTickInterval", 0.05f), ("targetRange", 1f),
-                    ("hitRadius", 0.6f), ("hitDelay", 0.5f)),
-                    target: Effects((StatusEffectType.Pull, 0.5f, 0f), (StatusEffectType.Taunt, 0f, 3f)))
+                    self: Effects((StatusEffectType.DamageReduction, 0.35f, 6f))),
+                // Earth burst: a ring of big rock spikes (Earth_CypherBust, about 0.7 radius) bursts around the Tank,
+                // hits, pushes back and stuns.
+                Skill("Tank_EarthBurst", "Earth_CypherBust", 4, KitAim.None, AroundSelf(0.8f),
+                    target: Effects((StatusEffectType.Knockback, 0.4f, 0f), (StatusEffectType.Stun, 1f, 1f)))
             }
         };
     }
@@ -329,7 +345,13 @@ public static partial class GameplayVerticalSliceSetup
 
         SkillDefinition skill = ScriptableObject.CreateInstance<SkillDefinition>();
         AssetDatabase.CreateAsset(skill, path);
+        WriteKitSkill(skill, spec, kit);
+        return skill;
+    }
 
+    /// <summary>Writes a kit spec onto <paramref name="skill"/> (fields the spec does not name keep their value).</summary>
+    private static void WriteKitSkill(SkillDefinition skill, KitSkill spec, ClassKit kit)
+    {
         // No VFX = the skill shows itself another way (a summon is its own visual).
         GameObject vfx = string.IsNullOrEmpty(spec.Vfx) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(EffectPath(spec.Vfx));
         if (vfx == null && !string.IsNullOrEmpty(spec.Vfx))
@@ -372,7 +394,6 @@ public static partial class GameplayVerticalSliceSetup
         WriteEffects(serialized.FindProperty("selfEffects"), spec.Self);
         serialized.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(skill);
-        return skill;
     }
 
     private static void CopyFromTemplate(SerializedObject target, string templatePath, string propertyName)

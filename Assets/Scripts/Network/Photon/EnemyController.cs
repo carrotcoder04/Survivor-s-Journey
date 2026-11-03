@@ -3,6 +3,7 @@ using Fusion;
 using Gameplay;
 using Gameplay.Combat;
 using Gameplay.Data;
+using Gameplay.Environment;
 using Gameplay.Stats;
 using UnityEngine;
 
@@ -218,6 +219,11 @@ namespace Network.Photon
             if (target == null || target.IsDead || toTarget.sqrMagnitude > reach * reach)
                 return;
 
+            // A stone wall between them takes the blow.
+            Vector2 position = transform.position;
+            if (StoneBarrier.BlocksLine(position, position + toTarget))
+                return;
+
             if (Random.value < CharacterStatRules.GetDodgeRate(target.Stats))
                 return;
 
@@ -246,7 +252,8 @@ namespace Network.Photon
 
             float speed = CharacterStatRules.GetMoveSpeed(stats) * (_status != null ? _status.MoveSpeedMultiplier : 1f);
             Vector2 velocity = (direction + separation * 0.8f).normalized * speed;
-            Vector2 next = position + velocity * Runner.DeltaTime;
+            // Stone walls stop the body; it slides along them.
+            Vector2 next = StoneBarrier.TryResolveMove(position, position + velocity * Runner.DeltaTime, definition.BodyRadius);
             transform.position = new Vector3(next.x, next.y, transform.position.z);
         }
 
