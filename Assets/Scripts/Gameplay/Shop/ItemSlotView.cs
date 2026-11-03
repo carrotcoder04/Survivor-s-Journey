@@ -1,5 +1,6 @@
 using System;
 using Gameplay.Items;
+using Gameplay.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,6 +21,8 @@ namespace Gameplay.Shop
         [SerializeField] private Button button;
 
         private Action _clicked;
+
+        public Image Icon => icon;
 
         private void Awake()
         {
@@ -48,6 +51,14 @@ namespace Gameplay.Shop
 
             if (infoText != null)
                 infoText.text = info ?? string.Empty;
+
+            SetLevel(0);
+        }
+
+        /// <summary>Glow behind the icon for an upgraded item (+N); call after <see cref="Bind"/>, 0 for none.</summary>
+        public void SetLevel(int level)
+        {
+            UpgradeGlow.Apply(icon, icon != null && icon.enabled ? level : 0);
         }
 
         public void Clear(Action clicked = null)

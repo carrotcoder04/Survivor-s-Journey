@@ -219,6 +219,7 @@ MonoBehaviour:
     ultimateLevel: 8
     maxSkillLevel: 4
   passiveCatalog: {fileID: 11400000, guid: 95eb5172bb304c8cb532d88311c9f7a7, type: 2}
+  rewardItemMap: {fileID: 11400000, guid: 9ce23f5937a441d0a6926f481e1de73a, type: 2}
   reviveDeadPlayersBetweenWaves: 1
   reviveHealthFraction: 0.5
   respawnSeconds: 5

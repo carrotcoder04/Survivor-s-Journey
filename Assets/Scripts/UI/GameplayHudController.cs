@@ -43,6 +43,7 @@ namespace Gameplay.UI
         [SerializeField] private Text resultBodyText;
 
         private readonly StringBuilder _builder = new StringBuilder(256);
+        private MatchRewardView _rewardView;
 
         private void Awake()
         {
@@ -157,44 +158,26 @@ namespace Gameplay.UI
             bool visible = director.IsFinished;
             SetActive(resultRoot, visible);
             if (!visible)
+            {
+                _rewardView?.ResetAnimation();
                 return;
+            }
 
             bool victory = director.Phase == MatchPhase.Victory;
             SetText(resultTitleText, victory ? "CHIẾN THẮNG" : "THẤT BẠI");
             _builder.Clear();
-            _builder.Append("Đợt hoàn thành: ").Append(director.WavesCleared).Append('/').Append(director.WaveCount)
-                .Append("   Cấp đội: ").Append(director.TeamLevel).Append('\n');
+            _builder.Append("Đợt ").Append(director.WavesCleared).Append('/').Append(director.WaveCount)
+                .Append("   ·   Cấp đội ").Append(director.TeamLevel);
             if (local != null)
-            {
-                _builder.Append("Vàng: ").Append(local.Gold).Append("   Rương: ").Append(local.ChestsOpened).Append('\n');
-                AppendItems(local, RewardKind.Fragment, "Mảnh");
-                AppendItems(local, RewardKind.RareFragment, "Mảnh hiếm");
-                AppendItems(local, RewardKind.Equipment, "Trang bị");
-                AppendItems(local, RewardKind.BossEquipment, "Đồ boss");
-            }
-
-            _builder.Append('\n').Append("Về sảnh sau ").Append(Mathf.CeilToInt(director.ResultSecondsRemaining)).Append("s...");
+                _builder.Append("   ·   Rương ").Append(local.ChestsOpened);
+            _builder.Append("   ·   Về sảnh sau ").Append(Mathf.CeilToInt(director.ResultSecondsRemaining)).Append('s');
             SetText(resultBodyText, _builder.ToString());
+
+            // Rewards as item slots (icon, name, amount) like the bag outside the match, win or lose.
+            if (_rewardView == null && resultRoot != null)
+                _rewardView = MatchRewardView.Create((RectTransform)resultRoot.transform, resultBodyText != null ? resultBodyText.font : null, 200f, 500f);
+            _rewardView?.Show(local);
         }
-
-        private void AppendItems(PlayerProgression local, RewardKind kind, string label)
-        {
-            bool any = false;
-            for (int tier = 0; tier < RewardRoller.TierCount; tier++)
-            {
-                int amount = local.GetItemCount(kind, (RewardTier)tier);
-                if (amount <= 0)
-                    continue;
-
-                _builder.Append(any ? ", " : label + ": ").Append(TierName((RewardTier)tier)).Append(" x").Append(amount);
-                any = true;
-            }
-
-            if (any)
-                _builder.Append('\n');
-        }
-
-        private static string TierName(RewardTier tier) => RewardText.TierName(tier);
 
         private static void SetText(Text target, string value)
         {

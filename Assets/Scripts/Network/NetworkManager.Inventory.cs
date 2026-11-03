@@ -30,6 +30,12 @@ namespace Network
         /// <summary>Luật nâng cấp server gửi lần gần nhất (null khi chưa hỏi), dùng để tính chỉ số đồ đã nâng cấp.</summary>
         public UpgradeRulesInfo UpgradeRules { get; private set; }
 
+        /// <summary>Backend đã cộng phần thưởng cuối trận vào <see cref="MyCharacter"/> (đã áp vào túi đồ trước khi gọi).</summary>
+        public event Action<MatchRewardResult> OnMatchReward;
+
+        /// <summary>Kết quả mở rương (đã áp vào túi đồ trước khi gọi).</summary>
+        public event Action<OpenGiftBoxResult> OnOpenGiftBoxResult;
+
         /// <summary>Túi đồ, tiền của <see cref="MyCharacter"/> vừa đổi.</summary>
         public event Action OnCharacterItemsChanged;
 
@@ -57,6 +63,10 @@ namespace Network
 
         /// <summary>Ghép các trang bị trong túi (cùng loại, cùng độ hiếm) lấy một món độ hiếm cao hơn.</summary>
         public bool Fuse(uint[] itemIds) => SendGame(MessageTag.Fuse, new FuseRequest { ItemIds = itemIds });
+
+        /// <summary>Mở <paramref name="count"/> rương của chồng <paramref name="itemId"/> trong túi. Kết quả về qua <see cref="OnOpenGiftBoxResult"/>.</summary>
+        public bool OpenGiftBox(uint itemId, int count)
+            => SendGame(MessageTag.OpenGiftBox, new OpenGiftBoxRequest { ItemId = itemId, Count = count });
 
         public bool GetUpgradeRules() => SendGame(MessageTag.GetUpgradeRules, new EmptyMessage());
 
@@ -86,6 +96,8 @@ namespace Network
             OnWarehouseInfo = null;
             OnExpandWarehouseResult = null;
             OnCharacterItemsChanged = null;
+            OnMatchReward = null;
+            OnOpenGiftBoxResult = null;
         }
 
         internal void RaiseCombatStats(CharacterStats stats)
@@ -97,6 +109,18 @@ namespace Network
         {
             ApplyInventory(result);
             OnInventoryResult?.Invoke(tag, result);
+        }
+
+        internal void RaiseMatchReward(MatchRewardResult result)
+        {
+            ApplyInventory(result);
+            OnMatchReward?.Invoke(result);
+        }
+
+        internal void RaiseOpenGiftBoxResult(OpenGiftBoxResult result)
+        {
+            ApplyInventory(result);
+            OnOpenGiftBoxResult?.Invoke(result);
         }
 
         internal void RaiseShopInfo(ShopInfo info)

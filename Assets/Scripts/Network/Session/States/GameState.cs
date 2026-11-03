@@ -100,6 +100,22 @@ namespace Network.Session.States
                     manager.Invoke(() => manager.RaiseInventoryResult(tag, result));
                     break;
                 }
+                case MessageTag.OpenGiftBox:
+                {
+                    var result = message.Reader.MemRead<OpenGiftBoxResult>() ?? new OpenGiftBoxResult();
+                    manager.Invoke(() => manager.RaiseOpenGiftBoxResult(result));
+                    break;
+                }
+                case MessageTag.MatchReward:
+                {
+                    var result = message.Reader.MemRead<MatchRewardResult>();
+                    if (result != null)
+                    {
+                        manager.Invoke(() => manager.RaiseMatchReward(result));
+                    }
+
+                    break;
+                }
                 case MessageTag.GetAdminInfo:
                 {
                     var info = message.Reader.MemRead<AdminInfo>() ?? new AdminInfo();

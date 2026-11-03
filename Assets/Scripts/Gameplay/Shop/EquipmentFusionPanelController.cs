@@ -214,6 +214,12 @@ namespace Gameplay.Shop
                 return;
 
             _busy = false;
+            // Icons of the slots that were fused, captured before the selection is cleared, for the effect.
+            var icons = selectedSlots
+                .Take(_selected.Count)
+                .Where(x => x != null && x.Icon != null && x.Icon.enabled && x.Icon.sprite != null)
+                .Select(x => x.Icon)
+                .ToList();
             _selected.Clear();
             if (!result.Success)
             {
@@ -223,10 +229,14 @@ namespace Gameplay.Shop
             {
                 var item = ItemDatabase.Get(result.ResultTemplateId);
                 SetStatus($"Ghép thành công! Nhận được {(item != null ? item.GetName() : $"#{result.ResultTemplateId}")}.");
+                var color = item != null ? ItemDisplay.RarityColor(item.Rarity) : Color.white;
+                UiFx.Fuse(icons, true, item != null ? item.Icon : null, color);
             }
             else
             {
                 SetStatus("Ghép thất bại, mất một trang bị.");
+                UiFx.Fuse(icons, false, null, Color.white,
+                    () => UiFx.FloatText(statusText.rectTransform, "Thất bại", new Color(1f, 0.35f, 0.3f), statusText.font));
             }
 
             Render();

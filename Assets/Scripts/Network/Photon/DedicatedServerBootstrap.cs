@@ -282,7 +282,49 @@ namespace Network.Photon
 
         private void HandleAuthoritativeMatchEnded(string reason, MatchEndReport report)
         {
+            ReportMatchResult(report);
             EndMatch(reason);
+        }
+
+        /// <summary>
+        /// Gửi phần thưởng cuối trận (thắng hay thua) lên backend, backend cộng vào nhân vật thật.
+        /// Phần thưởng chưa gắn item thật (itemId 0) thì bỏ; backend tự giới hạn và kiểm tra người chơi.
+        /// </summary>
+        private void ReportMatchResult(MatchEndReport report)
+        {
+            if (_currentMatch == null || report == null || _network == null)
+                return;
+
+            List<MatchPlayerReward> players = new List<MatchPlayerReward>();
+            foreach (MatchEndPlayerReward reward in report.rewards ?? Array.Empty<MatchEndPlayerReward>())
+            {
+                if (reward == null || !int.TryParse(reward.userId, out int characterId))
+                    continue;
+
+                List<MatchRewardItem> items = new List<MatchRewardItem>();
+                foreach (MatchEndRewardItem item in reward.items ?? Array.Empty<MatchEndRewardItem>())
+                {
+                    if (item != null && item.itemId > 0 && item.itemId <= ushort.MaxValue && item.amount > 0)
+                        items.Add(new MatchRewardItem { TemplateId = (ushort)item.itemId, Quantity = item.amount });
+                }
+
+                players.Add(new MatchPlayerReward
+                {
+                    CharacterId = characterId,
+                    Gold = Math.Max(0, reward.gold),
+                    Items = items.ToArray()
+                });
+            }
+
+            _network.ReportMatchResult(new MatchResultMessage
+            {
+                MatchId = _currentMatch.MatchId,
+                Victory = report.outcome == "Victory",
+                WavesCleared = report.wavesCleared,
+                TeamLevel = report.teamLevel,
+                Players = players.ToArray()
+            });
+            Debug.Log($"[SERVER] Match {_currentMatch.Code} result sent: {report.outcome}, rewards for {players.Count} players.");
         }
 
         private void HandleServerPlayerJoined(PlayerRef _)

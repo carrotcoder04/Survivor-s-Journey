@@ -118,6 +118,7 @@ namespace Gameplay.Shop
                 var id = item.Id;
                 view.Bind(definition, ItemDisplay.Name(definition, item),
                     item.Container == ContainerType.Equipped ? "Đang mặc" : string.Empty, () => Select(id));
+                view.SetLevel(ItemDisplay.Level(item));
                 view.SetSelected(id == _selectedId);
             }
 
@@ -146,6 +147,7 @@ namespace Gameplay.Shop
 
             detailIcon.sprite = definition != null ? definition.Icon : null;
             detailIcon.enabled = detailIcon.sprite != null;
+            UpgradeGlow.Apply(detailIcon, item != null && detailIcon.enabled ? ItemDisplay.Level(item) : 0);
             detailName.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
             var rules = NetworkManager.UpgradeRules;
             if (item == null)
@@ -235,6 +237,22 @@ namespace Gameplay.Shop
                 SetStatus($"Nâng cấp thất bại, trang bị hiện ở +{result.Level}.");
 
             Render();
+            if (!result.Success)
+                return;
+
+            var icon = detailIcon.rectTransform;
+            if (result.Upgraded)
+            {
+                var color = UpgradeGlow.LevelColor(result.Level);
+                UiFx.Burst(icon, color, 1.2f);
+                UiFx.Punch(icon);
+                UiFx.FloatText(icon, $"+{result.Level}", color, statusText.font, 56);
+            }
+            else
+            {
+                UiFx.Fail(icon);
+                UiFx.FloatText(icon, "Thất bại", new Color(1f, 0.35f, 0.3f), statusText.font);
+            }
         }
 
         /// <summary>Đồ đang mặc trước, rồi trang bị trong túi theo thứ tự ô.</summary>

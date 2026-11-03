@@ -44,6 +44,8 @@ namespace Network
         CreateRoom = 71,
         JoinRoom = 72,
         QuickMatch = 73,
+        /// <summary>Backend gửi xuống khi trận kết thúc và phần thưởng đã vào túi (MatchRewardResult).</summary>
+        MatchReward = 74,
 
         // Dedicated Server. ServerLogin gửi từ AuthState, các tag còn lại thuộc GameServerState.
         ServerLogin = 80,
@@ -55,6 +57,8 @@ namespace Network
         MatchClosed = 85,
         /// <summary>Dedicated Server hỏi backend chỉ số chiến đấu của một nhân vật trong phòng. Request và response dùng chung tag.</summary>
         GetCombatSnapshot = 86,
+        /// <summary>Dedicated Server báo kết quả và phần thưởng cuối trận (thắng hay thua), gửi trước MatchClosed. Không trả lời.</summary>
+        MatchResult = 87,
 
         // GameState: shop. Request và response dùng chung tag.
         GetShop = 90,
@@ -68,5 +72,9 @@ namespace Network
         // GameState: nâng cấp trang bị. Request và response dùng chung tag.
         GetUpgradeRules = 110,
         UpgradeItem = 111,
+
+        // GameState: mở rương. Request và response dùng chung tag.
+        /// <summary>Request OpenGiftBoxRequest, response OpenGiftBoxResult.</summary>
+        OpenGiftBox = 130,
     }
 }

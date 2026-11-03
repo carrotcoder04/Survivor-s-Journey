@@ -153,6 +153,7 @@ namespace Gameplay.Shop
             var definition = ItemDatabase.Get(item.TemplateId);
             view.Bind(definition, definition == null || definition.Icon == null ? ItemDisplay.Name(definition, item) : string.Empty,
                 item.Quantity > 1 ? $"x{item.Quantity}" : string.Empty, () => Select(item.Id));
+            view.SetLevel(ItemDisplay.Level(item));
             view.SetSelected(item.Id == _selectedId);
         }
 

@@ -59,6 +59,15 @@ namespace Network
             }
         }
 
+        /// <summary>Gửi kết quả và phần thưởng cuối trận lên backend (cộng vào nhân vật thật). Gọi trước <see cref="ReportMatchClosed"/>.</summary>
+        public void ReportMatchResult(MatchResultMessage result)
+        {
+            if (IsReady && Client.State is GameServerState state)
+            {
+                state.ReportResult(result);
+            }
+        }
+
         public void ReportMatchClosed(string matchId)
         {
             if (IsReady && Client.State is GameServerState state)

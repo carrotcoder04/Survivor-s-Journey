@@ -36,4 +36,19 @@ namespace Network.Messages
         public string Region { get; set; } = string.Empty;
         public string Ticket { get; set; } = string.Empty;
     }
+
+    /// <summary>
+    /// Backend gửi xuống (MessageTag.MatchReward) sau khi cộng phần thưởng cuối trận vào nhân vật.
+    /// Items/Gold/Gem như InventoryResult (item mới hoặc đã gộp, tiền hiện tại); Rewards là những gì đã nhận,
+    /// Lost là item không nhận được vì túi đầy.
+    /// </summary>
+    [MemoryPackable]
+    public partial class MatchRewardResult : InventoryResult
+    {
+        public string MatchId { get; set; } = string.Empty;
+        public bool Victory { get; set; }
+        public long RewardGold { get; set; }
+        public MatchRewardItem[] Rewards { get; set; } = System.Array.Empty<MatchRewardItem>();
+        public MatchRewardItem[] Lost { get; set; } = System.Array.Empty<MatchRewardItem>();
+    }
 }

@@ -413,7 +413,10 @@ namespace Network.Photon
                     {
                         kind = ((RewardKind)kind).ToString(),
                         tier = ((RewardTier)tier).ToString(),
-                        amount = amount
+                        amount = amount,
+                        itemId = MatchDirector.Config != null && MatchDirector.Config.RewardItemMap != null
+                            ? MatchDirector.Config.RewardItemMap.GetItemId((RewardKind)kind, (RewardTier)tier)
+                            : 0
                     });
                 }
             }

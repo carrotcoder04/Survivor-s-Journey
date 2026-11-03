@@ -60,6 +60,12 @@ namespace Network.Session.States
             });
         }
 
+        /// <summary>Kết quả và phần thưởng cuối trận; gửi trước <see cref="ReportClosed"/> để backend còn biết phòng.</summary>
+        public void ReportResult(MatchResultMessage result)
+        {
+            client.MemSend(MessageTag.MatchResult, result);
+        }
+
         public void ReportClosed(string matchId)
         {
             client.MemSend(MessageTag.MatchClosed, new MatchEventMessage { MatchId = matchId });
