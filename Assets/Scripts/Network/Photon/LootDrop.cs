@@ -34,6 +34,9 @@ namespace Network.Photon
         private bool _renderedCollected;
         private Animator _animator;
         private Renderer[] _renderers;
+        private float _spawnedAt;
+        private const float HopSeconds = 0.4f;
+        private const float HopHeight = 0.14f;
 
         /// <summary>Server only, from OnBeforeSpawned.</summary>
         public void ServerInitializeReward(Vector2 position, RewardRoll roll, float lifetimeSeconds)
@@ -65,6 +68,7 @@ namespace Network.Photon
             _animator = GetComponentInChildren<Animator>(true);
             _renderers = GetComponentsInChildren<Renderer>(true);
             _renderedCollected = false;
+            _spawnedAt = Time.time;
         }
 
         public override void FixedUpdateNetwork()
@@ -95,7 +99,10 @@ namespace Network.Photon
 
         public override void Render()
         {
-            transform.position = new Vector3(_position.x, _position.y, transform.position.z);
+            // Rewards pop out with a little hop when they appear (chests just drop in place).
+            float t = (Time.time - _spawnedAt) / HopSeconds;
+            float hop = !IsChest && t < 1f ? Mathf.Sin(t * Mathf.PI) * HopHeight * (1f - t * 0.5f) : 0f;
+            transform.position = new Vector3(_position.x, _position.y + hop, transform.position.z);
             if (!Collected || _renderedCollected)
                 return;
 

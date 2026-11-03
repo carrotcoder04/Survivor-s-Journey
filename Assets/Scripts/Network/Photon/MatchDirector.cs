@@ -446,7 +446,13 @@ namespace Network.Photon
             AddExperience(definition.Experience);
             Vector2 position = enemy.transform.position;
             if (definition.DropTable != null && _random.NextDouble() < definition.DropChance)
-                SpawnRewardDrop(position, definition.DropTable.Roll(_random));
+            {
+                // The drop lands a little away from the body, so it reads as flung out (LootDrop hops it there).
+                double angle = _random.NextDouble() * Math.PI * 2d;
+                float distance = 0.08f + (float)_random.NextDouble() * 0.1f;
+                Vector2 scatter = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * distance;
+                SpawnRewardDrop(position + scatter, definition.DropTable.Roll(_random));
+            }
 
             if (definition.ChestTable != null)
                 SpawnChest(config.ChestPrefab, position + new Vector2(0.15f, 0f), definition.ChestTable, false);

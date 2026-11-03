@@ -49,6 +49,14 @@ namespace Gameplay
         [Networked]
         private int _hitSequence { get; set; }
 
+        /// <summary>All health ever lost to hits; peers show the difference since their last frame as a damage number.</summary>
+        [Networked]
+        private float _hitDamageTotal { get; set; }
+
+        /// <summary>Counts critical hits; a frame whose hits include a new one plays the critical feedback.</summary>
+        [Networked]
+        private int _criticalSequence { get; set; }
+
         private CharacterResourcePool _health;
         private CharacterResourcePool _mana;
         private CharacterStatus _status;
@@ -56,6 +64,8 @@ namespace Gameplay
         private bool _subscribedToStats;
         private bool _renderedDeadState;
         private int _renderedHitSequence;
+        private float _renderedHitDamage;
+        private int _renderedCriticalSequence;
 
         public CharacterStats Stats => stats;
         public CombatTeam Team => team;
@@ -76,8 +86,11 @@ namespace Gameplay
         /// <summary>Raised on the state authority after damage was applied (amount, isCritical not tracked here).</summary>
         public event Action<CharacterVitals, float> DamageTaken;
 
-        /// <summary>Raised on every peer (in Render) when the character was hit; drives <see cref="HitFeedback"/>.</summary>
-        public event Action Hit;
+        /// <summary>
+        /// Raised on every peer (in Render) when the character was hit: health lost since the last frame and whether a
+        /// critical hit was among those hits. Drives <see cref="HitFeedback"/>.
+        /// </summary>
+        public event Action<float, bool> Hit;
 
         private void Awake()
         {
@@ -105,6 +118,8 @@ namespace Gameplay
             _hasNetworkState = true;
             // Hits from before this peer saw the character are not replayed.
             _renderedHitSequence = _hitSequence;
+            _renderedHitDamage = _hitDamageTotal;
+            _renderedCriticalSequence = _criticalSequence;
             if (GetComponent<HitFeedback>() == null)
                 gameObject.AddComponent<HitFeedback>();
 
@@ -140,7 +155,8 @@ namespace Gameplay
             }
         }
 
-        public float ApplyDamage(float amount)
+        /// <param name="critical">Only for presentation: peers show a bigger number and a short hit freeze.</param>
+        public float ApplyDamage(float amount, bool critical = false)
         {
             if (!CanModifyResources() || amount <= 0f || IsDead)
                 return 0f;
@@ -157,7 +173,12 @@ namespace Gameplay
                 SetDeadState(true);
 
             if (damage > 0f && _hasNetworkState)
+            {
                 _hitSequence++;
+                _hitDamageTotal += damage;
+                if (critical)
+                    _criticalSequence++;
+            }
             PublishNetworkState();
             if (damage > 0f)
                 DamageTaken?.Invoke(this, damage);
@@ -170,7 +191,11 @@ namespace Gameplay
                 return;
 
             _renderedHitSequence = _hitSequence;
-            Hit?.Invoke();
+            float amount = Mathf.Max(0f, _hitDamageTotal - _renderedHitDamage);
+            _renderedHitDamage = _hitDamageTotal;
+            bool critical = _criticalSequence != _renderedCriticalSequence;
+            _renderedCriticalSequence = _criticalSequence;
+            Hit?.Invoke(amount, critical);
         }
 
         public float Heal(float amount)

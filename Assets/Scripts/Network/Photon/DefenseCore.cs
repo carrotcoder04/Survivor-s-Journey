@@ -134,7 +134,7 @@ namespace Network.Photon
                 return false;
 
             DamageResult damage = CombatDamageCalculator.CalculateSkill(vitals.Stats, target.Vitals.Stats, attackDamage, Random.value);
-            target.Vitals.ApplyDamage(damage.Amount);
+            target.Vitals.ApplyDamage(damage.Amount, damage.IsCritical);
             _shotTarget = target.transform.position;
             _shotCount++;
             return true;

@@ -16523,6 +16523,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 91b12b09ea7cd50498483cd0472837e1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  faceAim: 1
 --- !u!114 &2186173810214796720
 MonoBehaviour:
   m_ObjectHideFlags: 0

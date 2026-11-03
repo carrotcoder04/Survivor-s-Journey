@@ -63,6 +63,9 @@ public static partial class GameplayVerticalSliceSetup
             GameObject contents = PrefabUtility.LoadPrefabContents(StoneWallPrefabPath);
             try
             {
+                var summon = new SerializedObject(EnsureComponent<Summon>(contents));
+                SetProperty(summon, "faceAim", true);
+                summon.ApplyModifiedPropertiesWithoutUndo();
                 var barrier = new SerializedObject(EnsureComponent<StoneBarrier>(contents));
                 SetProperty(barrier, "thickness", StoneWallThickness);
                 SetProperty(barrier, "length", StoneWallLength);
@@ -88,7 +91,9 @@ public static partial class GameplayVerticalSliceSetup
         try
         {
             root.AddComponent<NetworkObject>();
-            root.AddComponent<Summon>();
+            var wallSummon = new SerializedObject(root.AddComponent<Summon>());
+            SetProperty(wallSummon, "faceAim", true);
+            wallSummon.ApplyModifiedPropertiesWithoutUndo();
             var barrier = new SerializedObject(root.AddComponent<StoneBarrier>());
             SetProperty(barrier, "thickness", StoneWallThickness);
             SetProperty(barrier, "length", StoneWallLength);

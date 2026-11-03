@@ -204,8 +204,55 @@ namespace Network.Photon
 
             _renderedState = state;
             if (state == EnemyState.Windup)
+            {
                 _renderedAttackSequence = _attackSequence;
+                PresentWindup();
+            }
+            else if (state == EnemyState.Dead)
+            {
+                PresentDeath();
+            }
+
             PlayFirstAvailable(GetStateNames(state));
+        }
+
+        // Clone effect under a Resources folder: prefabs/effects/Common/Explosion.prefab.
+        private const string DeathEffectPath = "prefabs/effects/Common/Explosion";
+        private static GameObject _deathEffect;
+        private static readonly Color TelegraphColor = new Color(1f, 0.15f, 0.1f);
+
+        /// <summary>Elites and bosses mark their strike area on the ground for the whole windup.</summary>
+        private void PresentWindup()
+        {
+            EnemyDefinition definition = Definition;
+            if (definition == null || definition.Tier == EnemyTier.Normal)
+                return;
+
+            // The same reach the server re-checks when the strike lands (ResolveStrike), plus a body's width.
+            float reach = (definition.AttackRange + definition.BodyRadius) * 1.25f + 0.1f;
+            AttackTelegraph.Show(transform, reach, definition.AttackWindup, TelegraphColor);
+        }
+
+        /// <summary>A burst where the enemy dies; elites and bosses are bigger and shake the screen.</summary>
+        private void PresentDeath()
+        {
+            EnemyDefinition definition = Definition;
+            EnemyTier tier = definition != null ? definition.Tier : EnemyTier.Normal;
+            if (_deathEffect == null)
+                _deathEffect = Resources.Load<GameObject>(DeathEffectPath);
+
+            if (_deathEffect != null)
+            {
+                Vector3 center = spriteRenderer != null ? spriteRenderer.bounds.center : transform.position;
+                GameObject burst = Instantiate(_deathEffect, center, Quaternion.identity);
+                burst.transform.localScale *= tier == EnemyTier.Normal ? 0.5f : tier == EnemyTier.Elite ? 0.8f : 1.3f;
+                Destroy(burst, 2f);
+            }
+
+            if (tier == EnemyTier.Elite)
+                CameraShake.Shake(0.04f, 0.2f);
+            else if (tier != EnemyTier.Normal)
+                CameraShake.Shake(0.12f, 0.45f);
         }
 
         private void ResolveStrike(EnemyDefinition definition, CharacterVitals target, Vector2 toTarget, float targetRadius)
@@ -228,7 +275,7 @@ namespace Network.Photon
                 return;
 
             DamageResult damage = CombatDamageCalculator.CalculateBasicAttack(stats, target.Stats, Random.value);
-            target.ApplyDamage(damage.Amount * _damageMultiplier);
+            target.ApplyDamage(damage.Amount * _damageMultiplier, damage.IsCritical);
         }
 
         private void MoveTowards(EnemyDefinition definition, Vector2 toTarget)

@@ -116,7 +116,7 @@ namespace Gameplay
             {
                 CharacterVitals target = _targets[index];
                 DamageResult damage = CalculateDamage(skill, target, criticalRoll, levelMultiplier);
-                target.ApplyDamage(damage.Amount);
+                target.ApplyDamage(damage.Amount, damage.IsCritical);
                 ApplyEffects(skill, skill.TargetEffects, target, center);
                 if (firstTarget == null)
                 {
@@ -432,7 +432,8 @@ namespace Gameplay
                 if (target == null || target.IsDead)
                     continue;
 
-                target.ApplyDamage(CalculateDamage(context.Skill, target, Random.value, context.LevelMultiplier).Amount);
+                DamageResult damage = CalculateDamage(context.Skill, target, Random.value, context.LevelMultiplier);
+                target.ApplyDamage(damage.Amount, damage.IsCritical);
                 ApplyEffects(context.Skill, context.Skill.TargetEffects, target, hitCenter);
             }
         }
@@ -588,7 +589,8 @@ namespace Gameplay
             for (int index = 0; index < _targets.Count; index++)
             {
                 CharacterVitals target = _targets[index];
-                target.ApplyDamage(CalculateDamage(skill, target, Random.value, levelMultiplier).Amount);
+                DamageResult damage = CalculateDamage(skill, target, Random.value, levelMultiplier);
+                target.ApplyDamage(damage.Amount, damage.IsCritical);
                 ApplyEffects(skill, skill.TargetEffects, target, center);
             }
         }
@@ -627,7 +629,7 @@ namespace Gameplay
                     continue;
 
                 DamageResult damage = CalculateDamage(skill, target, Random.value, projectile.LevelMultiplier);
-                target.ApplyDamage(damage.Amount);
+                target.ApplyDamage(damage.Amount, damage.IsCritical);
                 ApplyEffects(skill, skill.TargetEffects, target, projectile.Position);
                 projectile.Hit.Add(target);
                 if (skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets)

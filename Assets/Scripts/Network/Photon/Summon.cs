@@ -14,6 +14,9 @@ namespace Network.Photon
     public sealed class Summon : NetworkBehaviour
     {
         // Static object: the position is sent once instead of a NetworkTransform.
+        [Tooltip("Turn to the cast aim (a wall standing across it). Off: keeps the prefab's own orientation (a turret, a pet).")]
+        [SerializeField] private bool faceAim;
+
         [Networked] private Vector2 _position { get; set; }
         /// <summary>Degrees around Z: the summon faces the cast aim (a wall stands across it).</summary>
         [Networked] private float _angle { get; set; }
@@ -38,7 +41,8 @@ namespace Network.Photon
 
         public override void Spawned()
         {
-            transform.SetPositionAndRotation(new Vector3(_position.x, _position.y, transform.position.z), Quaternion.Euler(0f, 0f, _angle));
+            Quaternion rotation = faceAim ? Quaternion.Euler(0f, 0f, _angle) : Quaternion.identity;
+            transform.SetPositionAndRotation(new Vector3(_position.x, _position.y, transform.position.z), rotation);
         }
 
         public override void FixedUpdateNetwork()
