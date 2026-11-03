@@ -143,8 +143,9 @@ namespace Gameplay.Preview
                         AddCircle(center, skill.BounceRadius, FaintColor, 0f);
                         break;
                     case SkillHitShape.Self:
+                        // Who the buff reaches (Ally Radius around the body, CharacterSkillCaster.ApplySelfEffects).
                         if (skill.AllyRadius > 0f)
-                            AddCircle(body, skill.AllyRadius, FaintColor, 0f);
+                            AddCircle(body, skill.AllyRadius, AimColor, 0f);
                         break;
                 }
             }

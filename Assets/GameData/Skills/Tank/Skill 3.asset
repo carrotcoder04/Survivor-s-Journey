@@ -57,10 +57,10 @@ MonoBehaviour:
   maxChannelDuration: 0
   aimable: 0
   aimHitDistance: 1
-  releaseToCast: 0
-  aimIndicatorPrefab: {fileID: 0}
-  aimIndicatorRadius: 1.4
-  aimIndicatorScale: 1
+  releaseToCast: 1
+  aimIndicatorPrefab: {fileID: 1709254077376921, guid: 6676ad7bb6637774fa2287f8073ac4d6, type: 3}
+  aimIndicatorRadius: 0
+  aimIndicatorScale: 2
   aimIndicatorEulerAngles: {x: 0, y: 0, z: -90}
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}

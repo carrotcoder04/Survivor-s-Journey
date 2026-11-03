@@ -335,7 +335,8 @@ namespace Network.Photon
             if (visuals == null)
                 return;
 
-            SkillDefinition aimingSkill = combat.AimingSkill;
+            // Only the owner sees its own aim indicator.
+            SkillDefinition aimingSkill = Object.HasInputAuthority ? combat.AimingSkill : null;
             if (aimingSkill != null)
                 visuals.ShowAimIndicator(aimingSkill, combat.AimDirection, Mathf.Max(1, combat.GetSkillLevel(combat.AimingSlot)));
             else
