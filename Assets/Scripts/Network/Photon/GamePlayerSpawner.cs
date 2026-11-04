@@ -161,6 +161,11 @@ namespace Network.Photon
             }
 
             serverStats.ServerApply(snapshot.Stats);
+
+            // Potions come from the real bag.
+            var potions = obj.GetComponentInChildren<PlayerPotions>(true);
+            if (potions != null && snapshot.Consumables != null)
+                potions.ServerSetStock(System.Linq.Enumerable.Select(snapshot.Consumables, x => ((int)x.TemplateId, x.Quantity)));
         }
 
         public bool ValidateConfiguration(out string error)

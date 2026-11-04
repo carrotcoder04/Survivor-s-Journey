@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Fusion;
 using Gameplay.Progression;
+using Network.Photon;
 using UnityEngine;
 
 namespace Gameplay.Data
@@ -63,13 +64,15 @@ namespace Gameplay.Data
         [Tooltip("After respawning next to the core, enemies ignore the player for this long.")]
         [SerializeField, Min(0f)] private float respawnProtectionSeconds = 3f;
 
-        [Header("Potions (temporary: fixed per match until the shop sells them)")]
-        [SerializeField, Min(0)] private int healthPotionCount = 10;
-        [SerializeField, Min(0)] private int manaPotionCount = 10;
-        [Tooltip("Health restored by one health potion (flat points).")]
-        [SerializeField, Min(0f)] private float healthPotionAmount = 50f;
-        [Tooltip("Mana restored by one mana potion (flat points).")]
-        [SerializeField, Min(0f)] private float manaPotionAmount = 50f;
+        [Header("Potions (brought from the bag: the backend sends the counts, used ones are taken off after the match)")]
+        [Tooltip("Bag items usable as potions in a match, with what one restores. Order = priority when several fit.")]
+        [SerializeField] private PotionItem[] potionItems =
+        {
+            new PotionItem { itemId = 1, kind = PotionKind.Health, amount = 50f },
+            new PotionItem { itemId = 44, kind = PotionKind.Health, amount = 150f },
+            new PotionItem { itemId = 2, kind = PotionKind.Mana, amount = 40f },
+            new PotionItem { itemId = 45, kind = PotionKind.Mana, amount = 120f },
+        };
         [Tooltip("Seconds before the same kind of potion can be used again.")]
         [SerializeField, Min(0f)] private float potionCooldownSeconds = 5f;
 
@@ -116,10 +119,7 @@ namespace Gameplay.Data
         public RunRewardItemMap RewardItemMap => rewardItemMap;
         public float GateSpread => gateSpread;
         public float RespawnProtectionSeconds => respawnProtectionSeconds;
-        public int HealthPotionCount => healthPotionCount;
-        public int ManaPotionCount => manaPotionCount;
-        public float HealthPotionAmount => healthPotionAmount;
-        public float ManaPotionAmount => manaPotionAmount;
+        public System.Collections.Generic.IReadOnlyList<PotionItem> PotionItems => potionItems ?? System.Array.Empty<PotionItem>();
         public float PotionCooldownSeconds => potionCooldownSeconds;
         public NetworkObject GoldDropPrefab => goldDropPrefab;
         public NetworkObject FragmentDropPrefab => fragmentDropPrefab;
@@ -212,5 +212,14 @@ namespace Gameplay.Data
 
             return problems.Count == 0;
         }
+    }
+
+    /// <summary>A bag item usable as a potion in a match: its item id, health or mana, and what one restores.</summary>
+    [System.Serializable]
+    public struct PotionItem
+    {
+        public int itemId;
+        public PotionKind kind;
+        [Min(0f)] public float amount;
     }
 }

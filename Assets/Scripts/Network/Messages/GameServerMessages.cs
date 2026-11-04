@@ -95,6 +95,17 @@ namespace Network.Messages
         public EquippedItemInfo[] Equipment { get; set; } = System.Array.Empty<EquippedItemInfo>();
 
         public System.DateTime CreatedAt { get; set; }
+
+        /// <summary>Vật phẩm tiêu hao (bình máu, mana...) trong túi, gộp theo template: số bình mang vào trận.</summary>
+        public ConsumableStock[] Consumables { get; set; } = System.Array.Empty<ConsumableStock>();
+    }
+
+    /// <summary>Số lượng một loại vật phẩm tiêu hao trong túi.</summary>
+    [MemoryPackable]
+    public partial class ConsumableStock
+    {
+        public ushort TemplateId { get; set; }
+        public int Quantity { get; set; }
     }
 
     [MemoryPackable]
@@ -123,6 +134,9 @@ namespace Network.Messages
         public int CharacterId { get; set; }
         public long Gold { get; set; }
         public MatchRewardItem[] Items { get; set; } = System.Array.Empty<MatchRewardItem>();
+
+        /// <summary>Vật phẩm tiêu hao đã dùng trong trận (bình máu, mana), backend trừ khỏi túi.</summary>
+        public MatchRewardItem[] Consumed { get; set; } = System.Array.Empty<MatchRewardItem>();
     }
 
     /// <summary>

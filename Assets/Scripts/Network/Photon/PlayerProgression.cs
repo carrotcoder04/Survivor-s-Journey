@@ -421,11 +421,20 @@ namespace Network.Photon
                 }
             }
 
+            List<MatchEndRewardItem> consumed = new List<MatchEndRewardItem>();
+            PlayerPotions potions = Controller != null ? Controller.GetComponentInChildren<PlayerPotions>(true) : null;
+            if (potions != null)
+            {
+                foreach ((int itemId, int quantity) in potions.GetUsed())
+                    consumed.Add(new MatchEndRewardItem { kind = "Potion", itemId = itemId, amount = quantity });
+            }
+
             return new MatchEndPlayerReward
             {
                 userId = userId,
                 gold = _gold,
-                items = items.ToArray()
+                items = items.ToArray(),
+                consumed = consumed.ToArray()
             };
         }
 

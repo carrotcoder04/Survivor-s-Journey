@@ -22,6 +22,8 @@ namespace Network.Photon
         public string userId;
         public int gold;
         public MatchEndRewardItem[] items = Array.Empty<MatchEndRewardItem>();
+        /// <summary>Potions drunk in the match (itemId + amount), taken off the bag by the backend.</summary>
+        public MatchEndRewardItem[] consumed = Array.Empty<MatchEndRewardItem>();
     }
 
     [Serializable]

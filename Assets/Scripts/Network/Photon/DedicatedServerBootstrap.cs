@@ -308,11 +308,19 @@ namespace Network.Photon
                         items.Add(new MatchRewardItem { TemplateId = (ushort)item.itemId, Quantity = item.amount });
                 }
 
+                List<MatchRewardItem> consumed = new List<MatchRewardItem>();
+                foreach (MatchEndRewardItem item in reward.consumed ?? Array.Empty<MatchEndRewardItem>())
+                {
+                    if (item != null && item.itemId > 0 && item.itemId <= ushort.MaxValue && item.amount > 0)
+                        consumed.Add(new MatchRewardItem { TemplateId = (ushort)item.itemId, Quantity = item.amount });
+                }
+
                 players.Add(new MatchPlayerReward
                 {
                     CharacterId = characterId,
                     Gold = Math.Max(0, reward.gold),
-                    Items = items.ToArray()
+                    Items = items.ToArray(),
+                    Consumed = consumed.ToArray()
                 });
             }
 
