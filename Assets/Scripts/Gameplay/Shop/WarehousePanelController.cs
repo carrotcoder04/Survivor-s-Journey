@@ -51,6 +51,7 @@ namespace Gameplay.Shop
             transferButton.onClick.AddListener(Transfer);
             expandButton.onClick.AddListener(Expand);
             closeButton.onClick.AddListener(Close);
+            PanelPopIn.Attach(root);
             root.SetActive(false);
         }
 

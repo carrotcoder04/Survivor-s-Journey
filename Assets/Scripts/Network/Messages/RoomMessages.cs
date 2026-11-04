@@ -48,6 +48,11 @@ namespace Network.Messages
         public string MatchId { get; set; } = string.Empty;
         public bool Victory { get; set; }
         public long RewardGold { get; set; }
+
+        /// <summary>Exp nhận được trong trận; Level và Exp là cấp và exp hiện tại của nhân vật sau khi cộng.</summary>
+        public long ExpGained { get; set; }
+        public int Level { get; set; }
+        public long Exp { get; set; }
         public MatchRewardItem[] Rewards { get; set; } = System.Array.Empty<MatchRewardItem>();
         public MatchRewardItem[] Lost { get; set; } = System.Array.Empty<MatchRewardItem>();
     }

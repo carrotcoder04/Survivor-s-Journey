@@ -29,7 +29,7 @@ MonoBehaviour:
   chainStartRadius: 0.3
   chainSpacing: 0.18
   chainInterval: 0.08
-  manaCost: 5
+  manaCost: 3
   cooldown: 2
   baseDamage: 10
   castDuration: 1

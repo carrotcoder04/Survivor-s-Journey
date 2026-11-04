@@ -24,6 +24,15 @@ namespace Gameplay.UI
         private static Sprite _gemIcon;
 
         private Text _style;
+        private Text _goldText;
+        private Text _gemText;
+        // Amounts on screen, counting up or down to the target, so a reward or a purchase rolls the number.
+        private float _shownGold = -1f;
+        private float _shownGem = -1f;
+        private long _targetGold;
+        private long _targetGem;
+        private float _flashUntil;
+        private Color _flashColor;
         private readonly List<GameObject> _parts = new List<GameObject>();
 
         /// <summary>Row covering <paramref name="text"/> (its own content is cleared), aligned like it.</summary>
@@ -56,11 +65,55 @@ namespace Gameplay.UI
         public void SetBalance(long gold, long gem)
         {
             Clear();
+            bool first = _shownGold < 0f;
+            if (!first && (gold != _targetGold || gem != _targetGem))
+            {
+                bool gained = gold + gem > _targetGold + _targetGem;
+                _flashColor = gained ? new Color(0.55f, 1f, 0.55f) : new Color(1f, 0.5f, 0.45f);
+                _flashUntil = Time.unscaledTime + 0.9f;
+            }
+
+            _targetGold = gold;
+            _targetGem = gem;
+            if (first)
+            {
+                _shownGold = gold;
+                _shownGem = gem;
+            }
+
             AddIcon(CurrencyType.Gold);
-            AddText($"{gold:N0}");
+            _goldText = AddText($"{Mathf.RoundToInt(_shownGold):N0}");
             AddGap();
             AddIcon(CurrencyType.Gem);
-            AddText($"{gem:N0}");
+            _gemText = AddText($"{Mathf.RoundToInt(_shownGem):N0}");
+        }
+
+        private void Update()
+        {
+            if (_goldText == null || _gemText == null)
+                return;
+
+            bool counting = !Mathf.Approximately(_shownGold, _targetGold) || !Mathf.Approximately(_shownGem, _targetGem);
+            if (counting)
+            {
+                float step = 1f - Mathf.Pow(0.002f, Time.unscaledDeltaTime);
+                _shownGold = Approach(_shownGold, _targetGold, step);
+                _shownGem = Approach(_shownGem, _targetGem, step);
+                _goldText.text = $"{Mathf.RoundToInt(_shownGold):N0}";
+                _gemText.text = $"{Mathf.RoundToInt(_shownGem):N0}";
+            }
+
+            // The numbers glow green (gained) or red (spent) while they roll, then settle back to their colour.
+            float flash = Mathf.Clamp01((_flashUntil - Time.unscaledTime) / 0.9f);
+            Color color = Color.Lerp(_style.color, _flashColor, flash);
+            _goldText.color = color;
+            _gemText.color = color;
+        }
+
+        private static float Approach(float shown, long target, float step)
+        {
+            float next = Mathf.Lerp(shown, target, step);
+            return Mathf.Abs(next - target) < 0.5f ? target : next;
         }
 
         /// <summary>"prefix [icon] amount suffix", e.g. "Tổng: [coin] 300".</summary>
@@ -122,7 +175,7 @@ namespace Gameplay.UI
             _parts.Add(icon);
         }
 
-        private void AddText(string value)
+        private Text AddText(string value)
         {
             var label = new GameObject("Amount", typeof(RectTransform), typeof(Text));
             label.transform.SetParent(transform, false);
@@ -138,6 +191,7 @@ namespace Gameplay.UI
             text.text = value;
             CopyEffects(_style.gameObject, label);
             _parts.Add(label);
+            return text;
         }
 
         private void AddGap()

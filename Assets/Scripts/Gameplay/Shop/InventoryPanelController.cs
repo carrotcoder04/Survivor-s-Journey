@@ -50,6 +50,7 @@ namespace Gameplay.Shop
             sellButton.onClick.AddListener(Sell);
             closeButton.onClick.AddListener(Close);
             quantityInput.onEndEdit.AddListener(_ => ClampQuantity());
+            PanelPopIn.Attach(root);
             root.SetActive(false);
         }
 

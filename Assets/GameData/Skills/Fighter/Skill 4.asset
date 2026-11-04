@@ -35,7 +35,7 @@ MonoBehaviour:
   chainInterval: 0.15
   chainRotatesWithAim: 1
   chainConeAngle: 180
-  manaCost: 50
+  manaCost: 30
   cooldown: 20
   baseDamage: 20
   castDuration: 0.5

@@ -335,8 +335,8 @@ namespace Network.Photon
             if (visuals == null)
                 return;
 
-            // Only the owner sees its own aim indicator.
-            SkillDefinition aimingSkill = Object.HasInputAuthority ? combat.AimingSkill : null;
+            // Everyone sees the aim zone: the owner at once (predicted), teammates from the networked aiming slot and direction.
+            SkillDefinition aimingSkill = combat.AimingSkill;
             if (aimingSkill != null)
                 visuals.ShowAimIndicator(aimingSkill, combat.AimDirection, Mathf.Max(1, combat.GetSkillLevel(combat.AimingSlot)));
             else

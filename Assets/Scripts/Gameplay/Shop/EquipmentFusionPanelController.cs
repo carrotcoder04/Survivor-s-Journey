@@ -32,6 +32,7 @@ namespace Gameplay.Shop
 
         private readonly List<ItemSlotView> _bagViews = new List<ItemSlotView>();
         private readonly List<uint> _selected = new List<uint>();
+        private List<(RectTransform Rect, Sprite Sprite)> _fuseIcons = new List<(RectTransform Rect, Sprite Sprite)>();
         private FusionTierInfo[] _tiers = Array.Empty<FusionTierInfo>();
         private bool _busy;
 
@@ -43,6 +44,7 @@ namespace Gameplay.Shop
             fuseButton.onClick.AddListener(Fuse);
             clearButton.onClick.AddListener(ClearSelection);
             closeButton.onClick.AddListener(Close);
+            PanelPopIn.Attach(root);
             root.SetActive(false);
         }
 
@@ -203,6 +205,11 @@ namespace Gameplay.Shop
                 return;
             }
 
+            _fuseIcons = selectedSlots
+                .Take(_selected.Count)
+                .Where(x => x != null && x.Icon != null && x.Icon.enabled && x.Icon.sprite != null)
+                .Select(x => (x.Icon.rectTransform, x.Icon.sprite))
+                .ToList();
             _busy = true;
             SetStatus("Đang ghép...");
             Render();
@@ -214,12 +221,8 @@ namespace Gameplay.Shop
                 return;
 
             _busy = false;
-            // Icons of the slots that were fused, captured before the selection is cleared, for the effect.
-            var icons = selectedSlots
-                .Take(_selected.Count)
-                .Where(x => x != null && x.Icon != null && x.Icon.enabled && x.Icon.sprite != null)
-                .Select(x => x.Icon)
-                .ToList();
+            // The bag was already re-rendered by the result, so the effect uses the icons captured when Fuse was pressed.
+            var icons = _fuseIcons;
             _selected.Clear();
             if (!result.Success)
             {

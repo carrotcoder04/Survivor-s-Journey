@@ -44,6 +44,7 @@ namespace Gameplay.Shop
             slotTemplate.gameObject.SetActive(false);
             upgradeButton.onClick.AddListener(Upgrade);
             closeButton.onClick.AddListener(Close);
+            PanelPopIn.Attach(root);
             root.SetActive(false);
         }
 

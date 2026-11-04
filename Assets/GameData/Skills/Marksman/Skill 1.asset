@@ -34,7 +34,7 @@ MonoBehaviour:
   chainSpacing: 0.18
   chainInterval: 0.08
   chainRotatesWithAim: 0
-  manaCost: 20
+  manaCost: 10
   cooldown: 4
   baseDamage: 30
   castDuration: 0.67

@@ -133,12 +133,12 @@ namespace Gameplay.UI
         /// Fusing: copies of <paramref name="icons"/> fly from their slots to the middle of them and merge in a flash.
         /// Success shows <paramref name="result"/> popping out with rays; failure is a red burst.
         /// </summary>
-        public static void Fuse(IReadOnlyList<Image> icons, bool success, Sprite result, Color color, Action merged = null)
+        public static void Fuse(IReadOnlyList<(RectTransform Rect, Sprite Sprite)> icons, bool success, Sprite result, Color color, Action merged = null)
         {
             if (icons == null || icons.Count == 0)
                 return;
 
-            RectTransform layer = Layer(icons[0].rectTransform);
+            RectTransform layer = Layer(icons[0].Rect);
             if (layer != null)
                 Run(layer, FuseRoutine(layer, icons, success, result, color, merged));
         }
@@ -373,16 +373,16 @@ namespace Gameplay.UI
             Destroy(flash, rays, dim);
         }
 
-        private static IEnumerator FuseRoutine(RectTransform layer, IReadOnlyList<Image> icons, bool success, Sprite result,
+        private static IEnumerator FuseRoutine(RectTransform layer, IReadOnlyList<(RectTransform Rect, Sprite Sprite)> icons, bool success, Sprite result,
             Color color, Action merged)
         {
             var copies = new List<(Image Image, Vector2 From)>();
             Vector2 center = Vector2.zero;
-            foreach (Image icon in icons)
+            foreach ((RectTransform rect, Sprite sprite) in icons)
             {
-                Vector2 from = Center(layer, icon.rectTransform);
+                Vector2 from = Center(layer, rect);
                 center += from;
-                Image copy = Add(layer, icon.sprite, Color.white, from, Size(icon.rectTransform));
+                Image copy = Add(layer, sprite, Color.white, from, Size(rect));
                 copies.Add((copy, from));
             }
 
@@ -524,7 +524,13 @@ namespace Gameplay.UI
             }
 
             if (glow == null)
+            {
                 glow = Create(icon, name);
+                // The light stays inside the slot: it must not spill over the neighbouring slots, which would be drawn
+                // over or under it depending on their order in the grid.
+                if (parent.TryGetComponent(out Image slotBackground) && !parent.TryGetComponent(out RectMask2D _))
+                    parent.gameObject.AddComponent<RectMask2D>();
+            }
             glow._level = level;
             Color color = LevelColor(level);
             glow._glow.color = color;
@@ -554,7 +560,7 @@ namespace Gameplay.UI
             var glow = root.gameObject.AddComponent<UpgradeGlow>();
             glow._target = icon.rectTransform;
             glow._targetGraphic = icon;
-            glow._rays = Child(root, UiFx.Rays, 1.25f);
+            glow._rays = Child(root, UiFx.Rays, 1.15f);
             glow._glow = Child(root, UiFx.Glow, 1f);
             glow._twinkle = Child(root, UiFx.Spark, 0.3f);
             return glow;
@@ -584,7 +590,7 @@ namespace Gameplay.UI
 
             var rect = (RectTransform)transform;
             rect.position = _target.TransformPoint(_target.rect.center);
-            float size = Mathf.Min(_target.rect.width, _target.rect.height) * 1.5f;
+            float size = Mathf.Min(_target.rect.width, _target.rect.height) * 1.2f;
             rect.sizeDelta = new Vector2(size, size);
 
             float time = Time.unscaledTime;

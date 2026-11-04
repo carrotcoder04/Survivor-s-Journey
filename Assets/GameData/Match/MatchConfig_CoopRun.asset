@@ -235,6 +235,6 @@ MonoBehaviour:
   pickupRadius: 0.3
   dropLifetimeSeconds: 90
   resultScreenSeconds: 10
-  freeSkillMana: 1
+  freeSkillMana: 0
   disableEnemies: 0
   unlockAllSkills: 1

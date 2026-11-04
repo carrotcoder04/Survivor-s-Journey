@@ -114,6 +114,12 @@ namespace Network
         internal void RaiseMatchReward(MatchRewardResult result)
         {
             ApplyInventory(result);
+            if (MyCharacter != null && result.Level > 0)
+            {
+                MyCharacter.Level = result.Level;
+                MyCharacter.Exp = result.Exp;
+            }
+
             OnMatchReward?.Invoke(result);
         }
 

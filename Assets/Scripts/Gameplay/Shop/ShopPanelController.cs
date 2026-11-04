@@ -67,6 +67,7 @@ namespace Gameplay.Shop
             quantityInput.onEndEdit.AddListener(_ => ChangeQuantity(0));
             buyButton.onClick.AddListener(Buy);
             closeButton.onClick.AddListener(Close);
+            PanelPopIn.Attach(root);
             root.SetActive(false);
         }
 
