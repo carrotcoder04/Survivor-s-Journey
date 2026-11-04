@@ -30,6 +30,9 @@ namespace Gameplay.Home
 
         public event Action<HomeFeature> FeatureRequested;
 
+        /// <summary>Player prefabs by class (their "Visuals" are also used by UI previews).</summary>
+        public PlayerPrefabCatalog PlayerPrefabs => playerPrefabs;
+
         public bool InputEnabled
         {
             get => _inputEnabled;

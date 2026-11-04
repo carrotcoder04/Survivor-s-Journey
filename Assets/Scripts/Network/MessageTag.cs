@@ -76,5 +76,20 @@ namespace Network
         // GameState: mở rương. Request và response dùng chung tag.
         /// <summary>Request OpenGiftBoxRequest, response OpenGiftBoxResult.</summary>
         OpenGiftBox = 130,
+
+        // GameState: bạn bè và xếp hạng. Request và response dùng chung tag.
+        GetFriends = 140,
+        SearchCharacters = 141,
+        SendFriendRequest = 142,
+        AcceptFriend = 143,
+        DeclineFriend = 144,
+        RemoveFriend = 145,
+        /// <summary>Backend báo danh sách bạn bè vừa đổi; client hỏi lại GetFriends.</summary>
+        FriendUpdate = 146,
+        /// <summary>Request FriendActionRequest (bạn được mời), response FriendActionResult.</summary>
+        InviteToRoom = 147,
+        /// <summary>Backend gửi xuống người được mời (RoomInviteMessage).</summary>
+        RoomInvite = 148,
+        GetLeaderboard = 150,
     }
 }

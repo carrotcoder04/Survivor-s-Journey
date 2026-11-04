@@ -27,6 +27,9 @@ namespace Gameplay
 
         private LobbyManager _lobbyManager;
 
+        /// <summary>The waiting-room panel (extra buttons are added here at runtime).</summary>
+        public RectTransform LobbyRoot => lobbyRoot != null ? (RectTransform)lobbyRoot.transform : null;
+
         public event Action StartRequested;
         public event Action LeaveRequested;
 
@@ -126,7 +129,7 @@ namespace Gameplay
                     string leaderPrefix = player.PlayerRef == _lobbyManager.RoomLeader ? "★ " : string.Empty;
                     string state = player.IsReady ? "SẴN SÀNG" : "CHƯA SẴN SÀNG";
                     string className = CharacterClassText.Get((CharacterClass)player.CharacterClass);
-                    slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), $"{className}\n{state}", false);
+                    slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), $"{className}\n{state}", false, player.CharacterClass);
                 }
                 else
                 {

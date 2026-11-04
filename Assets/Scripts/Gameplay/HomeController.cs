@@ -56,6 +56,9 @@ namespace Gameplay
         [SerializeField] private string bootSceneName = "Boot";
 
         private readonly List<RoomListItemView> _roomItems = new List<RoomListItemView>();
+        private SocialPanel _socialPanel;
+        private RoomInviteToast _inviteToast;
+        private Text _friendBadge;
         private bool _isInitialized;
         // Waiting for the backend ticket or inside a Fusion room: no other room request.
         private bool _isJoining;
@@ -106,8 +109,10 @@ namespace Gameplay
             NetworkManager.OnReconnected += HandleReconnected;
             NetworkManager.OnDisconnected += HandleDisconnected;
             _isInitialized = true;
+            SetupSocial();
 
             roomItemTemplate.gameObject.SetActive(false);
+            CharacterPreview.Catalog = world.PlayerPrefabs;
             var character = NetworkManager.MyCharacter;
             world.SpawnPlayer(character != null ? (byte)character.Class : (byte)0, character?.Name);
             RefreshCharacterText();
@@ -141,6 +146,8 @@ namespace Gameplay
 
             if (world != null)
                 world.FeatureRequested -= OpenFeature;
+            if (NetworkManager != null)
+                NetworkManager.OnRoomInvite -= HandleRoomInvite;
             if (fusionPanel != null)
                 fusionPanel.Closed -= ShowWorld;
             if (upgradePanel != null)
@@ -227,6 +234,126 @@ namespace Gameplay
                     upgradePanel.Open();
                     return;
             }
+        }
+
+        /// <summary>
+        /// Leaderboard and friends: a runtime panel plus two buttons on the map HUD (top right), the friends one with a
+        /// badge for requests received. A friend in a waiting room can be joined from the panel.
+        /// </summary>
+        private void SetupSocial()
+        {
+            var canvas = hudRoot.GetComponentInParent<Canvas>();
+            if (canvas == null)
+                return;
+
+            Font font = characterText != null ? characterText.font : null;
+            _socialPanel = SocialPanel.Create((RectTransform)canvas.rootCanvas.transform, font, NetworkManager);
+            _socialPanel.Closed += ShowWorld;
+            _socialPanel.JoinRoomRequested += JoinFriendRoom;
+            _socialPanel.IncomingCountChanged += count =>
+            {
+                if (_friendBadge == null)
+                    return;
+                _friendBadge.transform.parent.gameObject.SetActive(count > 0);
+                _friendBadge.text = count > 9 ? "9+" : count.ToString();
+            };
+
+            CreateCornerButton(hudRoot.transform, "Xếp hạng", new Vector2(-40f, -40f), font, () => OpenSocial(SocialPanel.Tab.Leaderboard));
+            Button friends = CreateCornerButton(hudRoot.transform, "Bạn bè", new Vector2(-40f, -130f), font,
+                () => OpenSocial(SocialPanel.Tab.Friends));
+            _friendBadge = CreateBadge(friends.transform, font);
+            _socialPanel.RefreshFriends();
+
+            // In the waiting room: invite online friends.
+            if (roomPanel.LobbyRoot != null)
+                CreateCornerButton(roomPanel.LobbyRoot, "Mời bạn", new Vector2(-40f, -40f), font, () => _socialPanel.Open(SocialPanel.Tab.Invite));
+
+            _inviteToast = RoomInviteToast.Create((RectTransform)canvas.rootCanvas.transform, font);
+            _inviteToast.Accepted += JoinFriendRoom;
+            NetworkManager.OnRoomInvite += HandleRoomInvite;
+        }
+
+        private void OpenSocial(SocialPanel.Tab tab)
+        {
+            SetWorldActive(false);
+            _socialPanel.Open(tab);
+        }
+
+        /// <summary>A friend invites us: shown on Home only (not while joining or inside a room).</summary>
+        private void HandleRoomInvite(RoomInviteMessage invite)
+        {
+            if (!_isJoining && _inviteToast != null)
+                _inviteToast.Show(invite.FromName, invite.Code);
+        }
+
+        private static Button CreateCornerButton(Transform parent, string label, Vector2 position, Font font, System.Action clicked)
+        {
+            var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.GetComponent<LayoutElement>().ignoreLayout = true;
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
+            rect.sizeDelta = new Vector2(220f, 76f);
+            rect.anchoredPosition = position;
+            var image = go.GetComponent<Image>();
+            image.sprite = UnityEngine.Resources.Load<Sprite>("atlas/btn_retreat_270x89");
+            image.color = image.sprite != null ? Color.white : new Color(0.55f, 0.35f, 0.15f);
+            var button = go.GetComponent<Button>();
+            button.onClick.AddListener(() => clicked?.Invoke());
+            ButtonFeedback.Attach(button);
+
+            var text = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            text.rectTransform.SetParent(rect, false);
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+            text.font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 28;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(1f, 0.94f, 0.82f);
+            text.raycastTarget = false;
+            text.text = label;
+            text.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            return button;
+        }
+
+        /// <summary>Red dot with the number of friend requests received, hidden while there are none.</summary>
+        private static Text CreateBadge(Transform button, Font font)
+        {
+            var dot = new GameObject("Badge", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            dot.SetParent(button, false);
+            dot.anchorMin = dot.anchorMax = new Vector2(1f, 1f);
+            dot.sizeDelta = new Vector2(40f, 40f);
+            dot.anchoredPosition = new Vector2(-6f, -6f);
+            var image = dot.GetComponent<Image>();
+            image.sprite = UiFx.Glow;
+            image.color = new Color(0.95f, 0.2f, 0.15f);
+            image.raycastTarget = false;
+            var text = new GameObject("Count", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            text.rectTransform.SetParent(dot, false);
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+            text.font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 22;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = Color.white;
+            text.raycastTarget = false;
+            dot.gameObject.SetActive(false);
+            return text;
+        }
+
+        /// <summary>From the friends list: open the lobby and join the friend's waiting room by its code.</summary>
+        private void JoinFriendRoom(string code)
+        {
+            if (_isJoining)
+                return;
+
+            _socialPanel.gameObject.SetActive(false);
+            OpenLobby();
+            roomCodeInput.text = code;
+            JoinRoom(code);
         }
 
         private void ShowWorld()

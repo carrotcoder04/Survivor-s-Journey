@@ -100,6 +100,50 @@ namespace Network.Session.States
                     manager.Invoke(() => manager.RaiseInventoryResult(tag, result));
                     break;
                 }
+                case MessageTag.GetFriends:
+                {
+                    var result = message.Reader.MemRead<FriendListResult>() ?? new FriendListResult();
+                    manager.Invoke(() => manager.RaiseFriendList(result));
+                    break;
+                }
+                case MessageTag.SearchCharacters:
+                {
+                    var result = message.Reader.MemRead<SearchCharactersResult>() ?? new SearchCharactersResult();
+                    manager.Invoke(() => manager.RaiseCharacterSearch(result));
+                    break;
+                }
+                case MessageTag.SendFriendRequest:
+                case MessageTag.AcceptFriend:
+                case MessageTag.DeclineFriend:
+                case MessageTag.RemoveFriend:
+                {
+                    var tag = message.Tag;
+                    var result = message.Reader.MemRead<FriendActionResult>() ?? new FriendActionResult();
+                    manager.Invoke(() => manager.RaiseFriendAction(tag, result));
+                    break;
+                }
+                case MessageTag.InviteToRoom:
+                {
+                    var result = message.Reader.MemRead<FriendActionResult>() ?? new FriendActionResult();
+                    manager.Invoke(() => manager.RaiseInviteResult(result));
+                    break;
+                }
+                case MessageTag.RoomInvite:
+                {
+                    var invite = message.Reader.MemRead<RoomInviteMessage>();
+                    if (invite != null)
+                        manager.Invoke(() => manager.RaiseRoomInvite(invite));
+                    break;
+                }
+                case MessageTag.FriendUpdate:
+                    manager.Invoke(manager.RaiseFriendUpdate);
+                    break;
+                case MessageTag.GetLeaderboard:
+                {
+                    var result = message.Reader.MemRead<LeaderboardResult>() ?? new LeaderboardResult();
+                    manager.Invoke(() => manager.RaiseLeaderboard(result));
+                    break;
+                }
                 case MessageTag.OpenGiftBox:
                 {
                     var result = message.Reader.MemRead<OpenGiftBoxResult>() ?? new OpenGiftBoxResult();

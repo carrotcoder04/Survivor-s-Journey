@@ -193,6 +193,7 @@ namespace Network
             ResetInventoryEvents();
             ResetAdminEvents();
             ResetGameServerEvents();
+            ResetSocialEvents();
         }
 
         internal void Tick()

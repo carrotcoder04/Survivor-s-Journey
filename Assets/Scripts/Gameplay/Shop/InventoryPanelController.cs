@@ -38,6 +38,8 @@ namespace Gameplay.Shop
         [SerializeField] private Text statusText;
 
         private readonly List<ItemSlotView> _bagViews = new List<ItemSlotView>();
+        // Nothing selected: the character itself is shown where the item icon goes.
+        private CharacterPreview _characterPreview;
         private uint _selectedId;
         private bool _busy;
 
@@ -166,6 +168,7 @@ namespace Gameplay.Shop
             detailIcon.sprite = definition != null ? definition.Icon : null;
             detailIcon.enabled = detailIcon.sprite != null;
             UpgradeGlow.Apply(detailIcon, detailIcon.enabled ? ItemDisplay.Level(item) : 0);
+            ShowCharacterPreview(item == null);
             // Nothing selected: the detail area shows the character's full stat sheet.
             detailName.text = item == null ? "Chỉ số nhân vật" : ItemDisplay.Name(definition, item);
             detailName.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
@@ -188,6 +191,22 @@ namespace Gameplay.Shop
             if (item == null || !quantityInput.gameObject.activeSelf)
                 quantityInput.text = "1";
             ClampQuantity();
+        }
+
+        private void ShowCharacterPreview(bool show)
+        {
+            var character = NetworkManager.MyCharacter;
+            if (show && character != null)
+            {
+                if (_characterPreview == null)
+                    _characterPreview = CharacterPreview.Create(detailIcon.rectTransform);
+                _characterPreview.gameObject.SetActive(true);
+                _characterPreview.Show((byte)character.Class);
+            }
+            else if (_characterPreview != null)
+            {
+                _characterPreview.gameObject.SetActive(false);
+            }
         }
 
         private void EquipOrUnequip()
