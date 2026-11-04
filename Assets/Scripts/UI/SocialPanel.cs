@@ -9,8 +9,9 @@ using UnityEngine.UI;
 namespace Gameplay.UI
 {
     /// <summary>
-    /// Home's social panel with two tabs: the leaderboard (whole server or friends only, by level then exp) and friends
-    /// (search by name, requests received / sent, friends with online state and "join their room"). Everything comes from
+    /// Home's friends panel: search by name, requests received / sent, friends with online state and "join their room";
+    /// opened from the waiting room it lists online friends to invite. The leaderboard has its own panel
+    /// (<see cref="LeaderboardPanel"/>). Everything comes from
     /// SurvivalsJourneyServer through <see cref="NetworkManager"/>; the panel only shows it. Built at runtime on the Home
     /// canvas (no scene editing), styled with the clone atlas like the other Home panels.
     /// </summary>
@@ -18,7 +19,6 @@ namespace Gameplay.UI
     {
         public enum Tab
         {
-            Leaderboard,
             Friends,
 
             /// <summary>From the waiting room: online friends with an "invite" button.</summary>
@@ -35,10 +35,6 @@ namespace Gameplay.UI
         private static readonly Color TextColor = new Color(1f, 0.94f, 0.82f);
         private static readonly Color QuietColor = new Color(1f, 0.94f, 0.82f, 0.6f);
         private static readonly Color OnlineColor = new Color(0.45f, 1f, 0.5f);
-        private static readonly Color[] PodiumColors =
-        {
-            new Color(1f, 0.82f, 0.25f), new Color(0.82f, 0.86f, 0.92f), new Color(0.85f, 0.55f, 0.3f)
-        };
 
         private NetworkManager _network;
         private Font _font;
@@ -48,19 +44,12 @@ namespace Gameplay.UI
         private Text _footerText;
         private InputField _searchInput;
         private GameObject _searchRow;
-        private GameObject _boardFilterRow;
-        private Button _leaderboardTab;
-        private Button _friendsTab;
-        private Button _allButton;
-        private Button _friendsOnlyButton;
+        private Text _titleText;
         private Tab _tab;
-        private bool _friendsOnly;
         private FriendListResult _friends = new FriendListResult();
         private FriendInfo[] _searchResults = Array.Empty<FriendInfo>();
-        private LeaderboardResult _board;
         private readonly List<GameObject> _rows = new List<GameObject>();
         private readonly HashSet<int> _invited = new HashSet<int>();
-        private GameObject _tabsRow;
 
         public event Action Closed;
 
@@ -114,7 +103,6 @@ namespace Gameplay.UI
             _network.OnCharacterSearch -= HandleSearch;
             _network.OnFriendAction -= HandleFriendAction;
             _network.OnFriendUpdate -= RefreshFriends;
-            _network.OnLeaderboard -= HandleLeaderboard;
             _network.OnInviteResult -= HandleInviteResult;
         }
 
@@ -127,42 +115,19 @@ namespace Gameplay.UI
             _network.OnCharacterSearch += HandleSearch;
             _network.OnFriendAction += HandleFriendAction;
             _network.OnFriendUpdate += RefreshFriends;
-            _network.OnLeaderboard += HandleLeaderboard;
             _network.OnInviteResult += HandleInviteResult;
         }
 
         private void ShowTab(Tab tab)
         {
             _tab = tab;
-            _tabsRow.SetActive(tab != Tab.Invite);
-            SetTabLook(_leaderboardTab, tab == Tab.Leaderboard);
-            SetTabLook(_friendsTab, tab == Tab.Friends);
-            _boardFilterRow.SetActive(tab == Tab.Leaderboard);
+            _titleText.text = tab == Tab.Invite ? "MỜI BẠN VÀO PHÒNG" : "BẠN BÈ";
             _searchRow.SetActive(tab == Tab.Friends);
-            if (tab == Tab.Leaderboard)
-            {
-                SetFilter(_friendsOnly);
-            }
-            else
-            {
-                _searchResults = Array.Empty<FriendInfo>();
-                if (tab == Tab.Invite)
-                    _invited.Clear();
-                RefreshFriends();
-            }
-
+            _searchResults = Array.Empty<FriendInfo>();
+            if (tab == Tab.Invite)
+                _invited.Clear();
+            RefreshFriends();
             Render();
-        }
-
-        private void SetFilter(bool friendsOnly)
-        {
-            _friendsOnly = friendsOnly;
-            SetTabLook(_allButton, !friendsOnly);
-            SetTabLook(_friendsOnlyButton, friendsOnly);
-            _board = null;
-            Render();
-            if (_network == null || !_network.GetLeaderboard(friendsOnly))
-                SetStatus("Chưa kết nối tới server.");
         }
 
         private void Search()
@@ -182,7 +147,7 @@ namespace Gameplay.UI
         {
             _friends = result ?? new FriendListResult();
             IncomingCountChanged?.Invoke(IncomingCount);
-            if (gameObject.activeSelf && _tab != Tab.Leaderboard)
+            if (gameObject.activeSelf)
                 Render();
         }
 
@@ -221,16 +186,6 @@ namespace Gameplay.UI
                 : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không mời được.");
         }
 
-        private void HandleLeaderboard(LeaderboardResult result)
-        {
-            if (result == null || result.FriendsOnly != _friendsOnly)
-                return;
-
-            _board = result;
-            if (_tab == Tab.Leaderboard)
-                Render();
-        }
-
         // ------------------------------------------------------------------ rendering
 
         private void Render()
@@ -239,41 +194,10 @@ namespace Gameplay.UI
                 Destroy(row);
             _rows.Clear();
 
-            if (_tab == Tab.Leaderboard)
-                RenderLeaderboard();
-            else if (_tab == Tab.Invite)
+            if (_tab == Tab.Invite)
                 RenderInvite();
             else
                 RenderFriends();
-        }
-
-        private void RenderLeaderboard()
-        {
-            if (_board == null)
-            {
-                AddNote("Đang tải bảng xếp hạng...");
-                _footerText.text = string.Empty;
-                return;
-            }
-
-            if (_board.Entries == null || _board.Entries.Length == 0)
-                AddNote(_friendsOnly ? "Chưa có bạn bè nào để xếp hạng." : "Chưa có ai trên bảng xếp hạng.");
-
-            int me = _board.Me != null ? _board.Me.CharacterId : 0;
-            foreach (LeaderboardEntry entry in _board.Entries ?? Array.Empty<LeaderboardEntry>())
-            {
-                RectTransform row = AddRow(entry.CharacterId == me);
-                Color rankColor = entry.Rank >= 1 && entry.Rank <= PodiumColors.Length ? PodiumColors[entry.Rank - 1] : TextColor;
-                AddCell(row, $"#{entry.Rank}", 90, entry.Rank <= 3 ? 30 : 26, rankColor, TextAnchor.MiddleCenter);
-                AddCell(row, entry.Name, 0, 26, TextColor, TextAnchor.MiddleLeft, flexible: true);
-                AddCell(row, CharacterClassText.Get(entry.Class), 200, 24, QuietColor, TextAnchor.MiddleLeft);
-                AddCell(row, $"Cấp {entry.Level}", 140, 26, TextColor, TextAnchor.MiddleLeft);
-                AddCell(row, $"{entry.Exp:N0} exp", 170, 22, QuietColor, TextAnchor.MiddleRight);
-            }
-
-            _footerText.text = _board.Me != null && _board.Me.Rank > 0
-                ? $"Hạng của bạn: #{_board.Me.Rank}  ·  Cấp {_board.Me.Level}  ·  {_board.Me.Exp:N0} exp"
-                : string.Empty;
         }
 
         private void RenderFriends()
@@ -415,11 +339,10 @@ namespace Gameplay.UI
             frame.color = frame.sprite != null ? Color.white : new Color(0.25f, 0.18f, 0.12f, 0.98f);
             PanelPopIn.Attach(_panel.gameObject);
 
-            // Tabs and close button under the frame's rope (top padding of the wood frame).
-            RectTransform tabs = Strip(_panel, "Tabs", -110f, 76f, 24f);
-            _tabsRow = tabs.gameObject;
-            _leaderboardTab = AddButton(tabs, "Xếp hạng", 260, () => ShowTab(Tab.Leaderboard));
-            _friendsTab = AddButton(tabs, "Bạn bè", 260, () => ShowTab(Tab.Friends));
+            // Title and close button under the frame's rope (top padding of the wood frame).
+            _titleText = CreateText(_panel, "Title", 40, new Color(1f, 0.85f, 0.4f), TextAnchor.MiddleCenter);
+            _titleText.fontStyle = FontStyle.Bold;
+            Place(_titleText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(160f, -150f), new Vector2(-160f, -70f));
 
             var close = new GameObject("Close", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
             close.SetParent(_panel, false);
@@ -434,12 +357,7 @@ namespace Gameplay.UI
             close.GetComponent<Button>().onClick.AddListener(Close);
             ButtonFeedback.Attach(close.GetComponent<Button>());
 
-            // Leaderboard filter / friend search, on the same line under the tabs.
-            RectTransform filter = Strip(_panel, "BoardFilter", -196f, 64f, 16f);
-            _boardFilterRow = filter.gameObject;
-            _allButton = AddButton(filter, "Toàn server", 220, () => SetFilter(false));
-            _friendsOnlyButton = AddButton(filter, "Bạn bè", 220, () => SetFilter(true));
-
+            // Friend search under the title.
             RectTransform search = Strip(_panel, "Search", -196f, 64f, 16f);
             _searchRow = search.gameObject;
             _searchInput = AddInput(search, "Nhập tên nhân vật...", 620);
@@ -627,16 +545,6 @@ namespace Gameplay.UI
             outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
             outline.effectDistance = new Vector2(1.5f, -1.5f);
             return text;
-        }
-
-        private static void SetTabLook(Button button, bool selected)
-        {
-            if (button == null)
-                return;
-
-            var image = button.GetComponent<Image>();
-            image.color = selected ? Color.white : new Color(0.55f, 0.55f, 0.55f);
-            button.transform.localScale = Vector3.one;
         }
 
         private static void Place(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)

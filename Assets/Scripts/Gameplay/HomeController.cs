@@ -57,6 +57,7 @@ namespace Gameplay
 
         private readonly List<RoomListItemView> _roomItems = new List<RoomListItemView>();
         private SocialPanel _socialPanel;
+        private LeaderboardPanel _leaderboardPanel;
         private RoomInviteToast _inviteToast;
         private Text _friendBadge;
         private bool _isInitialized;
@@ -258,7 +259,13 @@ namespace Gameplay
                 _friendBadge.text = count > 9 ? "9+" : count.ToString();
             };
 
-            CreateCornerButton(hudRoot.transform, "Xếp hạng", new Vector2(-40f, -40f), font, () => OpenSocial(SocialPanel.Tab.Leaderboard));
+            _leaderboardPanel = LeaderboardPanel.Create((RectTransform)canvas.rootCanvas.transform, font, NetworkManager);
+            _leaderboardPanel.Closed += ShowWorld;
+            CreateCornerButton(hudRoot.transform, "Xếp hạng", new Vector2(-40f, -40f), font, () =>
+            {
+                SetWorldActive(false);
+                _leaderboardPanel.Open();
+            });
             Button friends = CreateCornerButton(hudRoot.transform, "Bạn bè", new Vector2(-40f, -130f), font,
                 () => OpenSocial(SocialPanel.Tab.Friends));
             _friendBadge = CreateBadge(friends.transform, font);

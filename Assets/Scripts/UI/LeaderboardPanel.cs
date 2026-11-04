@@ -1,0 +1,533 @@
+using System;
+using System.Collections.Generic;
+using Network;
+using Network.Messages;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Gameplay.UI
+{
+    /// <summary>
+    /// Home's leaderboard (by level, then exp), whole server or friends only. The top three stand on a podium with their
+    /// animated characters (<see cref="CharacterPreview"/>) in gold, silver and bronze light; everyone else is a row with a
+    /// rank badge, class, level and a bar of exp toward the next level; the player's own rank is pinned at the bottom.
+    /// Data comes from SurvivalsJourneyServer (<see cref="NetworkManager.GetLeaderboard"/>). Built at runtime on the
+    /// Home canvas, styled with the clone atlas like the other Home panels.
+    /// </summary>
+    public sealed class LeaderboardPanel : MonoBehaviour
+    {
+        private const string PanelSpritePath = "texture/largeui/UI_TXNewComer_BG";
+        private const string ButtonSpritePath = "atlas/btn_retreat_270x89";
+        private const string InsetSpritePath = "atlas/UI_PromptBG";
+        private const string BannerSpritePath = "atlas/UI_GShopTitle";
+        private const string CloseSpritePath = "atlas/btn_menuClose_46x46";
+        // Same rule as the backend (MatchOptions.ExpPerLevelStep): level N needs N x 100 exp for the next one.
+        private const int ExpPerLevelStep = 100;
+        private const float RowHeight = 78f;
+
+        private static readonly Color TextColor = new Color(1f, 0.94f, 0.82f);
+        private static readonly Color QuietColor = new Color(1f, 0.94f, 0.82f, 0.6f);
+        private static readonly Color Gold = new Color(1f, 0.8f, 0.25f);
+        private static readonly Color Silver = new Color(0.8f, 0.86f, 0.95f);
+        private static readonly Color Bronze = new Color(0.9f, 0.55f, 0.3f);
+
+        private NetworkManager _network;
+        private Font _font;
+        private bool _friendsOnly;
+        private LeaderboardResult _board;
+        private Button _allButton;
+        private Button _friendsButton;
+        private RectTransform _list;
+        private Text _listNote;
+        private Text _myRank;
+        private Text _myDetail;
+        private Image _myBar;
+        private readonly Podium[] _podium = new Podium[3];
+        private readonly List<GameObject> _rows = new List<GameObject>();
+        private float _shownAt;
+
+        public event Action Closed;
+
+        public static LeaderboardPanel Create(RectTransform canvasRoot, Font font, NetworkManager network)
+        {
+            var root = new GameObject("LeaderboardPanel", typeof(RectTransform)).GetComponent<RectTransform>();
+            root.SetParent(canvasRoot, false);
+            Stretch(root);
+            var panel = root.gameObject.AddComponent<LeaderboardPanel>();
+            panel._network = network;
+            panel._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            panel.Build(root);
+            if (network != null)
+                network.OnLeaderboard += panel.HandleLeaderboard;
+            root.gameObject.SetActive(false);
+            return panel;
+        }
+
+        public void Open()
+        {
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+            SetFilter(_friendsOnly);
+        }
+
+        public void Close()
+        {
+            gameObject.SetActive(false);
+            Closed?.Invoke();
+        }
+
+        private void OnDestroy()
+        {
+            if (_network != null)
+                _network.OnLeaderboard -= HandleLeaderboard;
+        }
+
+        private void SetFilter(bool friendsOnly)
+        {
+            _friendsOnly = friendsOnly;
+            SetToggle(_allButton, !friendsOnly);
+            SetToggle(_friendsButton, friendsOnly);
+            _board = null;
+            Render();
+            if (_network == null || !_network.GetLeaderboard(friendsOnly))
+                _listNote.text = "Chưa kết nối tới server.";
+        }
+
+        private void HandleLeaderboard(LeaderboardResult result)
+        {
+            if (result == null || result.FriendsOnly != _friendsOnly)
+                return;
+
+            _board = result;
+            if (gameObject.activeSelf)
+                Render();
+        }
+
+        private void Update()
+        {
+            // The light behind the champion turns slowly; podium spots breathe.
+            float time = Time.unscaledTime;
+            for (int index = 0; index < _podium.Length; index++)
+            {
+                Podium spot = _podium[index];
+                if (spot == null || !spot.Root.gameObject.activeSelf)
+                    continue;
+
+                if (spot.Rays != null)
+                    spot.Rays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, time * 20f);
+                Color glow = spot.Glow.color;
+                glow.a = 0.45f + 0.15f * Mathf.Sin(time * 2.2f + index);
+                spot.Glow.color = glow;
+                float pop = Mathf.Clamp01((time - _shownAt - index * 0.12f) / 0.35f);
+                spot.Root.localScale = Vector3.one * (pop < 1f ? EaseOutBack(pop) : 1f);
+            }
+        }
+
+        // ------------------------------------------------------------------ rendering
+
+        private void Render()
+        {
+            foreach (GameObject row in _rows)
+                Destroy(row);
+            _rows.Clear();
+            _shownAt = Time.unscaledTime;
+
+            LeaderboardEntry[] entries = _board?.Entries ?? Array.Empty<LeaderboardEntry>();
+            int me = _board?.Me != null ? _board.Me.CharacterId : 0;
+            for (int place = 0; place < _podium.Length; place++)
+                BindPodium(_podium[place], place < entries.Length ? entries[place] : null, me);
+
+            _listNote.gameObject.SetActive(_board == null || entries.Length <= 3);
+            _listNote.text = _board == null
+                ? "Đang tải bảng xếp hạng..."
+                : entries.Length == 0
+                    ? (_friendsOnly ? "Chưa có bạn bè nào để xếp hạng." : "Chưa có ai trên bảng xếp hạng.")
+                    : "Chưa có ai khác trên bảng.";
+
+            for (int index = 3; index < entries.Length; index++)
+                AddRow(entries[index], entries[index].CharacterId == me, index - 3);
+
+            BindMine(_board?.Me);
+        }
+
+        private void BindPodium(Podium spot, LeaderboardEntry entry, int me)
+        {
+            spot.Root.gameObject.SetActive(entry != null);
+            if (entry == null)
+            {
+                spot.Preview.Clear();
+                return;
+            }
+
+            spot.Preview.Show((byte)entry.Class);
+            spot.Name.text = entry.Name;
+            spot.Name.color = entry.CharacterId == me ? Gold : TextColor;
+            spot.Detail.text = $"{CharacterClassText.Get(entry.Class)} · Cấp {entry.Level}";
+        }
+
+        private void AddRow(LeaderboardEntry entry, bool mine, int order)
+        {
+            var row = new GameObject("Row", typeof(RectTransform), typeof(Image), typeof(LayoutElement), typeof(CanvasGroup))
+                .GetComponent<RectTransform>();
+            row.SetParent(_list, false);
+            row.GetComponent<LayoutElement>().preferredHeight = RowHeight;
+            var background = row.GetComponent<Image>();
+            background.color = mine
+                ? new Color(1f, 0.78f, 0.25f, 0.28f)
+                : order % 2 == 0 ? new Color(0f, 0f, 0f, 0.28f) : new Color(0f, 0f, 0f, 0.16f);
+            if (mine)
+            {
+                var outline = row.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(1f, 0.8f, 0.3f, 0.9f);
+                outline.effectDistance = new Vector2(2f, -2f);
+            }
+
+            // Rank badge.
+            Image badge = AddImage(row, UiFx.Glow, new Color(1f, 0.94f, 0.82f, 0.18f));
+            Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, -30f), new Vector2(78f, 30f));
+            Text rank = AddText(badge.rectTransform, entry.Rank.ToString(), 28, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(rank.rectTransform);
+
+            Text name = AddText(row, entry.Name, 28, mine ? Gold : TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
+            Place(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.55f, 1f), new Vector2(100f, 0f), new Vector2(0f, -6f));
+            Text cls = AddText(row, CharacterClassText.Get(entry.Class), 22, QuietColor, TextAnchor.UpperLeft, FontStyle.Normal);
+            Place(cls.rectTransform, new Vector2(0f, 0f), new Vector2(0.55f, 0.5f), new Vector2(100f, 6f), new Vector2(0f, 0f));
+
+            // Level and the exp bar toward the next level.
+            Text level = AddText(row, $"Cấp {entry.Level}", 26, TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
+            Place(level.rectTransform, new Vector2(0.55f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(-24f, -8f));
+            AddExpBar(row, entry, new Vector2(0.55f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 18f), new Vector2(-24f, -8f));
+
+            row.GetComponent<CanvasGroup>().alpha = 0f;
+            row.gameObject.AddComponent<RowSlideIn>().Delay = order * 0.04f;
+            _rows.Add(row.gameObject);
+        }
+
+        private void BindMine(LeaderboardEntry mine)
+        {
+            if (mine == null || mine.Rank <= 0)
+            {
+                _myRank.text = "-";
+                _myDetail.text = _board == null ? string.Empty : "Chưa có hạng";
+                _myBar.fillAmount = 0f;
+                return;
+            }
+
+            _myRank.text = $"#{mine.Rank}";
+            _myRank.color = mine.Rank == 1 ? Gold : mine.Rank == 2 ? Silver : mine.Rank == 3 ? Bronze : TextColor;
+            _myDetail.text = $"{mine.Name}  ·  {CharacterClassText.Get(mine.Class)}  ·  Cấp {mine.Level}  ·  {mine.Exp:N0}/{NextLevelExp(mine):N0} exp";
+            _myBar.fillAmount = ExpProgress(mine);
+        }
+
+        private static long NextLevelExp(LeaderboardEntry entry) => Math.Max(1, entry.Level) * (long)ExpPerLevelStep;
+
+        private static float ExpProgress(LeaderboardEntry entry) => Mathf.Clamp01(entry.Exp / (float)NextLevelExp(entry));
+
+        // ------------------------------------------------------------------ building
+
+        private void Build(RectTransform root)
+        {
+            Image dim = AddImage(root, null, new Color(0f, 0f, 0f, 0.7f));
+            Stretch(dim.rectTransform);
+            dim.raycastTarget = true;
+
+            RectTransform safe = SafeArea.CreateContainer(root);
+            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            panel.SetParent(safe, false);
+            panel.sizeDelta = new Vector2(1560f, 960f);
+            Sliced(panel.GetComponent<Image>(), PanelSpritePath, new Color(0.25f, 0.18f, 0.12f, 0.98f), 0.5f);
+            PanelPopIn.Attach(panel.gameObject);
+
+            // Title banner under the frame's rope.
+            Image banner = AddImage(panel, UnityEngine.Resources.Load<Sprite>(BannerSpritePath), Color.white);
+            banner.preserveAspect = true;
+            Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-300f, -172f), new Vector2(300f, -82f));
+            Text title = AddText(banner.rectTransform, "BẢNG XẾP HẠNG", 40, new Color(1f, 0.9f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(title.rectTransform);
+
+            var close = new GameObject("Close", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
+            close.SetParent(panel, false);
+            Place(close, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-150f, -150f), new Vector2(-78f, -78f));
+            var closeImage = close.GetComponent<Image>();
+            closeImage.sprite = UnityEngine.Resources.Load<Sprite>(CloseSpritePath);
+            closeImage.preserveAspect = true;
+            if (closeImage.sprite == null)
+                closeImage.color = new Color(0.7f, 0.2f, 0.15f);
+            close.GetComponent<Button>().onClick.AddListener(Close);
+            ButtonFeedback.Attach(close.GetComponent<Button>());
+
+            // Filter.
+            _allButton = AddButton(panel, "Toàn server", new Vector2(-130f, -220f), () => SetFilter(false));
+            _friendsButton = AddButton(panel, "Bạn bè", new Vector2(130f, -220f), () => SetFilter(true));
+
+            BuildPodium(panel);
+            BuildList(panel);
+            BuildMine(panel);
+        }
+
+        /// <summary>Left side: second, first, third from left to right, the first one higher.</summary>
+        private void BuildPodium(RectTransform panel)
+        {
+            var area = new GameObject("Podium", typeof(RectTransform)).GetComponent<RectTransform>();
+            area.SetParent(panel, false);
+            Place(area, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(80f, 150f), new Vector2(720f, -270f));
+
+            _podium[1] = CreateSpot(area, 1, Silver, 0.17f, 130f, false);
+            _podium[0] = CreateSpot(area, 0, Gold, 0.5f, 190f, true);
+            _podium[2] = CreateSpot(area, 2, Bronze, 0.83f, 90f, false);
+        }
+
+        private Podium CreateSpot(RectTransform area, int place, Color color, float x, float pedestalHeight, bool champion)
+        {
+            var spot = new Podium();
+            spot.Root = new GameObject($"Place{place + 1}", typeof(RectTransform)).GetComponent<RectTransform>();
+            spot.Root.SetParent(area, false);
+            spot.Root.anchorMin = spot.Root.anchorMax = new Vector2(x, 0f);
+            spot.Root.pivot = new Vector2(0.5f, 0f);
+            spot.Root.sizeDelta = new Vector2(200f, 520f);
+
+            // Pedestal with the place number.
+            Image pedestal = AddImage(spot.Root, UnityEngine.Resources.Load<Sprite>(InsetSpritePath), Color.Lerp(color, Color.black, 0.35f));
+            Sliced(pedestal, InsetSpritePath, Color.Lerp(color, Color.black, 0.35f), 1f);
+            Place(pedestal.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, pedestalHeight));
+            Text number = AddText(pedestal.rectTransform, (place + 1).ToString(), champion ? 72 : 60, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(number.rectTransform);
+
+            float top = pedestalHeight;
+            if (champion)
+            {
+                spot.Rays = AddImage(spot.Root, UiFx.Rays, new Color(color.r, color.g, color.b, 0.55f));
+                Place(spot.Rays.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                    new Vector2(-170f, top + 60f - 170f + 70f), new Vector2(170f, top + 60f + 170f + 70f));
+            }
+
+            spot.Glow = AddImage(spot.Root, UiFx.Glow, new Color(color.r, color.g, color.b, 0.5f));
+            Place(spot.Glow.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-120f, top - 20f), new Vector2(120f, top + 220f));
+
+            float size = champion ? 210f : 180f;
+            var previewHost = new GameObject("Character", typeof(RectTransform)).GetComponent<RectTransform>();
+            previewHost.SetParent(spot.Root, false);
+            Place(previewHost, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-size / 2f, top), new Vector2(size / 2f, top + size));
+            spot.Preview = CharacterPreview.Create(previewHost);
+
+            spot.Name = AddText(spot.Root, string.Empty, champion ? 30 : 26, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Place(spot.Name.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(-30f, top + size + 6f), new Vector2(30f, top + size + 44f));
+            spot.Detail = AddText(spot.Root, string.Empty, 20, QuietColor, TextAnchor.MiddleCenter, FontStyle.Normal);
+            Place(spot.Detail.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(-30f, top + size + 44f), new Vector2(30f, top + size + 74f));
+            spot.Root.gameObject.SetActive(false);
+            return spot;
+        }
+
+        /// <summary>Right side: rank 4 and below.</summary>
+        private void BuildList(RectTransform panel)
+        {
+            var scrollObject = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            var scrollRect = (RectTransform)scrollObject.transform;
+            scrollRect.SetParent(panel, false);
+            Place(scrollRect, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(760f, 150f), new Vector2(-80f, -270f));
+            Sliced(scrollObject.GetComponent<Image>(), InsetSpritePath, new Color(0f, 0f, 0f, 0.35f), 1f);
+
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            viewport.SetParent(scrollRect, false);
+            Stretch(viewport);
+            viewport.offsetMin = new Vector2(14f, 14f);
+            viewport.offsetMax = new Vector2(-14f, -14f);
+
+            _list = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter))
+                .GetComponent<RectTransform>();
+            _list.SetParent(viewport, false);
+            _list.anchorMin = new Vector2(0f, 1f);
+            _list.anchorMax = new Vector2(1f, 1f);
+            _list.pivot = new Vector2(0.5f, 1f);
+            _list.offsetMin = Vector2.zero;
+            _list.offsetMax = Vector2.zero;
+            var layout = _list.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 6f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            _list.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var scroll = scrollObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = _list;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30f;
+
+            _listNote = AddText(scrollRect, string.Empty, 24, QuietColor, TextAnchor.MiddleCenter, FontStyle.Italic);
+            Stretch(_listNote.rectTransform);
+        }
+
+        /// <summary>Bottom bar: the player's own rank, always visible.</summary>
+        private void BuildMine(RectTransform panel)
+        {
+            Image bar = AddImage(panel, null, new Color(1f, 0.78f, 0.25f, 0.22f));
+            Place(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(80f, 50f), new Vector2(-80f, 130f));
+            var outline = bar.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(1f, 0.8f, 0.3f, 0.8f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            Text label = AddText(bar.rectTransform, "Hạng của bạn", 22, QuietColor, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Place(label.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(24f, 0f), new Vector2(190f, 0f));
+            _myRank = AddText(bar.rectTransform, "-", 40, TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Place(_myRank.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(190f, 0f), new Vector2(330f, 0f));
+            _myDetail = AddText(bar.rectTransform, string.Empty, 24, TextColor, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Place(_myDetail.rectTransform, new Vector2(0f, 0.35f), new Vector2(1f, 1f), new Vector2(340f, 0f), new Vector2(-24f, 0f));
+            _myBar = AddBar(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.35f), new Vector2(340f, 12f), new Vector2(-24f, -2f));
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private void AddExpBar(RectTransform row, LeaderboardEntry entry, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            Image fill = AddBar(row, anchorMin, anchorMax, offsetMin + new Vector2(0f, 6f), offsetMax - new Vector2(150f, 0f));
+            fill.fillAmount = ExpProgress(entry);
+            Text exp = AddText(row, $"{entry.Exp:N0} exp", 20, QuietColor, TextAnchor.MiddleRight, FontStyle.Normal);
+            Place(exp.rectTransform, anchorMin, anchorMax, new Vector2(0f, offsetMin.y), offsetMax);
+        }
+
+        /// <summary>A thin bar (dark track + gold fill); returns the fill (set its fillAmount).</summary>
+        private static Image AddBar(RectTransform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            Image track = AddImage(parent, null, new Color(0f, 0f, 0f, 0.45f));
+            Place(track.rectTransform, anchorMin, anchorMax, offsetMin, offsetMax);
+            Image fill = AddImage(track.rectTransform, WhiteSprite(), Gold);
+            Stretch(fill.rectTransform);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = 0;
+            return fill;
+        }
+
+        private Button AddButton(RectTransform parent, string label, Vector2 position, Action clicked)
+        {
+            var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.sizeDelta = new Vector2(240f, 70f);
+            rect.anchoredPosition = position;
+            Sliced(go.GetComponent<Image>(), ButtonSpritePath, new Color(0.55f, 0.35f, 0.15f), 1f);
+            var button = go.GetComponent<Button>();
+            button.onClick.AddListener(() => clicked());
+            ButtonFeedback.Attach(button);
+            Text text = AddText(rect, label, 26, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Stretch(text.rectTransform);
+            return button;
+        }
+
+        private static void SetToggle(Button button, bool selected)
+        {
+            if (button != null)
+                button.GetComponent<Image>().color = selected ? Color.white : new Color(0.5f, 0.5f, 0.5f);
+        }
+
+        private Text AddText(Transform parent, string value, int size, Color color, TextAnchor alignment, FontStyle style)
+        {
+            var text = new GameObject("Text", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+            text.rectTransform.SetParent(parent, false);
+            text.font = _font;
+            text.fontSize = size;
+            text.fontStyle = style;
+            text.color = color;
+            text.alignment = alignment;
+            text.text = value;
+            text.raycastTarget = false;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            var outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            return text;
+        }
+
+        private static Image AddImage(Transform parent, Sprite sprite, Color color)
+        {
+            var image = new GameObject("Image", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.rectTransform.SetParent(parent, false);
+            image.sprite = sprite;
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static void Sliced(Image image, string path, Color fallback, float pixelsPerUnit)
+        {
+            image.sprite = UnityEngine.Resources.Load<Sprite>(path);
+            image.type = image.sprite != null && image.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            image.pixelsPerUnitMultiplier = pixelsPerUnit;
+            if (image.sprite == null)
+                image.color = fallback;
+        }
+
+        private static Sprite _white;
+
+        /// <summary>A plain white sprite (a filled Image needs one).</summary>
+        private static Sprite WhiteSprite()
+        {
+            if (_white != null)
+                return _white;
+
+            Texture2D texture = Texture2D.whiteTexture;
+            _white = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            return _white;
+        }
+
+        private static void Place(RectTransform rect, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.offsetMin = offsetMin;
+            rect.offsetMax = offsetMax;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private static float EaseOutBack(float t)
+        {
+            const float overshoot = 1.70158f;
+            float x = t - 1f;
+            return 1f + x * x * ((overshoot + 1f) * x + overshoot);
+        }
+
+        private sealed class Podium
+        {
+            public RectTransform Root;
+            public Image Glow;
+            public Image Rays;
+            public CharacterPreview Preview;
+            public Text Name;
+            public Text Detail;
+        }
+
+        /// <summary>A list row fades in after <see cref="Delay"/> (rows appear one after another).</summary>
+        private sealed class RowSlideIn : MonoBehaviour
+        {
+            public float Delay;
+            private CanvasGroup _group;
+            private float _start = -1f;
+
+            private void LateUpdate()
+            {
+                if (_start < 0f)
+                {
+                    _group = GetComponent<CanvasGroup>();
+                    _start = Time.unscaledTime + Delay;
+                }
+
+                float k = Mathf.Clamp01((Time.unscaledTime - _start) / 0.25f);
+                _group.alpha = k;
+                if (k >= 1f)
+                    enabled = false;
+            }
+        }
+    }
+}
