@@ -31,7 +31,38 @@ Unity Client ──TCP──> SurvivalsJourneyServer (tài khoản, nhân vật,
    (hết trận, mọi người rời, phòng trống quá `Match:EmptyRoomTimeoutSeconds`). Sau đó server tải lại Home và
    rảnh trở lại, không thoát Editor.
 
-Kết quả trận và phần thưởng chưa gửi về backend (bước sau).
+Hết trận (thắng hay thua), server gửi `MatchResult` (vàng, item, bình đã dùng) trước `MatchClosed`; backend cộng
+thưởng, exp và trừ bình vào nhân vật thật rồi báo người chơi qua `MatchReward`.
+
+## Cấu trúc mã nguồn (`Assets/Scripts`)
+
+~~~text
+Core/            BaseBehaviour, Services (GameServices), Localizations
+Data/Models/     model dùng chung với backend (Character, Item, ...), giữ đúng thứ tự field
+Network/         kết nối TCP tới backend
+  Connection/    TcpConnection, ClientConnection, địa chỉ server
+  Manager/       NetworkManager (partial theo chức năng: Character, Inventory, Room, Social, GameServer, Admin)
+  Messages/      message MemoryPack, khớp SurvivalsJourneyServer/Network/Messages
+  Session/, Handshake/, Extensions/
+Multiplayer/     hạ tầng Photon Fusion
+  Launch/        Launcher, FusionLauncher, ClientLauncher, chuyển scene
+  DedicatedServer/  bootstrap server, vé vào phòng
+  Lobby/         LobbyManager, sinh nhân vật, PlayerPrefabCatalog
+  Input/         input mạng
+Gameplay/        luật và đối tượng trong game
+  Player/, Enemies/, Characters/, Skills/, Combat/, Status/, Match/, Camera/, Feedback/, Environment/
+  Data/          ScriptableObject cấu hình (MatchConfig, HeroDefinition, ...)
+  Stats/, Progression/, ResourcePools/, Combat/Rules/  assembly thuần logic (asmdef)
+  Items/, Preview/, Boot/ (Boot, Auth), Home/ (map sảnh)
+UI/
+  Common/        thành phần dùng chung (ButtonFeedback, SafeArea, UiFx, CharacterPreview, ...)
+  Hud/           HUD trong trận
+  Match/         chọn nội tại, bảng thuộc tính, phần thưởng cuối trận
+  Home/          Shop/ (túi, kho, shop, ghép, nâng cấp), Room/ (sảnh chờ), Social/ (bạn bè, xếp hạng)
+Editor/          SceneSetup/ (dựng scene, UiSkin), Tools/, Items/ (Item Editor, cheat)
+~~~
+
+Namespace giữ như cũ (không theo thư mục) để không đổi tham chiếu của Fusion và các script trong scene.
 
 ## Chạy local
 

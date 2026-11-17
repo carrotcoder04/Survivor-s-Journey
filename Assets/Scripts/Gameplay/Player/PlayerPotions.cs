@@ -161,7 +161,7 @@ namespace Network.Photon
                 : TickTimer.None;
             if (health)
             {
-                _vitals.Heal(amount);
+                _vitals.HealVisible(amount);
                 _healthCooldown = cooldown;
             }
             else

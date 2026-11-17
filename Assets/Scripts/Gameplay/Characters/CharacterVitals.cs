@@ -57,6 +57,10 @@ namespace Gameplay
         [Networked]
         private int _criticalSequence { get; set; }
 
+        /// <summary>All health ever restored by visible heals (life steal, potions); peers show the difference as a green number.</summary>
+        [Networked]
+        private float _shownHealTotal { get; set; }
+
         private CharacterResourcePool _health;
         private CharacterResourcePool _mana;
         private CharacterStatus _status;
@@ -65,6 +69,7 @@ namespace Gameplay
         private bool _renderedDeadState;
         private int _renderedHitSequence;
         private float _renderedHitDamage;
+        private float _renderedHealTotal;
         private int _renderedCriticalSequence;
 
         public CharacterStats Stats => stats;
@@ -91,6 +96,9 @@ namespace Gameplay
         /// critical hit was among those hits. Drives <see cref="HitFeedback"/>.
         /// </summary>
         public event Action<float, bool> Hit;
+
+        /// <summary>Every peer: health restored by a visible heal (life steal, potion) since the last frame.</summary>
+        public event Action<float> Healed;
 
         private void Awake()
         {
@@ -120,6 +128,7 @@ namespace Gameplay
             _renderedHitSequence = _hitSequence;
             _renderedHitDamage = _hitDamageTotal;
             _renderedCriticalSequence = _criticalSequence;
+            _renderedHealTotal = _shownHealTotal;
             if (GetComponent<HitFeedback>() == null)
                 gameObject.AddComponent<HitFeedback>();
             // Players, enemies and the core draw by their depth on the map.
@@ -189,6 +198,14 @@ namespace Gameplay
 
         public override void Render()
         {
+            // Heals worth showing (a green number); regeneration is not counted here.
+            if (_shownHealTotal - _renderedHealTotal >= 1f)
+            {
+                float healed = _shownHealTotal - _renderedHealTotal;
+                _renderedHealTotal = _shownHealTotal;
+                Healed?.Invoke(healed);
+            }
+
             if (_hitSequence == _renderedHitSequence)
                 return;
 
@@ -207,6 +224,15 @@ namespace Gameplay
 
             float healedAmount = _health.Restore(amount);
             PublishNetworkState();
+            return healedAmount;
+        }
+
+        /// <summary>Like <see cref="Heal"/>, and every peer shows the amount as a green number (life steal, potions).</summary>
+        public float HealVisible(float amount)
+        {
+            float healedAmount = Heal(amount);
+            if (healedAmount > 0f && _hasNetworkState)
+                _shownHealTotal += healedAmount;
             return healedAmount;
         }
 

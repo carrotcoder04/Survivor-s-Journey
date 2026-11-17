@@ -63,7 +63,10 @@ namespace Gameplay
 
             _vitals = GetComponent<CharacterVitals>();
             if (_vitals != null)
+            {
                 _vitals.Hit += OnHit;
+                _vitals.Healed += OnHealed;
+            }
 
             // The body only: skill effects are pooled later, so they are not in this list.
             NetworkObject root = GetComponentInParent<NetworkObject>();
@@ -98,7 +101,10 @@ namespace Gameplay
         private void OnDestroy()
         {
             if (_vitals != null)
+            {
                 _vitals.Hit -= OnHit;
+                _vitals.Healed -= OnHealed;
+            }
             if (_effect != null)
                 Destroy(_effect);
             if (_freezeUntil >= 0f)
@@ -113,6 +119,13 @@ namespace Gameplay
             UpdateBar();
             if (_freezeUntil >= 0f && Time.unscaledTime >= _freezeUntil)
                 EndFreeze();
+        }
+
+        /// <summary>Life steal and potions: a green "+N" over the head.</summary>
+        private void OnHealed(float amount)
+        {
+            if (isActiveAndEnabled)
+                DamageNumbers.ShowText(BodyTop(), $"+{Mathf.RoundToInt(amount)}", new Color(0.35f, 1f, 0.45f), false);
         }
 
         private void OnHit(float amount, bool critical)

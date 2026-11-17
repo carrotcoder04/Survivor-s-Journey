@@ -116,7 +116,7 @@ namespace Gameplay
             {
                 CharacterVitals target = _targets[index];
                 DamageResult damage = CalculateDamage(skill, target, criticalRoll, levelMultiplier);
-                target.ApplyDamage(damage.Amount, damage.IsCritical);
+                DealDamage(target, damage);
                 ApplyEffects(skill, skill.TargetEffects, target, center);
                 if (firstTarget == null)
                 {
@@ -431,7 +431,7 @@ namespace Gameplay
                     continue;
 
                 DamageResult damage = CalculateDamage(context.Skill, target, Random.value, context.LevelMultiplier);
-                target.ApplyDamage(damage.Amount, damage.IsCritical);
+                DealDamage(target, damage);
                 ApplyEffects(context.Skill, context.Skill.TargetEffects, target, hitCenter);
             }
         }
@@ -598,7 +598,7 @@ namespace Gameplay
             {
                 CharacterVitals target = _targets[index];
                 DamageResult damage = CalculateDamage(skill, target, Random.value, levelMultiplier);
-                target.ApplyDamage(damage.Amount, damage.IsCritical);
+                DealDamage(target, damage);
                 ApplyEffects(skill, skill.TargetEffects, target, center);
             }
         }
@@ -660,7 +660,7 @@ namespace Gameplay
                     continue;
 
                 DamageResult damage = CalculateDamage(skill, target, Random.value, projectile.LevelMultiplier);
-                target.ApplyDamage(damage.Amount, damage.IsCritical);
+                DealDamage(target, damage);
                 ApplyEffects(skill, skill.TargetEffects, target, projectile.Position);
                 projectile.Hit.Add(target);
                 if (skill.MaxTargets > 0 && projectile.Hit.Count >= skill.MaxTargets)
@@ -733,6 +733,15 @@ namespace Gameplay
         public void SetSkillDefinition(SkillDefinition definition)
         {
             skillDefinition = definition;
+        }
+
+        /// <summary>Applies the hit, then life steal heals the caster by a share of the health actually taken.</summary>
+        private void DealDamage(CharacterVitals target, DamageResult damage)
+        {
+            float dealt = target.ApplyDamage(damage.Amount, damage.IsCritical);
+            float lifeSteal = stats != null ? CharacterStatRules.GetLifeSteal(stats) : 0f;
+            if (dealt > 0f && lifeSteal > 0f && vitals != null && vitals != target)
+                vitals.HealVisible(dealt * lifeSteal);
         }
 
         private DamageResult CalculateDamage(
