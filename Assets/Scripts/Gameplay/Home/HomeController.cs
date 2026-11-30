@@ -323,7 +323,7 @@ namespace Gameplay
             // Also in the waiting room, left of "Mời bạn": chat while waiting for the match.
             if (roomPanel.LobbyRoot != null)
             {
-                Button roomChat = CreateCornerButton(roomPanel.LobbyRoot, "Trò chuyện", new Vector2(-280f, -40f), font, () => _chatPanel.Open());
+                Button roomChat = CreateCornerButton(roomPanel.LobbyRoot, "Trò chuyện", new Vector2(-280f, -40f), font, () => _chatPanel.Open(ChatTab.Room));
                 _roomChatBadge = CreateBadge(roomChat.transform, font);
             }
 
@@ -581,6 +581,7 @@ namespace Gameplay
         /// </summary>
         private void JoinWithTicket(RoomTicketResult result, string status)
         {
+            _chatPanel?.SetRoom(result.Code);
             roomCodeInput.text = result.Code;
             roomPanel.Prepare(result.Code);
             roomPanel.SetWaitingStatus(status);
@@ -730,6 +731,7 @@ namespace Gameplay
         private void ResetToLobby(string message)
         {
             _isJoining = false;
+            _chatPanel?.SetRoom(null);
             roomPanel.Hide();
             SetWorldActive(false);
             lobbyRoot.SetActive(true);

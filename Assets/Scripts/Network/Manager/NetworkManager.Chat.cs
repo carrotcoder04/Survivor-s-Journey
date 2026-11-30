@@ -24,6 +24,10 @@ namespace Network
         public bool SendPrivateChat(int characterId, string text)
             => SendGame(MessageTag.ChatSend, new ChatSendRequest { Channel = ChatChannel.Private, ToId = characterId, Text = text ?? string.Empty });
 
+        /// <summary>Gửi vào kênh của phòng mình đang ở (phòng chờ hoặc trận).</summary>
+        public bool SendRoomChat(string text)
+            => SendGame(MessageTag.ChatSend, new ChatSendRequest { Channel = ChatChannel.Room, Text = text ?? string.Empty });
+
         public bool RequestChatHistory() => SendGame(MessageTag.ChatHistory, new EmptyMessage());
 
         private void ResetChatEvents()

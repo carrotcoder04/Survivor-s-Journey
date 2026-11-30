@@ -7,13 +7,29 @@ using UnityEngine.UI;
 
 namespace Gameplay.UI
 {
+    /// <summary>The three chat channels outside a match, one tab each in <see cref="ChatPanel"/>.</summary>
+    public enum ChatTab
+    {
+        /// <summary>Everybody online.</summary>
+        World,
+
+        /// <summary>The players of the room we are in (waiting room or match).</summary>
+        Room,
+
+        /// <summary>Private conversations with friends.</summary>
+        Private
+    }
+
     /// <summary>
-    /// Home's chat: the world channel everybody online sees, and private messages with friends.
-    /// Tap a line from someone to answer them privately; "Kênh chung" goes back to the world channel. The friends
-    /// panel can open a private conversation directly (<see cref="OpenPrivate"/>). Messages come from
-    /// SurvivalsJourneyServer through <see cref="NetworkManager"/> (recent history on open, then live); the backend
-    /// cleans and rate-limits them. Lines are plain text (no rich text from players). Built at runtime on the Home
-    /// canvas, styled like <see cref="SocialPanel"/>, inside the safe area.
+    /// Home's chat, split in three tabs that each keep their own messages:
+    /// - "Thế giới": the world channel everybody online sees;
+    /// - "Phòng": the players of the room we are in (waiting room or running match);
+    /// - "Riêng": private conversations with friends, a list of conversations on the left and the selected one on the
+    ///   right. Tapping a name in the other tabs, or "Nhắn" in the friends panel (<see cref="OpenPrivate"/>), opens it.
+    /// Each tab shows how many messages arrived while it was not on screen; the total feeds the Home badges.
+    /// Messages come from SurvivalsJourneyServer through <see cref="NetworkManager"/> (recent history, then live); the
+    /// backend cleans and rate-limits them and lines are shown as plain text. Built at runtime on the Home canvas,
+    /// styled like <see cref="SocialPanel"/>, inside the safe area.
     /// </summary>
     public sealed class ChatPanel : MonoBehaviour
     {
@@ -24,34 +40,57 @@ namespace Gameplay.UI
         private const string CloseSpritePath = "atlas/btn_menuClose_46x46";
         private const int MaxLines = 100;
         private const int MaxLength = 120;
-        // Panel 1400 - list margins, viewport and line padding: the width a line wraps at.
-        private const float ListTextWidth = 1200f;
+        private const float PanelWidth = 1400f;
+        private const float ConversationListWidth = 360f;
+        // Width a line wraps at: the list minus margins, viewport and line padding.
+        private const float WideTextWidth = PanelWidth - 200f;
+        private const float NarrowTextWidth = WideTextWidth - ConversationListWidth - 16f;
 
         private static readonly Color TextColor = new Color(1f, 0.94f, 0.82f);
         private static readonly Color QuietColor = new Color(1f, 0.94f, 0.82f, 0.6f);
         private static readonly Color AccentColor = new Color(1f, 0.82f, 0.4f);
-        private const string WorldNameColor = "8fd3ff";
+        private static readonly Color TabIdle = new Color(1f, 1f, 1f, 0.55f);
+        private static readonly Color TabActive = Color.white;
+        private const string OtherNameColor = "8fd3ff";
         private const string MyNameColor = "ffd166";
-        private const string PrivateColor = "ff9ef0";
+        private const string BodyColor = "fff0d1";
 
         private NetworkManager _network;
         private Font _font;
-        private RectTransform _content;
-        private ScrollRect _scroll;
+        private ChatTab _tab = ChatTab.World;
         private InputField _input;
-        private Text _channelText;
         private Text _statusText;
-        private Button _worldButton;
-        private readonly List<GameObject> _lines = new List<GameObject>();
-        private readonly HashSet<long> _seen = new HashSet<long>();
-        private int _targetId;
-        private string _targetName;
-        private int _unread;
+        private Text _headerText;
         private bool _historyRequested;
+        private readonly HashSet<long> _seen = new HashSet<long>();
+
+        // One view per tab.
+        private readonly Dictionary<ChatTab, TabButton> _tabButtons = new Dictionary<ChatTab, TabButton>();
+        private readonly Dictionary<ChatTab, int> _unread = new Dictionary<ChatTab, int>
+        {
+            [ChatTab.World] = 0,
+            [ChatTab.Room] = 0,
+            [ChatTab.Private] = 0
+        };
+
+        private MessageList _worldList;
+        private MessageList _roomList;
+        private MessageList _privateList;
+        private RectTransform _privateView;
+        private RectTransform _conversationContent;
+        private Text _privateEmpty;
+
+        // Room channel: the room the shown messages belong to (they are cleared when the room changes).
+        private string _roomCode;
+
+        // Private conversations by friend id, most recent first in the list.
+        private readonly Dictionary<int, Conversation> _conversations = new Dictionary<int, Conversation>();
+        private readonly List<Conversation> _conversationOrder = new List<Conversation>();
+        private Conversation _selected;
 
         public event Action Closed;
 
-        /// <summary>Messages from others received while the panel was closed (badge on the Home button).</summary>
+        /// <summary>Messages from others not seen yet, all tabs together (badge on the Home buttons).</summary>
         public event Action<int> UnreadChanged;
 
         public static ChatPanel Create(RectTransform canvasRoot, Font font, NetworkManager network)
@@ -70,24 +109,40 @@ namespace Gameplay.UI
             return panel;
         }
 
-        /// <summary>Opens on the world channel (or the conversation already selected).</summary>
-        public void Open()
+        /// <summary>Opens on the last tab used.</summary>
+        public void Open() => Open(_tab);
+
+        public void Open(ChatTab tab)
         {
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
             SetStatus(string.Empty);
             RequestHistory();
-            SetUnread(0);
-            RefreshChannel();
-            ScrollToBottom();
+            ShowTab(tab);
             _input.ActivateInputField();
         }
 
-        /// <summary>Opens a private conversation with a friend.</summary>
+        /// <summary>Opens the private conversation with a friend.</summary>
         public void OpenPrivate(int characterId, string name)
         {
-            SetTarget(characterId, name);
-            Open();
+            Select(GetConversation(characterId, name));
+            Open(ChatTab.Private);
+        }
+
+        /// <summary>
+        /// The room we are in now (null when we left it). Room messages of another room are cleared.
+        /// Home calls it when joining or leaving a waiting room.
+        /// </summary>
+        public void SetRoom(string code)
+        {
+            code = string.IsNullOrEmpty(code) ? null : code;
+            if (code == _roomCode)
+                return;
+
+            _roomCode = code;
+            _roomList.Clear();
+            SetUnread(ChatTab.Room, 0);
+            RefreshHeader();
         }
 
         public void Close()
@@ -133,62 +188,90 @@ namespace Gameplay.UI
         private void HandleHistory(ChatMessage[] messages)
         {
             foreach (ChatMessage message in messages)
-                AddLine(message);
-            ScrollToBottom();
+                Route(message, false);
+            ScrollActiveToBottom();
         }
 
         private void HandleMessage(ChatMessage message)
         {
-            if (!AddLine(message))
-                return;
-
-            bool fromOther = message.FromId != MyId;
-            if (!gameObject.activeSelf && fromOther)
-                SetUnread(_unread + 1);
-            if (gameObject.activeSelf)
-                ScrollToBottom();
+            Route(message, true);
+            ScrollActiveToBottom();
         }
 
         private void HandleSendResult(ChatSendResult result)
         {
-            if (result.Success)
-            {
-                SetStatus(string.Empty);
-                return;
-            }
-
-            SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không gửi được tin nhắn.");
+            SetStatus(result.Success
+                ? string.Empty
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không gửi được tin nhắn.");
         }
 
-        /// <summary>Adds one line (once per message id). Returns false for a message already shown.</summary>
-        private bool AddLine(ChatMessage message)
+        /// <summary>Puts a message in its tab (once per id); <paramref name="live"/> messages from others count as unread.</summary>
+        private void Route(ChatMessage message, bool live)
         {
             if (message == null || !_seen.Add(message.Id))
-                return false;
+                return;
 
-            int me = MyId;
-            bool mine = message.FromId == me;
-            bool isPrivate = message.Channel == ChatChannel.Private;
+            bool fromOther = message.FromId != MyId;
+            switch (message.Channel)
+            {
+                case ChatChannel.Room:
+                    // A message of another room means we moved: start this room's list fresh.
+                    if (!string.IsNullOrEmpty(message.ToName) && message.ToName != _roomCode)
+                        SetRoom(message.ToName);
+                    _roomList.Add(this, BuildLine(message, true));
+                    if (live && fromOther && !IsShowing(ChatTab.Room))
+                        SetUnread(ChatTab.Room, _unread[ChatTab.Room] + 1);
+                    break;
+
+                case ChatChannel.Private:
+                {
+                    bool mine = message.FromId == MyId;
+                    Conversation conversation = GetConversation(mine ? message.ToId : message.FromId, mine ? message.ToName : message.FromName);
+                    conversation.Messages.Add(message);
+                    if (conversation.Messages.Count > MaxLines)
+                        conversation.Messages.RemoveAt(0);
+                    BumpConversation(conversation);
+                    if (conversation == _selected)
+                        _privateList.Add(this, BuildLine(message, false));
+                    else if (live && fromOther)
+                        conversation.Unread++;
+                    if (live && fromOther && !IsShowing(ChatTab.Private))
+                        SetUnread(ChatTab.Private, _unread[ChatTab.Private] + 1);
+                    RefreshConversations();
+                    break;
+                }
+
+                default:
+                    _worldList.Add(this, BuildLine(message, true));
+                    if (live && fromOther && !IsShowing(ChatTab.World))
+                        SetUnread(ChatTab.World, _unread[ChatTab.World] + 1);
+                    break;
+            }
+        }
+
+        private bool IsShowing(ChatTab tab) => gameObject.activeSelf && _tab == tab;
+
+        // ---------------------------------------------------------------- lines
+
+        /// <summary>
+        /// "HH:mm Name: text". In the world and room tabs, tapping someone else's line opens a private conversation
+        /// with them (the backend accepts it only between friends).
+        /// </summary>
+        private GameObject BuildLine(ChatMessage message, bool canOpenPrivate)
+        {
+            bool mine = message.FromId == MyId;
             string time = DateTimeOffset.FromUnixTimeMilliseconds(message.SentAt).ToLocalTime().ToString("HH:mm");
-            string from = Colored(mine ? "Bạn" : Plain(message.FromName), mine ? MyNameColor : WorldNameColor);
-            string head = isPrivate
-                ? Colored(mine ? $"[Riêng] Bạn → {Plain(message.ToName)}" : $"[Riêng] {Plain(message.FromName)}", PrivateColor)
-                : from;
-            string body = $"<color=#{(isPrivate ? PrivateColor : "fff0d1")}>{Plain(message.Text)}</color>";
-
-            // The other person of the line: tapping it answers them privately.
-            int otherId = mine ? message.ToId : message.FromId;
-            string otherName = mine ? message.ToName : message.FromName;
-            bool canReply = otherId > 0 && otherId != me;
+            string name = $"<color=#{(mine ? MyNameColor : OtherNameColor)}><b>{(mine ? "Bạn" : Plain(message.FromName))}</b></color>";
 
             var line = new GameObject("Line", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            line.transform.SetParent(_content, false);
-            line.GetComponent<Image>().color = isPrivate ? new Color(1f, 0.4f, 0.9f, 0.08f) : new Color(0f, 0f, 0f, 0f);
+            line.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
             var button = line.GetComponent<Button>();
             button.transition = Selectable.Transition.None;
-            button.interactable = canReply;
-            if (canReply)
-                button.onClick.AddListener(() => SetTarget(otherId, otherName));
+            int otherId = message.FromId;
+            string otherName = message.FromName;
+            button.interactable = canOpenPrivate && !mine && otherId > 0;
+            if (button.interactable)
+                button.onClick.AddListener(() => OpenPrivate(otherId, otherName));
 
             Text text = CreateText(line.transform, "Text", 26, TextColor, TextAnchor.UpperLeft);
             Stretch(text.rectTransform);
@@ -197,22 +280,135 @@ namespace Gameplay.UI
             text.supportRichText = true;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
-            text.text = $"<color=#ffffff80>{time}</color>  {head}: {body}";
+            text.text = $"<color=#ffffff80>{time}</color>  {name}: <color=#{BodyColor}>{Plain(message.Text)}</color>";
 
-            // Height of the wrapped text at the list width.
-            float width = ListTextWidth;
+            float width = message.Channel == ChatChannel.Private ? NarrowTextWidth : WideTextWidth;
             TextGenerationSettings settings = text.GetGenerationSettings(new Vector2(width, 0f));
             float height = text.cachedTextGeneratorForLayout.GetPreferredHeight(text.text, settings) / Mathf.Max(0.01f, text.pixelsPerUnit);
             line.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(38f, height + 8f);
+            return line;
+        }
 
-            _lines.Add(line);
-            while (_lines.Count > MaxLines)
+        // ---------------------------------------------------------------- private conversations
+
+        private Conversation GetConversation(int characterId, string name)
+        {
+            if (!_conversations.TryGetValue(characterId, out Conversation conversation))
             {
-                Destroy(_lines[0]);
-                _lines.RemoveAt(0);
+                conversation = new Conversation { Id = characterId, Name = name };
+                _conversations[characterId] = conversation;
+                _conversationOrder.Insert(0, conversation);
+            }
+            else if (!string.IsNullOrEmpty(name))
+            {
+                conversation.Name = name;
             }
 
-            return true;
+            return conversation;
+        }
+
+        private void BumpConversation(Conversation conversation)
+        {
+            _conversationOrder.Remove(conversation);
+            _conversationOrder.Insert(0, conversation);
+        }
+
+        private void Select(Conversation conversation)
+        {
+            _selected = conversation;
+            _privateList.Clear();
+            if (conversation != null)
+            {
+                conversation.Unread = 0;
+                foreach (ChatMessage message in conversation.Messages)
+                    _privateList.Add(this, BuildLine(message, false));
+            }
+
+            RefreshConversations();
+            RefreshHeader();
+            ScrollActiveToBottom();
+        }
+
+        /// <summary>The list on the left: one button per conversation, the selected one highlighted, unread counts.</summary>
+        private void RefreshConversations()
+        {
+            if (_conversationContent == null)
+                return;
+
+            foreach (Transform child in _conversationContent)
+                Destroy(child.gameObject);
+
+            foreach (Conversation conversation in _conversationOrder)
+            {
+                Conversation captured = conversation;
+                string label = Plain(conversation.Name) + (conversation.Unread > 0 ? $"  <color=#ff6b5a>({conversation.Unread})</color>" : string.Empty);
+                Button button = AddButton(_conversationContent, label, () =>
+                {
+                    Select(captured);
+                    _input.ActivateInputField();
+                });
+                button.GetComponent<Image>().color = conversation == _selected ? TabActive : TabIdle;
+                button.gameObject.AddComponent<LayoutElement>().preferredHeight = 64f;
+            }
+
+            _privateEmpty.gameObject.SetActive(_selected == null);
+        }
+
+        // ---------------------------------------------------------------- tabs
+
+        private void ShowTab(ChatTab tab)
+        {
+            _tab = tab;
+            _worldList.Root.gameObject.SetActive(tab == ChatTab.World);
+            _roomList.Root.gameObject.SetActive(tab == ChatTab.Room);
+            _privateView.gameObject.SetActive(tab == ChatTab.Private);
+            foreach (KeyValuePair<ChatTab, TabButton> pair in _tabButtons)
+                pair.Value.Image.color = pair.Key == tab ? TabActive : TabIdle;
+
+            if (tab == ChatTab.Private && _selected != null)
+                _selected.Unread = 0;
+            SetUnread(tab, 0);
+            RefreshConversations();
+            RefreshHeader();
+            ScrollActiveToBottom();
+        }
+
+        private void RefreshHeader()
+        {
+            if (_headerText == null)
+                return;
+
+            switch (_tab)
+            {
+                case ChatTab.Room:
+                    _headerText.text = _roomCode != null
+                        ? $"Kênh phòng <b>{_roomCode}</b>: chỉ người trong phòng thấy"
+                        : "Bạn chưa ở trong phòng nào. Vào một phòng chờ để trò chuyện với cả phòng.";
+                    break;
+                case ChatTab.Private:
+                    _headerText.text = _selected != null
+                        ? $"Đang nhắn riêng với <b>{Plain(_selected.Name)}</b>"
+                        : "Tin nhắn riêng với bạn bè";
+                    break;
+                default:
+                    _headerText.text = "Kênh thế giới: mọi người đang online đều thấy. Chạm vào tin của ai đó để nhắn riêng.";
+                    break;
+            }
+        }
+
+        private void SetUnread(ChatTab tab, int count)
+        {
+            if (_unread[tab] == count)
+                return;
+
+            _unread[tab] = count;
+            if (_tabButtons.TryGetValue(tab, out TabButton button))
+            {
+                button.Badge.transform.parent.gameObject.SetActive(count > 0);
+                button.Badge.text = count > 9 ? "9+" : count.ToString();
+            }
+
+            UnreadChanged?.Invoke(_unread[ChatTab.World] + _unread[ChatTab.Room] + _unread[ChatTab.Private]);
         }
 
         // ---------------------------------------------------------------- sending
@@ -223,7 +419,32 @@ namespace Gameplay.UI
             if (text.Length == 0)
                 return;
 
-            bool sent = _targetId > 0 ? _network.SendPrivateChat(_targetId, text) : _network.SendWorldChat(text);
+            bool sent;
+            switch (_tab)
+            {
+                case ChatTab.Room:
+                    if (_roomCode == null)
+                    {
+                        SetStatus("Bạn chưa ở trong phòng nào.");
+                        return;
+                    }
+
+                    sent = _network.SendRoomChat(text);
+                    break;
+                case ChatTab.Private:
+                    if (_selected == null)
+                    {
+                        SetStatus("Chọn một người bạn ở danh sách bên trái.");
+                        return;
+                    }
+
+                    sent = _network.SendPrivateChat(_selected.Id, text);
+                    break;
+                default:
+                    sent = _network.SendWorldChat(text);
+                    break;
+            }
+
             if (!sent)
             {
                 SetStatus("Chưa kết nối tới server.");
@@ -232,31 +453,6 @@ namespace Gameplay.UI
 
             _input.text = string.Empty;
             _input.ActivateInputField();
-        }
-
-        private void SetTarget(int characterId, string name)
-        {
-            _targetId = characterId;
-            _targetName = name;
-            RefreshChannel();
-            _input.ActivateInputField();
-        }
-
-        private void RefreshChannel()
-        {
-            _channelText.text = _targetId > 0
-                ? $"Đang nhắn riêng với <b>{Plain(_targetName)}</b>"
-                : "Kênh chung (mọi người đang online). Chạm vào tin của ai đó để nhắn riêng.";
-            _worldButton.gameObject.SetActive(_targetId > 0);
-        }
-
-        private void SetUnread(int count)
-        {
-            if (_unread == count)
-                return;
-
-            _unread = count;
-            UnreadChanged?.Invoke(count);
         }
 
         private int MyId => _network != null && _network.MyCharacter != null ? _network.MyCharacter.Id : 0;
@@ -276,7 +472,7 @@ namespace Gameplay.UI
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             panel.SetParent(safe, false);
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f);
-            panel.sizeDelta = new Vector2(1400f, 920f);
+            panel.sizeDelta = new Vector2(PanelWidth, 940f);
             var frame = panel.GetComponent<Image>();
             frame.sprite = UnityEngine.Resources.Load<Sprite>(PanelSpritePath);
             frame.type = frame.sprite != null && frame.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
@@ -302,52 +498,34 @@ namespace Gameplay.UI
             close.GetComponent<Button>().onClick.AddListener(Close);
             ButtonFeedback.Attach(close.GetComponent<Button>());
 
-            // Channel line: who we are writing to, and a button back to the world channel.
-            _channelText = CreateText(panel, "Channel", 26, TextColor, TextAnchor.MiddleLeft);
-            _channelText.supportRichText = true;
-            Place(_channelText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -220f), new Vector2(-330f, -160f));
-            _worldButton = AddButton(panel, "Kênh chung", () => SetTarget(0, null));
-            Place((RectTransform)_worldButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-310f, -222f), new Vector2(-80f, -160f));
+            // Tabs under the title, each with its unread badge.
+            AddTab(panel, ChatTab.World, "Thế giới", 0);
+            AddTab(panel, ChatTab.Room, "Phòng", 1);
+            AddTab(panel, ChatTab.Private, "Riêng", 2);
 
-            // Messages.
-            var scrollObject = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
-            var scrollRect = scrollObject.GetComponent<RectTransform>();
-            scrollRect.SetParent(panel, false);
-            Place(scrollRect, Vector2.zero, Vector2.one, new Vector2(70f, 200f), new Vector2(-70f, -236f));
-            var inset = scrollObject.GetComponent<Image>();
-            inset.sprite = UnityEngine.Resources.Load<Sprite>(InsetSpritePath);
-            inset.type = inset.sprite != null && inset.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
-            inset.color = inset.sprite != null ? Color.white : new Color(0f, 0f, 0f, 0.35f);
+            _headerText = CreateText(panel, "Header", 24, QuietColor, TextAnchor.MiddleLeft);
+            _headerText.supportRichText = true;
+            Place(_headerText.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(80f, -290f), new Vector2(-80f, -246f));
 
-            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
-            viewport.SetParent(scrollRect, false);
-            Stretch(viewport);
-            viewport.offsetMin = new Vector2(12f, 12f);
-            viewport.offsetMax = new Vector2(-12f, -12f);
+            // Body: the world and room lists fill it; the private view is a conversation list + the selected one.
+            var body = new GameObject("Body", typeof(RectTransform)).GetComponent<RectTransform>();
+            body.SetParent(panel, false);
+            Place(body, Vector2.zero, Vector2.one, new Vector2(70f, 200f), new Vector2(-70f, -296f));
+            _worldList = MessageList.Create(this, body, "World");
+            _roomList = MessageList.Create(this, body, "Room");
 
-            _content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter))
-                .GetComponent<RectTransform>();
-            _content.SetParent(viewport, false);
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.offsetMin = Vector2.zero;
-            _content.offsetMax = Vector2.zero;
-            var layout = _content.GetComponent<VerticalLayoutGroup>();
-            layout.spacing = 4f;
-            layout.padding = new RectOffset(8, 8, 8, 8);
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            _content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            _scroll = scrollObject.GetComponent<ScrollRect>();
-            _scroll.viewport = viewport;
-            _scroll.content = _content;
-            _scroll.horizontal = false;
-            _scroll.movementType = ScrollRect.MovementType.Clamped;
-            _scroll.scrollSensitivity = 30f;
+            _privateView = new GameObject("Private", typeof(RectTransform)).GetComponent<RectTransform>();
+            _privateView.SetParent(body, false);
+            Stretch(_privateView);
+            BuildConversationList(_privateView);
+            var conversationBody = new GameObject("Conversation", typeof(RectTransform)).GetComponent<RectTransform>();
+            conversationBody.SetParent(_privateView, false);
+            Place(conversationBody, Vector2.zero, Vector2.one, new Vector2(ConversationListWidth + 16f, 0f), Vector2.zero);
+            _privateList = MessageList.Create(this, conversationBody, "Messages");
+            _privateEmpty = CreateText(conversationBody, "Empty", 26, QuietColor, TextAnchor.MiddleCenter);
+            Stretch(_privateEmpty.rectTransform);
+            _privateEmpty.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _privateEmpty.text = "Chọn một người ở bên trái, hoặc bấm \"Nhắn\" cạnh một người bạn trong danh sách Bạn bè.";
 
             // Input + send, then the status line under them.
             _input = AddInput(panel);
@@ -357,6 +535,54 @@ namespace Gameplay.UI
 
             _statusText = CreateText(panel, "Status", 24, new Color(1f, 0.6f, 0.5f), TextAnchor.MiddleCenter);
             Place(_statusText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(80f, 66f), new Vector2(-80f, 110f));
+
+            ShowTab(ChatTab.World);
+        }
+
+        private void AddTab(RectTransform panel, ChatTab tab, string label, int index)
+        {
+            const float width = 240f;
+            const float gap = 16f;
+            Button button = AddButton(panel, label, () => ShowTab(tab));
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.sizeDelta = new Vector2(width, 64f);
+            rect.anchoredPosition = new Vector2((index - 1) * (width + gap), -170f);
+
+            var dot = new GameObject("Badge", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
+            dot.SetParent(rect, false);
+            dot.anchorMin = dot.anchorMax = new Vector2(1f, 1f);
+            dot.sizeDelta = new Vector2(36f, 36f);
+            dot.anchoredPosition = new Vector2(-6f, -6f);
+            var dotImage = dot.GetComponent<Image>();
+            dotImage.sprite = UiFx.Glow;
+            dotImage.color = new Color(0.95f, 0.2f, 0.15f);
+            dotImage.raycastTarget = false;
+            Text count = CreateText(dot, "Count", 20, Color.white, TextAnchor.MiddleCenter);
+            Stretch(count.rectTransform);
+            count.fontStyle = FontStyle.Bold;
+            dot.gameObject.SetActive(false);
+
+            _tabButtons[tab] = new TabButton { Image = button.GetComponent<Image>(), Badge = count };
+        }
+
+        private void BuildConversationList(RectTransform parent)
+        {
+            var scrollObject = new GameObject("Conversations", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+            var scrollRect = scrollObject.GetComponent<RectTransform>();
+            scrollRect.SetParent(parent, false);
+            Place(scrollRect, Vector2.zero, new Vector2(0f, 1f), Vector2.zero, new Vector2(ConversationListWidth, 0f));
+            StyleInset(scrollObject.GetComponent<Image>());
+
+            RectTransform viewport = CreateViewport(scrollRect);
+            _conversationContent = CreateContent(viewport, 6f);
+            var scroll = scrollObject.GetComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = _conversationContent;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30f;
         }
 
         private InputField AddInput(RectTransform parent)
@@ -396,9 +622,9 @@ namespace Gameplay.UI
             return input;
         }
 
-        private Button AddButton(RectTransform parent, string label, Action clicked)
+        private Button AddButton(Transform parent, string label, Action clicked)
         {
-            var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var image = go.GetComponent<Image>();
             image.sprite = UnityEngine.Resources.Load<Sprite>(ButtonSpritePath);
@@ -409,17 +635,28 @@ namespace Gameplay.UI
             ButtonFeedback.Attach(button);
             Text text = CreateText(go.transform, "Label", 26, TextColor, TextAnchor.MiddleCenter);
             Stretch(text.rectTransform);
+            text.supportRichText = true;
             text.text = label;
             return button;
         }
 
-        private void ScrollToBottom()
+        private void ScrollActiveToBottom()
         {
-            if (_scroll == null || !gameObject.activeInHierarchy)
+            if (!gameObject.activeInHierarchy)
                 return;
 
-            Canvas.ForceUpdateCanvases();
-            _scroll.verticalNormalizedPosition = 0f;
+            switch (_tab)
+            {
+                case ChatTab.Room:
+                    _roomList.ScrollToBottom();
+                    break;
+                case ChatTab.Private:
+                    _privateList.ScrollToBottom();
+                    break;
+                default:
+                    _worldList.ScrollToBottom();
+                    break;
+            }
         }
 
         private void SetStatus(string message)
@@ -433,9 +670,42 @@ namespace Gameplay.UI
             return string.IsNullOrEmpty(text) ? string.Empty : text.Replace("<", string.Empty).Replace(">", string.Empty);
         }
 
-        private static string Colored(string text, string hex)
+        private static void StyleInset(Image inset)
         {
-            return $"<color=#{hex}><b>{text}</b></color>";
+            inset.sprite = UnityEngine.Resources.Load<Sprite>(InsetSpritePath);
+            inset.type = inset.sprite != null && inset.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            inset.color = inset.sprite != null ? Color.white : new Color(0f, 0f, 0f, 0.35f);
+        }
+
+        private static RectTransform CreateViewport(RectTransform scroll)
+        {
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            viewport.SetParent(scroll, false);
+            Stretch(viewport);
+            viewport.offsetMin = new Vector2(12f, 12f);
+            viewport.offsetMax = new Vector2(-12f, -12f);
+            return viewport;
+        }
+
+        private static RectTransform CreateContent(RectTransform viewport, float spacing)
+        {
+            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter))
+                .GetComponent<RectTransform>();
+            content.SetParent(viewport, false);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = Vector2.zero;
+            content.offsetMax = Vector2.zero;
+            var layout = content.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.padding = new RectOffset(8, 8, 8, 8);
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return content;
         }
 
         private Text CreateText(Transform parent, string name, int size, Color color, TextAnchor alignment)
@@ -469,6 +739,78 @@ namespace Gameplay.UI
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>A scrolling list of chat lines filling its parent, keeping the last <see cref="MaxLines"/>.</summary>
+        private sealed class MessageList
+        {
+            public RectTransform Root;
+            private RectTransform _content;
+            private ScrollRect _scroll;
+            private readonly List<GameObject> _lines = new List<GameObject>();
+
+            public static MessageList Create(ChatPanel owner, RectTransform parent, string name)
+            {
+                var scrollObject = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(ScrollRect));
+                var rect = scrollObject.GetComponent<RectTransform>();
+                rect.SetParent(parent, false);
+                Stretch(rect);
+                StyleInset(scrollObject.GetComponent<Image>());
+                RectTransform viewport = CreateViewport(rect);
+                var list = new MessageList
+                {
+                    Root = rect,
+                    _content = CreateContent(viewport, 4f),
+                    _scroll = scrollObject.GetComponent<ScrollRect>()
+                };
+                list._scroll.viewport = viewport;
+                list._scroll.content = list._content;
+                list._scroll.horizontal = false;
+                list._scroll.movementType = ScrollRect.MovementType.Clamped;
+                list._scroll.scrollSensitivity = 30f;
+                return list;
+            }
+
+            public void Add(ChatPanel owner, GameObject line)
+            {
+                line.transform.SetParent(_content, false);
+                _lines.Add(line);
+                while (_lines.Count > MaxLines)
+                {
+                    Destroy(_lines[0]);
+                    _lines.RemoveAt(0);
+                }
+            }
+
+            public void Clear()
+            {
+                foreach (GameObject line in _lines)
+                    Destroy(line);
+                _lines.Clear();
+            }
+
+            public void ScrollToBottom()
+            {
+                if (!Root.gameObject.activeInHierarchy)
+                    return;
+
+                Canvas.ForceUpdateCanvases();
+                _scroll.verticalNormalizedPosition = 0f;
+            }
+        }
+
+        private sealed class Conversation
+        {
+            public int Id;
+            public string Name;
+            public int Unread;
+            public readonly List<ChatMessage> Messages = new List<ChatMessage>();
+        }
+
+        private sealed class TabButton
+        {
+            public Image Image;
+            public Text Badge;
         }
     }
 }

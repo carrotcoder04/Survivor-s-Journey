@@ -8,7 +8,10 @@ namespace Network.Messages
         World = 0,
 
         /// <summary>Tin riêng giữa hai người đã kết bạn.</summary>
-        Private = 1
+        Private = 1,
+
+        /// <summary>Kênh phòng: những người cùng phòng chờ / trận. ToName là mã phòng.</summary>
+        Room = 2
     }
 
     /// <summary>MessageTag.ChatSend: gửi một tin. ToId chỉ dùng cho tin riêng. Thứ tự field phải khớp server.</summary>
