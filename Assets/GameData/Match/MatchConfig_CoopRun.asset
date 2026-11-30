@@ -234,7 +234,7 @@ MonoBehaviour:
   finalBossChestTable: {fileID: 11400000, guid: 17cee2ae25be3164694880a2148c1096, type: 2}
   pickupRadius: 0.3
   dropLifetimeSeconds: 90
-  resultScreenSeconds: 10
+  resultScreenSeconds: 15
   freeSkillMana: 0
   disableEnemies: 0
   unlockAllSkills: 1

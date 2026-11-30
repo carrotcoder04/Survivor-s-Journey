@@ -56,6 +56,9 @@ namespace Gameplay.UI
         /// <summary>A friend in a waiting room: Home opens the lobby and joins with this code.</summary>
         public event Action<string> JoinRoomRequested;
 
+        /// <summary>"Nhắn" on an online friend: Home opens the chat on a private conversation with them.</summary>
+        public event Action<int, string> PrivateChatRequested;
+
         /// <summary>Requests received changed (badge on the Home button).</summary>
         public event Action<int> IncomingCountChanged;
 
@@ -241,8 +244,11 @@ namespace Gameplay.UI
                 RectTransform row = PersonRow(info, true);
                 int id = info.CharacterId;
                 string code = info.RoomCode;
+                string name = info.Name;
                 if (!string.IsNullOrEmpty(code))
                     AddButton(row, "Vào phòng", 170, () => JoinRoomRequested?.Invoke(code));
+                if (info.Online)
+                    AddButton(row, "Nhắn", 130, () => PrivateChatRequested?.Invoke(id, name));
                 AddButton(row, "Hủy bạn", 150, () => Act(_network.RemoveFriend(id)));
             }
 

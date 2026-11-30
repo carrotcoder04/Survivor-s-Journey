@@ -18,6 +18,9 @@ namespace Gameplay.UI
 
         private void OnEnable() => Apply(true);
 
+        /// <summary>Fits the rect to the safe area now, even if the safe area did not change since the last fit.</summary>
+        public void Refit() => Apply(true);
+
         private void Update() => Apply(false);
 
         private void Apply(bool force)
@@ -117,10 +120,9 @@ namespace Gameplay.UI
         {
             var container = new GameObject(ContainerName, typeof(RectTransform), typeof(SafeAreaFitter)).GetComponent<RectTransform>();
             container.SetParent(parent, false);
-            container.anchorMin = Vector2.zero;
-            container.anchorMax = Vector2.one;
-            container.offsetMin = Vector2.zero;
-            container.offsetMax = Vector2.zero;
+            // The fitter already ran in OnEnable (on AddComponent, before the parent was set); fit again now that the
+            // container is in place. Without this, the container kept full-screen anchors until the safe area changed.
+            container.GetComponent<SafeAreaFitter>().Refit();
             return container;
         }
 

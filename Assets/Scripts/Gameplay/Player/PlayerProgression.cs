@@ -85,6 +85,115 @@ namespace Network.Photon
         [Networked]
         public TickTimer SpawnProtection { get; set; }
 
+        /// <summary>
+        /// The owner lost the connection mid-match. The character stays in the match (enemies ignore it) until the
+        /// owner rejoins and gets it back; written by the server.
+        /// </summary>
+        [Networked]
+        public NetworkBool IsDisconnected { get; set; }
+
+        /// <summary>
+        /// Backend CharacterId of the owner, set by the server right before the object spawns. It outlives the owner's
+        /// Fusion connection, so a rejoining player finds their character and the final rewards reach a disconnected player.
+        /// </summary>
+        [Networked]
+        public int ServerCharacterId { get; set; }
+
+        // ------------------------------------------------ match summary (server writes, everybody reads)
+
+        /// <summary>Damage dealt to enemies this match (skills, basic attacks, damage over time).</summary>
+        [Networked] public int DamageDealt { get; private set; }
+
+        /// <summary>Health restored this match, to self or teammates (heal skills, life steal).</summary>
+        [Networked] public int HealingDone { get; private set; }
+
+        /// <summary>Enemies this player landed the killing blow on.</summary>
+        [Networked] public int Kills { get; private set; }
+
+        /// <summary>"Khen" received from teammates on the result screen.</summary>
+        [Networked] public int Praise { get; private set; }
+
+        private float _damageExact;
+        private float _healingExact;
+
+        /// <summary>Score used to pick the match MVP: damage, healing (worth a bit more) and kills.</summary>
+        public float SummaryScore => DamageDealt + HealingDone * 1.5f + Kills * 40f;
+
+        /// <summary>Server: <paramref name="amount"/> damage this player dealt to an enemy; <paramref name="killed"/> when it died of it.</summary>
+        public void ServerRecordDamage(float amount, bool killed)
+        {
+            if (!HasStateAuthority || amount <= 0f)
+                return;
+
+            _damageExact += amount;
+            DamageDealt = Mathf.FloorToInt(_damageExact);
+            if (killed)
+                Kills++;
+        }
+
+        /// <summary>Server: health this player restored (to anyone).</summary>
+        public void ServerRecordHealing(float amount)
+        {
+            if (!HasStateAuthority || amount <= 0f)
+                return;
+
+            _healingExact += amount;
+            HealingDone = Mathf.FloorToInt(_healingExact);
+        }
+
+        /// <summary>Server: a teammate praised this player on the result screen.</summary>
+        public void ServerAddPraise()
+        {
+            if (HasStateAuthority)
+                Praise++;
+        }
+
+        /// <summary>The player character that <paramref name="component"/> belongs to (caster, projectile owner), or null.</summary>
+        public static PlayerProgression FindOwner(Component component)
+        {
+            if (component == null)
+                return null;
+
+            Transform root = component.transform.root;
+            foreach (PlayerProgression player in ActivePlayers)
+            {
+                if (player != null && player.transform.root == root)
+                    return player;
+            }
+
+            return null;
+        }
+
+        /// <summary>The player character whose NetworkObject is <paramref name="id"/> (status effect source), or null.</summary>
+        public static PlayerProgression FindByObject(NetworkId id)
+        {
+            if (!id.IsValid)
+                return null;
+
+            foreach (PlayerProgression player in ActivePlayers)
+            {
+                if (player != null && player.Object != null && player.Object.Id == id)
+                    return player;
+            }
+
+            return null;
+        }
+
+        /// <summary>The character owned by <paramref name="characterId"/>, or null.</summary>
+        public static PlayerProgression FindByCharacterId(int characterId)
+        {
+            if (characterId <= 0)
+                return null;
+
+            foreach (PlayerProgression player in ActivePlayers)
+            {
+                if (player != null && player.ServerCharacterId == characterId)
+                    return player;
+            }
+
+            return null;
+        }
+
         private SkillUnlockSchedule _schedule = SkillUnlockSchedule.Default;
         private readonly byte[] _skillLevelBuffer = new byte[SkillProgressionRules.SkillSlotCount];
         private readonly List<int> _passiveCandidates = new List<int>();

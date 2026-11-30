@@ -738,10 +738,34 @@ namespace Gameplay
         /// <summary>Applies the hit, then life steal heals the caster by a share of the health actually taken.</summary>
         private void DealDamage(CharacterVitals target, DamageResult damage)
         {
+            bool wasAlive = !target.IsDead;
             float dealt = target.ApplyDamage(damage.Amount, damage.IsCritical);
             float lifeSteal = stats != null ? CharacterStatRules.GetLifeSteal(stats) : 0f;
+            float healed = 0f;
             if (dealt > 0f && lifeSteal > 0f && vitals != null && vitals != target)
-                vitals.HealVisible(dealt * lifeSteal);
+                healed = vitals.HealVisible(dealt * lifeSteal);
+
+            // Match summary (server only: dealt is 0 elsewhere). Only a player's hits on non-players count.
+            if (dealt <= 0f)
+                return;
+
+            PlayerProgression owner = _summaryOwnerResolved ? _summaryOwner : ResolveSummaryOwner();
+            if (owner == null || PlayerProgression.FindOwner(target) != null)
+                return;
+
+            owner.ServerRecordDamage(dealt, wasAlive && target.IsDead);
+            owner.ServerRecordHealing(healed);
+        }
+
+        private PlayerProgression _summaryOwner;
+        private bool _summaryOwnerResolved;
+
+        /// <summary>The player character this caster belongs to; enemies have none. Resolved once.</summary>
+        private PlayerProgression ResolveSummaryOwner()
+        {
+            _summaryOwner = PlayerProgression.FindOwner(this);
+            _summaryOwnerResolved = _summaryOwner != null;
+            return _summaryOwner;
         }
 
         private DamageResult CalculateDamage(

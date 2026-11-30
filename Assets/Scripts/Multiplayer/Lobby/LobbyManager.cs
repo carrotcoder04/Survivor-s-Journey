@@ -125,6 +125,81 @@ namespace Network.Photon
             return true;
         }
 
+        /// <summary>
+        /// Server, match started: the player's connection is gone but their slot stays theirs to rejoin.
+        /// </summary>
+        public bool MarkDisconnected(PlayerRef player)
+        {
+            if (!HasStateAuthority || !GameStarted)
+                return false;
+
+            int slotIndex = FindSlot(player);
+            if (slotIndex < 0)
+                return false;
+
+            LobbyPlayerData data = Players[slotIndex];
+            if (data.IsDisconnected)
+                return true;
+
+            data.IsDisconnected = true;
+            Players.Set(slotIndex, data);
+            IncrementStateVersion();
+            NotifyStateChangedOnAuthority();
+            Debug.Log($"[LOBBY] Player {player} in slot {slotIndex} disconnected; the slot is kept for a rejoin.");
+            return true;
+        }
+
+        /// <summary>
+        /// Server, match started: <paramref name="player"/> is the new connection of the character in
+        /// <paramref name="slotIndex"/>. The slot (and room leadership) moves to it.
+        /// </summary>
+        public bool ReconnectSlot(int slotIndex, PlayerRef player)
+        {
+            if (!HasStateAuthority || !TryGetPlayer(slotIndex, out LobbyPlayerData data))
+                return false;
+
+            PlayerRef previous = data.PlayerRef;
+            data.PlayerRef = player;
+            data.IsDisconnected = false;
+            Players.Set(slotIndex, data);
+            if (RoomLeader == previous)
+                RoomLeader = player;
+
+            IncrementStateVersion();
+            NotifyStateChangedOnAuthority();
+            Debug.Log($"[LOBBY] Character {data.CharacterId} rejoined slot {slotIndex} as {player} (was {previous}).");
+            return true;
+        }
+
+        /// <summary>Slot of the backend character <paramref name="characterId"/>, or -1.</summary>
+        public int FindSlotByCharacterId(int characterId)
+        {
+            if (characterId <= 0)
+                return -1;
+
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                LobbyPlayerData data = Players[i];
+                if (data.IsOccupied && data.CharacterId == characterId)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        /// <summary>Occupied slots whose player is connected right now.</summary>
+        public int CountConnectedPlayers()
+        {
+            int count = 0;
+            for (int i = 0; i < MaxPlayers; i++)
+            {
+                if (Players[i].IsOccupied && !Players[i].IsDisconnected)
+                    count++;
+            }
+
+            return count;
+        }
+
         public int CountPlayers()
         {
             int count = 0;
@@ -270,7 +345,8 @@ namespace Network.Photon
             for (int i = 0; i < MaxPlayers; i++)
             {
                 LobbyPlayerData data = Players[i];
-                if (data.IsOccupied && data.PlayerRef == player)
+                // A disconnected slot still holds the old connection, which is gone: it never matches.
+                if (data.IsOccupied && !data.IsDisconnected && data.PlayerRef == player)
                     return i;
             }
 

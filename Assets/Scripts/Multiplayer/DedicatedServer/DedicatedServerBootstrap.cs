@@ -21,6 +21,8 @@ namespace Network.Photon
     {
         private const float LoginRetrySeconds = 5f;
         private const float RejectedLoginRetrySeconds = 30f;
+        /// <summary>Everybody dropped out of a running match: how long the room waits for someone to rejoin.</summary>
+        private const float RejoinGraceSeconds = 90f;
 
         private FusionLauncher _fusionLauncher;
         private NetworkManager _network;
@@ -33,6 +35,7 @@ namespace Network.Photon
         private bool _loginPending;
         private float _nextLoginAt;
         private Coroutine _emptyRoomCoroutine;
+        private Coroutine _abandonedMatchCoroutine;
 
         // Chỉ số backend trả cho trận hiện tại, theo CharacterId; và các id đã hỏi (đang chờ hoặc đã có).
         private readonly Dictionary<int, CharacterCombatSnapshot> _combatSnapshots = new Dictionary<int, CharacterCombatSnapshot>();
@@ -339,6 +342,7 @@ namespace Network.Photon
         {
             _hasEverAcceptedClient = true;
             StopEmptyRoomTimer();
+            StopAbandonedMatchTimer();
         }
 
         private void HandleServerPlayersChanged(IReadOnlyList<string> userIds)
@@ -414,8 +418,41 @@ namespace Network.Photon
 
         private void HandleServerBecameEmpty()
         {
-            if (_hasEverAcceptedClient)
+            if (!_hasEverAcceptedClient)
+                return;
+
+            // A running match keeps its characters for a while: the players may only have lost the connection.
+            LobbyManager lobby = _fusionLauncher != null ? _fusionLauncher.LobbyManager : null;
+            if (lobby != null && lobby.GameStarted)
+            {
+                if (_abandonedMatchCoroutine == null)
+                {
+                    Debug.Log($"[SERVER] Everybody left room {_currentMatch?.Code}; waiting {RejoinGraceSeconds:0}s for a rejoin.");
+                    _abandonedMatchCoroutine = StartCoroutine(EndIfNobodyRejoins());
+                }
+
+                return;
+            }
+
+            EndMatch("AllPlayersLeft");
+        }
+
+        private IEnumerator EndIfNobodyRejoins()
+        {
+            yield return new WaitForSecondsRealtime(RejoinGraceSeconds);
+            _abandonedMatchCoroutine = null;
+            LobbyManager lobby = _fusionLauncher != null ? _fusionLauncher.LobbyManager : null;
+            if (lobby == null || lobby.CountConnectedPlayers() == 0)
                 EndMatch("AllPlayersLeft");
+        }
+
+        private void StopAbandonedMatchTimer()
+        {
+            if (_abandonedMatchCoroutine == null)
+                return;
+
+            StopCoroutine(_abandonedMatchCoroutine);
+            _abandonedMatchCoroutine = null;
         }
 
         private IEnumerator EndIfRoomStaysEmpty(int seconds)
@@ -449,6 +486,7 @@ namespace Network.Photon
         private void ClearCurrentMatch()
         {
             StopEmptyRoomTimer();
+            StopAbandonedMatchTimer();
             _combatSnapshots.Clear();
             _requestedSnapshots.Clear();
             _currentMatch = null;

@@ -134,7 +134,13 @@ namespace Gameplay
             var applied = new StatusEffectSpec(spec.type, magnitude, spec.duration);
             if (StatusEffectRules.IsInstant(spec.type))
             {
-                var instant = new StatusEntry { Type = (byte)spec.type, Magnitude = magnitude, Power = sourceSkillPower };
+                var instant = new StatusEntry
+                {
+                    Type = (byte)spec.type,
+                    Magnitude = magnitude,
+                    Power = sourceSkillPower,
+                    Source = source != null ? source.Id : default
+                };
                 handler.OnApply(this, ref instant, applied, hitCenter, sourceSkillPower);
                 return true;
             }

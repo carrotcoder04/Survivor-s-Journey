@@ -100,7 +100,9 @@ namespace Network.Photon
                 {
                     GameMode = gameMode,
                     SessionName = roomCode,
-                    PlayerCount = gameMode == GameMode.Server ? _serverMaxPlayers : LobbyManager.MaxPlayers,
+                    // One spare seat on the server: a player rejoining a full match may connect again before the
+                    // server notices their old connection dropped (the old one is then kicked).
+                    PlayerCount = gameMode == GameMode.Server ? _serverMaxPlayers + 1 : LobbyManager.MaxPlayers,
                     Scene = initialScene,
                     SceneManager = sceneManager,
                     ConnectionToken = gameMode == GameMode.Client ? connectionToken : null,

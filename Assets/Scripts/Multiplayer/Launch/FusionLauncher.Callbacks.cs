@@ -42,7 +42,8 @@ namespace Network.Photon
             _lobbyCoordinator.HandlePlayerLeft(player);
             ReleasePendingAdmission(player);
             SyncAdmittedUsersFromLobby();
-            if (_lobbyCoordinator.Manager != null && _lobbyCoordinator.Manager.CountPlayers() == 0)
+            // Mid-match the slots of disconnected players are kept: the room is empty when nobody is connected.
+            if (_lobbyCoordinator.Manager != null && _lobbyCoordinator.Manager.CountConnectedPlayers() == 0)
                 ServerBecameEmpty?.Invoke();
         }
 
@@ -59,7 +60,8 @@ namespace Network.Photon
             Dictionary<PlayerRef, string> current = new Dictionary<PlayerRef, string>();
             for (int slot = 0; slot < LobbyManager.MaxPlayers; slot++)
             {
-                if (!manager.TryGetPlayer(slot, out LobbyPlayerData data))
+                // Disconnected players are not in the room right now (the backend sees them as offline).
+                if (!manager.TryGetPlayer(slot, out LobbyPlayerData data) || data.IsDisconnected)
                     continue;
 
                 if (_admittedUsers.TryGetValue(data.PlayerRef, out string knownUser))
@@ -133,6 +135,10 @@ namespace Network.Photon
             UnityEngine.Debug.LogWarning($"[Session] Disconnected from server: {reason}.");
             if (!_isClientSession)
                 return;
+
+            // Dropped out of a match that is still going: Home asks the backend for a ticket back in.
+            if (IsClientInRunningMatch())
+                PendingRejoin = true;
 
             // Fusion does not always shut the client runner down by itself after a server disconnect
             // (observed with NetDisconnectReason.Timeout when the server process exits). Shut it down
@@ -299,7 +305,13 @@ namespace Network.Photon
 
             LobbyManager manager = _lobbyCoordinator.Manager;
             if (manager != null && manager.GameStarted)
-                return "the match has already started";
+            {
+                // Only players of this match may come back (rejoin). A newer connection replaces an older one
+                // that has dropped without the server noticing yet.
+                return int.TryParse(userId, out int characterId) && manager.FindSlotByCharacterId(characterId) >= 0
+                    ? null
+                    : "the match has already started";
+            }
 
             if (_admittedUsers.ContainsValue(userId) || _pendingAdmissions.ContainsKey(userId))
                 return "the user is already connected";

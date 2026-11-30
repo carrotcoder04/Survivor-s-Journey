@@ -74,6 +74,24 @@ namespace Network.Photon
         /// </summary>
         public static string PendingMenuMessage { get; set; }
 
+        /// <summary>
+        /// Set when this client lost the connection in the middle of a match. Home then asks the backend for a
+        /// ticket back into that match (<see cref="NetworkManager.RejoinMatch"/>) and joins it right away.
+        /// </summary>
+        public static bool PendingRejoin { get; set; }
+
+        /// <summary>Client: inside a match that has not reached its result yet.</summary>
+        private bool IsClientInRunningMatch()
+        {
+            MatchDirector director = MatchDirector.Active;
+            return _isClientSession
+                && director != null
+                && director.Object != null
+                && director.Object.IsValid
+                && !director.IsFinished
+                && !MatchDirector.LastObservedResult.HasValue;
+        }
+
         public bool IsRunning => _activeRunner != null && _activeRunner.IsRunning;
         public bool IsDedicatedServerSession => _isDedicatedServerSession;
         public string LastError { get; private set; }
@@ -208,7 +226,8 @@ namespace Network.Photon
                 return;
             }
 
-            _activeRunner.SessionInfo.IsOpen = false;
+            // The session stays open so players of this match can rejoin after a drop; admission (join ticket +
+            // GetAdmissionRefusal) keeps everybody else out once the match started.
             _activeRunner.SessionInfo.IsVisible = false;
             _gameplaySceneLoaded = false;
             _matchSceneTransitionStarted = true;

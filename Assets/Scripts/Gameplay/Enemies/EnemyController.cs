@@ -336,6 +336,10 @@ namespace Network.Photon
                 if (player.SpawnProtection.IsRunning && !player.SpawnProtection.Expired(Runner))
                     continue;
 
+                // A character whose owner lost the connection stands still until they rejoin: leave it alone.
+                if (player.IsDisconnected)
+                    continue;
+
                 CandidateVitals.Add(playerVitals);
                 CandidatePositions.Add(playerVitals.transform.position);
             }

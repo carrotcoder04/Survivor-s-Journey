@@ -64,6 +64,9 @@ namespace Network.Photon
 
             bool wasStarting = _isStarting;
             bool wasClientSession = _isClientSession;
+            // A timeout or a lost connection in a running match (not leaving on purpose): try to rejoin from Home.
+            if (shutdownReason != ShutdownReason.Ok && IsClientInRunningMatch())
+                PendingRejoin = true;
             bool serverDisconnected = _serverDisconnected;
             bool suppressEvent = _suppressShutdownEvent;
 

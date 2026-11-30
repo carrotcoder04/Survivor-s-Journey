@@ -15,6 +15,9 @@ namespace Network
         /// <summary>Kết quả CreateRoom / JoinRoom / QuickMatch.</summary>
         public event Action<RoomTicketResult> OnRoomTicket;
 
+        /// <summary>Kết quả RejoinMatch: vé vào lại trận đang chơi, hoặc Success = false khi không có trận nào.</summary>
+        public event Action<RoomTicketResult> OnRejoinTicket;
+
         /// <summary>Đang chờ kết quả tạo/vào phòng.</summary>
         public bool IsRoomBusy => IsReady && Client.State is GameState state && state.IsRoomBusy;
 
@@ -38,10 +41,22 @@ namespace Network
             return IsReady && Client.State is GameState state && state.QuickMatch();
         }
 
+        /// <summary>Hỏi backend vé vào lại trận đang chơi (rớt mạng hoặc tắt game giữa trận).</summary>
+        public bool RejoinMatch()
+        {
+            return IsReady && Client.State is GameState state && state.RejoinMatch();
+        }
+
         private void ResetRoomEvents()
         {
             OnRoomList = null;
             OnRoomTicket = null;
+            OnRejoinTicket = null;
+        }
+
+        internal void RaiseRejoinTicket(RoomTicketResult result)
+        {
+            OnRejoinTicket?.Invoke(result);
         }
 
         internal void RaiseRoomList(RoomInfo[] rooms)

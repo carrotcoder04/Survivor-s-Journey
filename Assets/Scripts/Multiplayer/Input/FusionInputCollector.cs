@@ -84,8 +84,21 @@ namespace Network.Photon
             _uiCancelUntil = Time.unscaledTime + UiPressHoldSeconds;
         }
 
+        /// <summary>
+        /// Set while a text field has the keyboard (in-match chat): keys type text instead of moving or casting.
+        /// Mouse, touch and HUD buttons keep working.
+        /// </summary>
+        public static bool KeyboardBlocked { get; set; }
+
         public void CaptureFrameInput()
         {
+            if (KeyboardBlocked)
+            {
+                if (Input.GetMouseButtonDown(0) && IsMouseOverWorld())
+                    _pressedSinceLastCollect[(int)PlayerInputButton.BasicAttack] = true;
+                return;
+            }
+
             if (Input.GetMouseButtonDown(1) && IsAnySkillKeyHeld())
                 _cancelPressedSinceLastCollect = true;
 
@@ -116,8 +129,12 @@ namespace Network.Photon
                 bool held = _pressedSinceLastCollect[index]
                     || UiHeld[index]
                     || Time.unscaledTime < UiPressedUntil[index];
-                foreach (KeyCode key in ButtonKeys[index])
-                    held |= Input.GetKey(key);
+                if (!KeyboardBlocked)
+                {
+                    foreach (KeyCode key in ButtonKeys[index])
+                        held |= Input.GetKey(key);
+                }
+
                 if (index == (int)PlayerInputButton.BasicAttack)
                     held |= Input.GetMouseButton(0) && IsMouseOverWorld();
 
@@ -150,6 +167,9 @@ namespace Network.Photon
             if (_uiMove != Vector2.zero)
                 return _uiMove;
 
+            if (KeyboardBlocked)
+                return Vector2.zero;
+
             return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
         }
 
@@ -163,6 +183,9 @@ namespace Network.Photon
 
         private static bool IsAnySkillKeyHeld()
         {
+            if (KeyboardBlocked)
+                return false;
+
             for (int index = (int)PlayerInputButton.Skill1; index <= (int)PlayerInputButton.Skill4; index++)
             {
                 foreach (KeyCode key in ButtonKeys[index])

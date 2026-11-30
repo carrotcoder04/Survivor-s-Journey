@@ -43,6 +43,9 @@ namespace Network.Session.States
 
         public bool QuickMatch() => SendRoomRequest(MessageTag.QuickMatch, new EmptyMessage());
 
+        /// <summary>Hỏi vé vào lại trận đang chơi mà nhân vật đã rớt ra.</summary>
+        public bool RejoinMatch() => SendRoomRequest(MessageTag.RejoinMatch, new EmptyMessage());
+
         public bool JoinRoom(string code)
         {
             return SendRoomRequest(MessageTag.JoinRoom, new JoinRoomRequest { Code = code?.Trim() ?? string.Empty });
@@ -138,6 +141,25 @@ namespace Network.Session.States
                 case MessageTag.FriendUpdate:
                     manager.Invoke(manager.RaiseFriendUpdate);
                     break;
+                case MessageTag.ChatSend:
+                {
+                    var result = message.Reader.MemRead<ChatSendResult>() ?? new ChatSendResult();
+                    manager.Invoke(() => manager.RaiseChatSendResult(result));
+                    break;
+                }
+                case MessageTag.ChatMessage:
+                {
+                    var chat = message.Reader.MemRead<ChatMessage>();
+                    if (chat != null)
+                        manager.Invoke(() => manager.RaiseChatMessage(chat));
+                    break;
+                }
+                case MessageTag.ChatHistory:
+                {
+                    var result = message.Reader.MemRead<ChatHistoryResult>() ?? new ChatHistoryResult();
+                    manager.Invoke(() => manager.RaiseChatHistory(result.Messages ?? System.Array.Empty<ChatMessage>()));
+                    break;
+                }
                 case MessageTag.GetLeaderboard:
                 {
                     var result = message.Reader.MemRead<LeaderboardResult>() ?? new LeaderboardResult();
@@ -231,6 +253,16 @@ namespace Network.Session.States
                     {
                         IsRoomBusy = false;
                         manager.RaiseRoomTicket(result);
+                    });
+                    break;
+                }
+                case MessageTag.RejoinMatch:
+                {
+                    var result = message.Reader.MemRead<RoomTicketResult>() ?? new RoomTicketResult();
+                    manager.Invoke(() =>
+                    {
+                        IsRoomBusy = false;
+                        manager.RaiseRejoinTicket(result);
                     });
                     break;
                 }

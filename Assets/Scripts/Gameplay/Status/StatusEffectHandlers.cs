@@ -82,8 +82,12 @@ namespace Gameplay
 
         public override void OnApply(CharacterStatus status, ref CharacterStatus.StatusEntry entry, StatusEffectSpec spec, Vector2 hitCenter, float sourceSkillPower)
         {
-            if (status.Vitals != null)
-                status.Vitals.Heal(spec.magnitude * status.Vitals.MaxHealth);
+            if (status.Vitals == null)
+                return;
+
+            float healed = status.Vitals.Heal(spec.magnitude * status.Vitals.MaxHealth);
+            // Match summary: the healer is the effect's source.
+            Network.Photon.PlayerProgression.FindByObject(entry.Source)?.ServerRecordHealing(healed);
         }
     }
 
@@ -94,8 +98,14 @@ namespace Gameplay
 
         public override void OnTick(CharacterStatus status, ref CharacterStatus.StatusEntry entry, float deltaTime)
         {
-            if (status.Vitals != null)
-                status.Vitals.ApplyDamage(entry.Magnitude * entry.Power * deltaTime);
+            if (status.Vitals == null)
+                return;
+
+            bool wasAlive = !status.Vitals.IsDead;
+            float dealt = status.Vitals.ApplyDamage(entry.Magnitude * entry.Power * deltaTime);
+            // Match summary: burn / poison from a player counts as their damage (and their kill).
+            if (dealt > 0f && Network.Photon.PlayerProgression.FindOwner(status.Vitals) == null)
+                Network.Photon.PlayerProgression.FindByObject(entry.Source)?.ServerRecordDamage(dealt, wasAlive && status.Vitals.IsDead);
         }
     }
 

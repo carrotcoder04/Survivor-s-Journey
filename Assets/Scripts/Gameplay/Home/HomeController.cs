@@ -57,6 +57,9 @@ namespace Gameplay
 
         private readonly List<RoomListItemView> _roomItems = new List<RoomListItemView>();
         private SocialPanel _socialPanel;
+        private ChatPanel _chatPanel;
+        private Text _chatBadge;
+        private Text _roomChatBadge;
         private LeaderboardPanel _leaderboardPanel;
         private RoomInviteToast _inviteToast;
         private Text _friendBadge;
@@ -64,6 +67,26 @@ namespace Gameplay
         // Waiting for the backend ticket or inside a Fusion room: no other room request.
         private bool _isJoining;
         private float _nextRefreshAt;
+
+        /// <summary>What a pending RejoinMatch request is for.</summary>
+        private enum RejoinIntent
+        {
+            None,
+            /// <summary>Quiet check when Home opens: a match still running is offered on the toast.</summary>
+            Offer,
+            /// <summary>Just dropped out of a match: go straight back in.</summary>
+            Auto,
+            /// <summary>The player pressed Join on the offer.</summary>
+            Join
+        }
+
+        private const float RejoinRetrySeconds = 2f;
+        private const float RejoinGiveUpSeconds = 20f;
+        private RejoinIntent _rejoinIntent;
+        // Auto rejoin while the backend link is still coming back: when to send again, and when to give up.
+        private float _rejoinRetryAt = -1f;
+        private float _rejoinGiveUpAt;
+        private string _rejoinFallbackMessage;
 
         private void Start()
         {
@@ -106,6 +129,7 @@ namespace Gameplay
             clientLauncher.LobbyManagerAvailable += HandleLobbyManagerAvailable;
             NetworkManager.OnRoomList += HandleRoomList;
             NetworkManager.OnRoomTicket += HandleRoomTicket;
+            NetworkManager.OnRejoinTicket += HandleRejoinTicket;
             NetworkManager.OnReconnecting += HandleReconnecting;
             NetworkManager.OnReconnected += HandleReconnected;
             NetworkManager.OnDisconnected += HandleDisconnected;
@@ -121,6 +145,23 @@ namespace Gameplay
             _ = ItemDatabase.LoadAsync();
 
             roomPanel.Hide();
+            // Dropped out of a running match: straight back in with a new ticket.
+            if (FusionLauncher.PendingRejoin)
+            {
+                FusionLauncher.PendingRejoin = false;
+                _rejoinFallbackMessage = string.IsNullOrWhiteSpace(FusionLauncher.PendingMenuMessage)
+                    ? "Mất kết nối với trận đấu."
+                    : FusionLauncher.PendingMenuMessage;
+                FusionLauncher.PendingMenuMessage = null;
+                OpenLobby();
+                BeginAutoRejoin();
+                return;
+            }
+
+            // A match we left (closed the game, lost the connection earlier) may still be running: offer it.
+            if (NetworkManager.RejoinMatch())
+                _rejoinIntent = RejoinIntent.Offer;
+
             // Set by FusionLauncher when a room session ended and Home was reloaded: back to the lobby.
             if (!string.IsNullOrWhiteSpace(FusionLauncher.PendingMenuMessage))
             {
@@ -136,6 +177,9 @@ namespace Gameplay
 
         private void Update()
         {
+            if (_isInitialized && _rejoinRetryAt >= 0f && Time.unscaledTime >= _rejoinRetryAt)
+                SendAutoRejoin();
+
             if (_isInitialized && lobbyRoot.activeSelf && !_isJoining && Time.unscaledTime >= _nextRefreshAt)
                 RequestRoomList();
         }
@@ -183,6 +227,7 @@ namespace Gameplay
             {
                 NetworkManager.OnRoomList -= HandleRoomList;
                 NetworkManager.OnRoomTicket -= HandleRoomTicket;
+                NetworkManager.OnRejoinTicket -= HandleRejoinTicket;
                 NetworkManager.OnReconnecting -= HandleReconnecting;
                 NetworkManager.OnReconnected -= HandleReconnected;
                 NetworkManager.OnDisconnected -= HandleDisconnected;
@@ -269,6 +314,35 @@ namespace Gameplay
             Button friends = CreateCornerButton(hudRoot.transform, "Bạn bè", new Vector2(-40f, -130f), font,
                 () => OpenSocial(SocialPanel.Tab.Friends));
             _friendBadge = CreateBadge(friends.transform, font);
+
+            // Lobby chat: world channel + private messages with friends, with an unread badge.
+            _chatPanel = ChatPanel.Create((RectTransform)canvas.rootCanvas.transform, font, NetworkManager);
+            _chatPanel.Closed += ShowWorld;
+            Button chat = CreateCornerButton(hudRoot.transform, "Trò chuyện", new Vector2(-40f, -220f), font, OpenChat);
+            _chatBadge = CreateBadge(chat.transform, font);
+            // Also in the waiting room, left of "Mời bạn": chat while waiting for the match.
+            if (roomPanel.LobbyRoot != null)
+            {
+                Button roomChat = CreateCornerButton(roomPanel.LobbyRoot, "Trò chuyện", new Vector2(-280f, -40f), font, () => _chatPanel.Open());
+                _roomChatBadge = CreateBadge(roomChat.transform, font);
+            }
+
+            _chatPanel.UnreadChanged += count =>
+            {
+                foreach (Text badge in new[] { _chatBadge, _roomChatBadge })
+                {
+                    if (badge == null)
+                        continue;
+                    badge.transform.parent.gameObject.SetActive(count > 0);
+                    badge.text = count > 9 ? "9+" : count.ToString();
+                }
+            };
+            _socialPanel.PrivateChatRequested += (id, name) =>
+            {
+                _socialPanel.gameObject.SetActive(false);
+                SetWorldActive(false);
+                _chatPanel.OpenPrivate(id, name);
+            };
             _socialPanel.RefreshFriends();
 
             // In the waiting room: invite online friends.
@@ -277,7 +351,14 @@ namespace Gameplay
 
             _inviteToast = RoomInviteToast.Create((RectTransform)canvas.rootCanvas.transform, font);
             _inviteToast.Accepted += JoinFriendRoom;
+            _inviteToast.RejoinAccepted += RejoinFromOffer;
             NetworkManager.OnRoomInvite += HandleRoomInvite;
+        }
+
+        private void OpenChat()
+        {
+            SetWorldActive(false);
+            _chatPanel.Open();
         }
 
         private void OpenSocial(SocialPanel.Tab tab)
@@ -491,11 +572,94 @@ namespace Gameplay
                 return;
             }
 
+            JoinWithTicket(result, $"Đang vào phòng {result.Code}...");
+        }
+
+        /// <summary>
+        /// Joins the dedicated Fusion session the ticket opens. For a match that is already running, the server
+        /// hands our character back to us and Fusion loads the match scene directly.
+        /// </summary>
+        private void JoinWithTicket(RoomTicketResult result, string status)
+        {
             roomCodeInput.text = result.Code;
             roomPanel.Prepare(result.Code);
-            roomPanel.SetWaitingStatus($"Đang vào phòng {result.Code}...");
+            roomPanel.SetWaitingStatus(status);
             if (clientLauncher.IsRunning || !clientLauncher.JoinDedicatedRoom(result.Code, result.Region, result.Ticket))
                 ResetToLobby(string.IsNullOrWhiteSpace(clientLauncher.LastError) ? "Không vào được phòng." : clientLauncher.LastError);
+        }
+
+        private void BeginAutoRejoin()
+        {
+            _isJoining = true;
+            SetLobbyInteractable(false);
+            SetLobbyStatus("Mất kết nối với trận đấu, đang vào lại...");
+            _rejoinGiveUpAt = Time.unscaledTime + RejoinGiveUpSeconds;
+            SendAutoRejoin();
+        }
+
+        /// <summary>The backend link may still be reconnecting right after a drop: try again for a little while.</summary>
+        private void SendAutoRejoin()
+        {
+            _rejoinRetryAt = -1f;
+            if (NetworkManager.RejoinMatch())
+            {
+                _rejoinIntent = RejoinIntent.Auto;
+                return;
+            }
+
+            if (Time.unscaledTime < _rejoinGiveUpAt)
+            {
+                _rejoinRetryAt = Time.unscaledTime + RejoinRetrySeconds;
+                return;
+            }
+
+            ResetToLobby(_rejoinFallbackMessage);
+        }
+
+        /// <summary>Join pressed on the "match still running" toast: ask for a fresh ticket and go in.</summary>
+        private void RejoinFromOffer()
+        {
+            if (_isJoining)
+                return;
+
+            _socialPanel?.gameObject.SetActive(false);
+            OpenLobby();
+            if (!NetworkManager.RejoinMatch())
+            {
+                SetLobbyStatus(NetworkManager.IsReady ? "Đang xử lý yêu cầu trước, vui lòng chờ." : "Chưa kết nối tới server.");
+                return;
+            }
+
+            _rejoinIntent = RejoinIntent.Join;
+            _isJoining = true;
+            SetLobbyInteractable(false);
+            SetLobbyStatus("Đang vào lại trận...");
+        }
+
+        private void HandleRejoinTicket(RoomTicketResult result)
+        {
+            RejoinIntent intent = _rejoinIntent;
+            _rejoinIntent = RejoinIntent.None;
+            if (intent == RejoinIntent.None)
+                return;
+
+            if (intent == RejoinIntent.Offer)
+            {
+                // Quiet check: nothing to offer, or the player is already busy with another room.
+                if (result.Success && !_isJoining && _inviteToast != null)
+                    _inviteToast.ShowRejoin(result.Code);
+                return;
+            }
+
+            if (!result.Success)
+            {
+                // The match is over (or its server is gone) while we were away.
+                string message = result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không vào lại được trận.";
+                ResetToLobby(intent == RejoinIntent.Auto ? $"{_rejoinFallbackMessage} {message}." : message);
+                return;
+            }
+
+            JoinWithTicket(result, $"Đang vào lại trận {result.Code}...");
         }
 
         private void StartRoom()

@@ -212,7 +212,7 @@ namespace Gameplay.UI
         }
 
         /// <summary>A solid triangle pointing right (+X), drawn once.</summary>
-        private static Sprite ArrowSprite()
+        internal static Sprite ArrowSprite()
         {
             if (_arrowSprite != null)
                 return _arrowSprite;

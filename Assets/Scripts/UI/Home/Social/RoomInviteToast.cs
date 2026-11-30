@@ -6,7 +6,8 @@ namespace Gameplay.UI
 {
     /// <summary>
     /// A card sliding in at the top of Home when a friend invites us into their waiting room: "X mời bạn vào phòng 123456",
-    /// with Join / Ignore. Hides itself after <see cref="VisibleSeconds"/>. Built at runtime; presentation only.
+    /// with Join / Ignore; also used to offer going back into a match still running after a drop.
+    /// Hides itself after <see cref="VisibleSeconds"/>. Built at runtime; presentation only.
     /// </summary>
     public sealed class RoomInviteToast : MonoBehaviour
     {
@@ -17,8 +18,13 @@ namespace Gameplay.UI
         private Text _message;
         private string _code;
         private float _shownAt;
+        private bool _isRejoinOffer;
 
+        /// <summary>Join pressed on a friend's invite: the room code.</summary>
         public event Action<string> Accepted;
+
+        /// <summary>Join pressed on a rejoin offer (<see cref="ShowRejoin"/>).</summary>
+        public event Action RejoinAccepted;
 
         public static RoomInviteToast Create(RectTransform canvasRoot, Font font)
         {
@@ -50,8 +56,20 @@ namespace Gameplay.UI
 
         public void Show(string fromName, string code)
         {
+            _isRejoinOffer = false;
             _code = code;
             _message.text = $"<b>{fromName}</b> mời bạn vào phòng <b>{code}</b>";
+            _shownAt = Time.unscaledTime;
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+        }
+
+        /// <summary>A match we dropped out of is still running: offer to go back in.</summary>
+        public void ShowRejoin(string code)
+        {
+            _isRejoinOffer = true;
+            _code = code;
+            _message.text = $"Trận đấu ở phòng <b>{code}</b> vẫn đang diễn ra";
             _shownAt = Time.unscaledTime;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -65,7 +83,9 @@ namespace Gameplay.UI
         private void Accept()
         {
             Hide();
-            if (!string.IsNullOrEmpty(_code))
+            if (_isRejoinOffer)
+                RejoinAccepted?.Invoke();
+            else if (!string.IsNullOrEmpty(_code))
                 Accepted?.Invoke(_code);
         }
 

@@ -16,5 +16,10 @@ namespace Network.Photon
         public int CharacterId;
         /// <summary>Data.Models.CharacterClass of the character, from the verified join ticket.</summary>
         public byte CharacterClass;
+        /// <summary>
+        /// Match started and the player lost the connection: the slot (and the character) is kept for them to rejoin.
+        /// <see cref="PlayerRef"/> is then the old, gone connection.
+        /// </summary>
+        public NetworkBool IsDisconnected;
     }
 }

@@ -24,17 +24,6 @@ MonoBehaviour:
     - 0
     - 0
     - 0
-  - kind: 2
-    weight: 40
-    minAmount: 1
-    maxAmount: 2
-    tierWeights:
-    - 0
-    - 0
-    - 0
-    - 1
-    - 1
-    - 0
   - kind: 3
     weight: 25
     minAmount: 1

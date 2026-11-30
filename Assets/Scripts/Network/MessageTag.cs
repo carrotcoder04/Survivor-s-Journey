@@ -46,6 +46,8 @@ namespace Network
         QuickMatch = 73,
         /// <summary>Backend gửi xuống khi trận kết thúc và phần thưởng đã vào túi (MatchRewardResult).</summary>
         MatchReward = 74,
+        /// <summary>Vé vào lại trận đang chơi đã rớt mạng (EmptyMessage -> RoomTicketResult). Không có trận thì Success = false.</summary>
+        RejoinMatch = 75,
 
         // Dedicated Server. ServerLogin gửi từ AuthState, các tag còn lại thuộc GameServerState.
         ServerLogin = 80,
@@ -91,5 +93,13 @@ namespace Network
         /// <summary>Backend gửi xuống người được mời (RoomInviteMessage).</summary>
         RoomInvite = 148,
         GetLeaderboard = 150,
+
+        // Chat ở sảnh.
+        /// <summary>Request ChatSendRequest, response ChatSendResult. Tin đã gửi về qua ChatMessage.</summary>
+        ChatSend = 160,
+        /// <summary>Backend đẩy xuống một tin (ChatMessage).</summary>
+        ChatMessage = 161,
+        /// <summary>Request EmptyMessage, response ChatHistoryResult.</summary>
+        ChatHistory = 162,
     }
 }

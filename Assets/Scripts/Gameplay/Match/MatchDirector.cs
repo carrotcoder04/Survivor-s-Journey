@@ -27,7 +27,7 @@ namespace Network.Photon
     /// is what makes spawns and grants happen exactly once.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class MatchDirector : NetworkBehaviour
+    public sealed partial class MatchDirector : NetworkBehaviour
     {
         private const float WaitForPlayersTimeoutSeconds = 20f;
         private const long WaveCompletionGrantBase = 1_000_000L;
@@ -545,13 +545,20 @@ namespace Network.Photon
             if (players.Count == 0)
                 return false;
 
+            // A disconnected player's character stands still and is left alone by enemies, so it does not keep
+            // the run alive; with nobody connected the run waits for a rejoin instead of ending.
+            bool anyConnected = false;
             foreach (PlayerProgression player in players)
             {
-                if (player != null && player.Controller != null && !player.Controller.IsDead)
+                if (player == null || player.Controller == null || player.IsDisconnected)
+                    continue;
+
+                anyConnected = true;
+                if (!player.Controller.IsDead)
                     return false;
             }
 
-            return true;
+            return anyConnected;
         }
 
         /// <summary>
@@ -614,8 +621,14 @@ namespace Network.Photon
             List<MatchEndPlayerReward> rewards = new List<MatchEndPlayerReward>();
             foreach (PlayerProgression player in PlayerProgression.All)
             {
-                if (player == null || FusionLauncher.Active == null
-                    || !FusionLauncher.Active.TryGetAdmittedUserId(player.Object.InputAuthority, out string userId))
+                if (player == null)
+                    continue;
+
+                // The character id is kept on the character, so a player who is disconnected at the end still gets
+                // their rewards (the backend only pays characters that played in this match).
+                string userId = player.ServerCharacterId > 0 ? player.ServerCharacterId.ToString() : null;
+                if (userId == null && (FusionLauncher.Active == null
+                    || !FusionLauncher.Active.TryGetAdmittedUserId(player.Object.InputAuthority, out userId)))
                 {
                     continue;
                 }

@@ -96,20 +96,27 @@ namespace Network.Photon
                     continue;
 
                 occupiedPlayers++;
-                if (Runner.GetPlayerObject(player.PlayerRef) != null)
+                bool disconnected = player.IsDisconnected;
+                if ((!disconnected && Runner.GetPlayerObject(player.PlayerRef) != null)
+                    || PlayerProgression.FindByCharacterId(player.CharacterId) != null)
                 {
                     resolvedPlayers++;
                     continue;
                 }
 
+                // A player who dropped during the loading screen still gets a character, waiting for them to rejoin.
                 Vector3 spawnPosition = GetSpawnPosition(slotIndex);
                 int characterId = player.CharacterId;
                 NetworkObject spawnedObject = Runner.Spawn(
                     prefabCatalog.Get(player.CharacterClass),
                     spawnPosition,
                     Quaternion.identity,
-                    player.PlayerRef,
-                    (runner, obj) => ApplyServerStats(obj, characterId));
+                    disconnected ? PlayerRef.None : player.PlayerRef,
+                    (runner, obj) =>
+                    {
+                        PrepareOwner(obj, characterId, disconnected);
+                        ApplyServerStats(obj, characterId);
+                    });
 
                 if (spawnedObject == null)
                 {
@@ -117,7 +124,8 @@ namespace Network.Photon
                     return false;
                 }
 
-                Runner.SetPlayerObject(player.PlayerRef, spawnedObject);
+                if (!disconnected)
+                    Runner.SetPlayerObject(player.PlayerRef, spawnedObject);
                 resolvedPlayers++;
                 Debug.Log($"[SPAWN] Player {player.PlayerRef} spawned at slot {slotIndex}.");
             }
@@ -138,6 +146,17 @@ namespace Network.Photon
             Debug.Log($"[SPAWN] Completed player spawning: {resolvedPlayers}/{occupiedPlayers}.");
             error = string.Empty;
             return true;
+        }
+
+        /// <summary>Tags the character with its backend owner so it can be handed back after a reconnect.</summary>
+        private static void PrepareOwner(NetworkObject obj, int characterId, bool disconnected)
+        {
+            PlayerProgression progression = obj.GetComponentInChildren<PlayerProgression>(true);
+            if (progression == null)
+                return;
+
+            progression.ServerCharacterId = characterId;
+            progression.IsDisconnected = disconnected;
         }
 
         /// <summary>

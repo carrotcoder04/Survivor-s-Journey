@@ -19,8 +19,12 @@ namespace Gameplay.UI
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private TMP_Text levelText;
 
+        private const string DisconnectedSuffix = " (mất kết nối)";
+
         private PlayerProgression _progression;
         private string _renderedName;
+        private bool _renderedDisconnected;
+        private bool _nameDirty;
 
         private void Awake()
         {
@@ -46,8 +50,18 @@ namespace Gameplay.UI
             if (nameText != null && string.IsNullOrEmpty(_renderedName))
             {
                 _renderedName = ResolveName();
-                if (!string.IsNullOrEmpty(_renderedName))
-                    nameText.text = _renderedName;
+                _nameDirty = !string.IsNullOrEmpty(_renderedName);
+            }
+
+            // The owner lost the connection: grey name with a note until they rejoin.
+            bool disconnected = _progression != null && _progression.Object != null && _progression.Object.IsValid
+                && _progression.IsDisconnected;
+            if (nameText != null && !string.IsNullOrEmpty(_renderedName) && (_nameDirty || disconnected != _renderedDisconnected))
+            {
+                _nameDirty = false;
+                _renderedDisconnected = disconnected;
+                nameText.text = disconnected ? _renderedName + DisconnectedSuffix : _renderedName;
+                nameText.alpha = disconnected ? 0.55f : 1f;
             }
         }
 
@@ -58,6 +72,9 @@ namespace Gameplay.UI
                 return null;
 
             int slot = lobby.FindSlot(_progression.Object.InputAuthority);
+            // A disconnected owner has no connection: find the slot by character instead.
+            if (slot < 0)
+                slot = lobby.FindSlotByCharacterId(_progression.ServerCharacterId);
             return lobby.TryGetPlayer(slot, out LobbyPlayerData data) ? data.NickName.ToString() : null;
         }
     }

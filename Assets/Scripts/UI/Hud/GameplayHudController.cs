@@ -44,6 +44,11 @@ namespace Gameplay.UI
 
         private readonly StringBuilder _builder = new StringBuilder(256);
         private MatchRewardView _rewardView;
+        private MatchSummaryView _summaryView;
+
+        /// <summary>The summary table goes under the result panel, which moves up by this much to make room.</summary>
+        private const float SummaryHeight = 8f + 40f + 4 * 52f + 12f;
+        private const float SummaryGap = 10f;
 
         private void Awake()
         {
@@ -56,6 +61,8 @@ namespace Gameplay.UI
             // "+15 vàng" popups for pickups and chests, and the in-match stats / passives sheet.
             RewardPopups.Ensure();
             MatchStatsPanel.Ensure(phaseText != null ? phaseText.font : null);
+            // Pings and quick-chat lines between teammates.
+            TeamCommsHud.Ensure(phaseText != null ? phaseText.font : null);
         }
 
         private void LateUpdate()
@@ -160,8 +167,12 @@ namespace Gameplay.UI
             if (!visible)
             {
                 _rewardView?.ResetAnimation();
+                _summaryView?.Hide();
                 return;
             }
+
+            EnsureSummaryView();
+            _summaryView?.Show(director);
 
             bool victory = director.Phase == MatchPhase.Victory;
             SetText(resultTitleText, victory ? "CHIẾN THẮNG" : "THẤT BẠI");
@@ -177,6 +188,28 @@ namespace Gameplay.UI
             if (_rewardView == null && resultRoot != null)
                 _rewardView = MatchRewardView.Create((RectTransform)resultRoot.transform, resultBodyText != null ? resultBodyText.font : null, 200f, 500f);
             _rewardView?.Show(local);
+        }
+
+        /// <summary>
+        /// Builds the summary table once, centred under the result panel; the panel moves up by half the table's
+        /// height so both stay centred on screen together.
+        /// </summary>
+        private void EnsureSummaryView()
+        {
+            if (_summaryView != null || resultRoot == null)
+                return;
+
+            var result = (RectTransform)resultRoot.transform;
+            var parent = result.parent as RectTransform;
+            if (parent == null)
+                return;
+
+            float shift = (SummaryHeight + SummaryGap) * 0.5f;
+            result.anchoredPosition += new Vector2(0f, shift);
+            Vector2 resultBottom = result.anchoredPosition - new Vector2(0f, result.rect.height * result.pivot.y);
+            _summaryView = MatchSummaryView.Create(parent, resultBodyText != null ? resultBodyText.font : null,
+                new Vector2(result.anchoredPosition.x, resultBottom.y - SummaryGap),
+                new Vector2(Mathf.Max(900f, result.rect.width), SummaryHeight));
         }
 
         private static void SetText(Text target, string value)
