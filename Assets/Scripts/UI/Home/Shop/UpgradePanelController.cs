@@ -9,6 +9,7 @@ using Gameplay.UI;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.Shop
 {
@@ -82,10 +83,10 @@ namespace Gameplay.Shop
             }
 
             if (!await ItemDatabase.LoadAsync())
-                SetStatus("Không tải được dữ liệu vật phẩm.");
+                SetStatus(Loc.Get("common.item_data_failed"));
 
             if (!NetworkManager.GetUpgradeRules())
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
 
             Render();
         }
@@ -118,7 +119,7 @@ namespace Gameplay.Shop
 
                 var id = item.Id;
                 view.Bind(definition, ItemDisplay.Name(definition, item),
-                    item.Container == ContainerType.Equipped ? "Đang mặc" : string.Empty, () => Select(id));
+                    item.Container == ContainerType.Equipped ? Loc.Get("upg.equipped") : string.Empty, () => Select(id));
                 view.SetLevel(ItemDisplay.Level(item));
                 view.SetSelected(id == _selectedId);
             }
@@ -153,9 +154,8 @@ namespace Gameplay.Shop
             var rules = NetworkManager.UpgradeRules;
             if (item == null)
             {
-                detailName.text = "Chọn một trang bị";
-                detailInfo.text = "Nâng cấp tốn Đá cường hóa và vàng. Mỗi cấp tăng chỉ số gốc của món đồ. "
-                                  + "Thất bại sẽ mất nguyên liệu, từ cấp cao có thể bị tụt cấp; đồ không bao giờ bị vỡ.";
+                detailName.text = Loc.Get("upg.pick");
+                detailInfo.text = Loc.Get("upg.help");
                 upgradeButton.interactable = false;
                 return;
             }
@@ -165,7 +165,7 @@ namespace Gameplay.Shop
             detailName.text = step != null
                 ? $"{ItemDisplay.Name(definition, item)}  →  +{level + 1}"
                 : ItemDisplay.Name(definition, item);
-            detailInfo.text = rules == null ? "Đang tải luật nâng cấp..." : Info(definition, level, step, rules);
+            detailInfo.text = rules == null ? Loc.Get("upg.loading_rules") : Info(definition, level, step, rules);
             upgradeButton.interactable = !_busy && step != null;
         }
 
@@ -175,7 +175,7 @@ namespace Gameplay.Shop
             var current = rules.Multiplier(level);
             if (step == null)
             {
-                builder.AppendLine($"Đã đạt cấp tối đa +{rules.MaxLevel}.").AppendLine();
+                builder.AppendLine(Loc.Get("upg.max", rules.MaxLevel)).AppendLine();
                 foreach (var (name, value, percent) in definition.Stats.NonZero())
                     builder.Append(name).Append(' ').Append(ItemDisplay.StatValue(value * current, percent)).AppendLine();
                 return builder.ToString().TrimEnd();
@@ -192,17 +192,17 @@ namespace Gameplay.Shop
             var have = CountInBag(rules.MaterialTemplateId);
             var gold = NetworkManager.MyCharacter?.Gold ?? 0;
             builder.AppendLine()
-                .Append(material != null ? material.GetName() : "Đá cường hóa").Append(": ")
+                .Append(material != null ? material.GetName() : Loc.Get("upg.stone")).Append(": ")
                 .Append(have).Append(" / ").Append(step.Materials)
-                .Append(have < step.Materials ? "  (không đủ)" : string.Empty).AppendLine()
-                .Append("Chi phí: ").Append(ItemDisplay.Price(step.Gold, CurrencyType.Gold))
-                .Append(gold < step.Gold ? "  (không đủ)" : string.Empty).AppendLine()
-                .Append($"Tỉ lệ thành công: {step.SuccessRate * 100f:0.#}%").AppendLine();
+                .Append(have < step.Materials ? "  (" + Loc.Get("common.not_enough") + ")" : string.Empty).AppendLine()
+                .Append(Loc.Get("common.cost")).Append(": ").Append(ItemDisplay.Price(step.Gold, CurrencyType.Gold))
+                .Append(gold < step.Gold ? "  (" + Loc.Get("common.not_enough") + ")" : string.Empty).AppendLine()
+                .Append(Loc.Get("common.success_rate", (step.SuccessRate * 100f).ToString("0.#"))).AppendLine();
             if (step.SuccessRate < 1f)
             {
                 builder.Append(step.DropOnFail
-                    ? $"Thất bại: mất nguyên liệu, vàng và tụt về +{Math.Max(0, level - 1)}."
-                    : "Thất bại: mất nguyên liệu và vàng, giữ nguyên cấp.");
+                    ? Loc.Get("upg.fail_drop", Math.Max(0, level - 1))
+                    : Loc.Get("upg.fail_keep"));
             }
 
             return builder.ToString().TrimEnd();
@@ -215,12 +215,12 @@ namespace Gameplay.Shop
 
             if (!NetworkManager.UpgradeItem(_selectedId))
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
             _busy = true;
-            SetStatus("Đang nâng cấp...");
+            SetStatus(Loc.Get("upg.upgrading"));
             Render();
         }
 
@@ -231,11 +231,11 @@ namespace Gameplay.Shop
 
             _busy = false;
             if (!result.Success)
-                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Nâng cấp thất bại.");
+                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("upg.failed"));
             else if (result.Upgraded)
-                SetStatus($"Nâng cấp thành công! Trang bị đạt +{result.Level}.");
+                SetStatus(Loc.Get("upg.success", result.Level));
             else
-                SetStatus($"Nâng cấp thất bại, trang bị hiện ở +{result.Level}.");
+                SetStatus(Loc.Get("upg.failed_level", result.Level));
 
             Render();
             if (!result.Success)
@@ -252,7 +252,7 @@ namespace Gameplay.Shop
             else
             {
                 UiFx.Fail(icon);
-                UiFx.FloatText(icon, "Thất bại", new Color(1f, 0.35f, 0.3f), statusText.font);
+                UiFx.FloatText(icon, Loc.Get("common.failed"), new Color(1f, 0.35f, 0.3f), statusText.font);
             }
         }
 

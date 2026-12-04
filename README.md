@@ -64,6 +64,17 @@ Editor/          SceneSetup/ (dựng scene, UiSkin), Tools/, Items/ (Item Editor
 
 Namespace giữ như cũ (không theo thư mục) để không đổi tham chiếu của Fusion và các script trong scene.
 
+## Đa ngôn ngữ (Tiếng Việt / English)
+
+- Người chơi đổi ngôn ngữ bằng nút **Ngôn ngữ** ở màn Đăng nhập (góc trên phải) và trên HUD của Home (dưới Trò chuyện).
+  Lựa chọn lưu trong PlayerPrefs (`Survivor.Language`) và được gửi lên server để tin nhắn từ server cũng đổi theo.
+- Bản dịch nằm ở `Assets/Resources/Localizations/Vietnamese.asset` và `English.asset` (key → câu). Trong code dùng
+  `Loc.Get("key")` hoặc `Loc.Get("key", thamSo...)` với câu có `{0}`, `{1}`. Thiếu key ở một ngôn ngữ thì hiện bản tiếng Việt.
+- Chữ cố định đã đặt sẵn trong scene (nhãn nút, tiêu đề) được `SceneTextLocalizer` tự dịch nếu nội dung trùng một câu
+  trong file ngôn ngữ, không cần gắn component. UI dựng bằng code thì gọi `SceneTextLocalizer.Localize(root)` sau khi dựng.
+- Thêm ngôn ngữ mới: tạo asset Language (menu Localizations/Language), chọn `LanguageType`, rồi thêm vào `LanguageManager`.
+- Nút "Load Remote Texts" (Google Sheet) chỉ ghi đè các key có trên sheet, key chỉ có trong asset được giữ lại.
+
 ## Chạy local
 
 ### Backend

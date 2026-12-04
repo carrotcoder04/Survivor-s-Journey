@@ -5,6 +5,7 @@ using Gameplay.Progression;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -59,12 +60,12 @@ namespace Gameplay.UI
             view._coin = UnityEngine.Resources.Load<Sprite>(CoinIconPath);
             view._empty = view.CreateText(grid, "Empty", 26, TextAnchor.MiddleCenter, new Color(0.75f, 0.75f, 0.75f));
             Stretch(view._empty.rectTransform);
-            view._empty.text = "Không nhận được phần thưởng nào.";
+            view._empty.text = Loc.Get("reward.none");
             // The dedicated server reports the rewards to the backend when the result screen closes.
             Text hint = view.CreateText(grid, "Hint", 20, TextAnchor.LowerCenter, new Color(0.8f, 0.8f, 0.8f));
             Stretch(hint.rectTransform);
             view._hint = hint;
-            hint.text = "Phần thưởng được cộng vào túi đồ khi về sảnh.";
+            hint.text = Loc.Get("reward.hint");
             if (!ItemDatabase.IsLoaded)
                 _ = ItemDatabase.LoadAsync();
             return view;
@@ -168,7 +169,7 @@ namespace Gameplay.UI
             if (entry.Gold)
             {
                 slot.Icon.sprite = _coin;
-                slot.Name.text = "Vàng";
+                slot.Name.text = Loc.Get("currency.gold");
                 slot.Name.color = new Color(1f, 0.85f, 0.25f);
             }
             else if (item != null)

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -48,8 +49,8 @@ namespace Gameplay.UI
             toast._message.rectTransform.offsetMin = new Vector2(32f, 0f);
             toast._message.rectTransform.offsetMax = new Vector2(-400f, 0f);
 
-            CreateButton(toast._card, font, "Vào phòng", new Vector2(-210f, 0f), toast.Accept);
-            CreateButton(toast._card, font, "Bỏ qua", new Vector2(-40f, 0f), toast.Hide, 150f);
+            CreateButton(toast._card, font, Loc.Get("lobby.join"), new Vector2(-210f, 0f), toast.Accept);
+            CreateButton(toast._card, font, Loc.Get("toast.dismiss"), new Vector2(-40f, 0f), toast.Hide, 150f);
             safe.gameObject.SetActive(false);
             return toast;
         }
@@ -58,7 +59,7 @@ namespace Gameplay.UI
         {
             _isRejoinOffer = false;
             _code = code;
-            _message.text = $"<b>{fromName}</b> mời bạn vào phòng <b>{code}</b>";
+            _message.text = Loc.Get("toast.invite", fromName, code);
             _shownAt = Time.unscaledTime;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();
@@ -69,7 +70,7 @@ namespace Gameplay.UI
         {
             _isRejoinOffer = true;
             _code = code;
-            _message.text = $"Trận đấu ở phòng <b>{code}</b> vẫn đang diễn ra";
+            _message.text = Loc.Get("toast.rejoin", code);
             _shownAt = Time.unscaledTime;
             gameObject.SetActive(true);
             transform.SetAsLastSibling();

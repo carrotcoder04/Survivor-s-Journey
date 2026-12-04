@@ -4,6 +4,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -90,7 +91,7 @@ namespace Gameplay.UI
             _board = null;
             Render();
             if (_network == null || !_network.GetLeaderboard(friendsOnly))
-                _listNote.text = "Chưa kết nối tới server.";
+                _listNote.text = Loc.Get("common.not_connected");
         }
 
         private void HandleLeaderboard(LeaderboardResult result)
@@ -139,10 +140,10 @@ namespace Gameplay.UI
 
             _listNote.gameObject.SetActive(_board == null || entries.Length <= 3);
             _listNote.text = _board == null
-                ? "Đang tải bảng xếp hạng..."
+                ? Loc.Get("lb.loading")
                 : entries.Length == 0
-                    ? (_friendsOnly ? "Chưa có bạn bè nào để xếp hạng." : "Chưa có ai trên bảng xếp hạng.")
-                    : "Chưa có ai khác trên bảng.";
+                    ? Loc.Get(_friendsOnly ? "lb.no_friends" : "lb.empty")
+                    : Loc.Get("lb.no_others");
 
             for (int index = 3; index < entries.Length; index++)
                 AddRow(entries[index], entries[index].CharacterId == me, index - 3);
@@ -162,7 +163,7 @@ namespace Gameplay.UI
             spot.Preview.Show((byte)entry.Class);
             spot.Name.text = entry.Name;
             spot.Name.color = entry.CharacterId == me ? Gold : TextColor;
-            spot.Detail.text = $"{CharacterClassText.Get(entry.Class)} · Cấp {entry.Level}";
+            spot.Detail.text = $"{CharacterClassText.Get(entry.Class)} · {Loc.Get("common.level", entry.Level)}";
         }
 
         private void AddRow(LeaderboardEntry entry, bool mine, int order)
@@ -194,7 +195,7 @@ namespace Gameplay.UI
             Place(cls.rectTransform, new Vector2(0f, 0f), new Vector2(0.55f, 0.5f), new Vector2(100f, 6f), new Vector2(0f, 0f));
 
             // Level and the exp bar toward the next level.
-            Text level = AddText(row, $"Cấp {entry.Level}", 26, TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
+            Text level = AddText(row, Loc.Get("common.level", entry.Level), 26, TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
             Place(level.rectTransform, new Vector2(0.55f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(-24f, -8f));
             AddExpBar(row, entry, new Vector2(0.55f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 18f), new Vector2(-24f, -8f));
 
@@ -208,14 +209,14 @@ namespace Gameplay.UI
             if (mine == null || mine.Rank <= 0)
             {
                 _myRank.text = "-";
-                _myDetail.text = _board == null ? string.Empty : "Chưa có hạng";
+                _myDetail.text = _board == null ? string.Empty : Loc.Get("lb.unranked");
                 _myBar.fillAmount = 0f;
                 return;
             }
 
             _myRank.text = $"#{mine.Rank}";
             _myRank.color = mine.Rank == 1 ? Gold : mine.Rank == 2 ? Silver : mine.Rank == 3 ? Bronze : TextColor;
-            _myDetail.text = $"{mine.Name}  ·  {CharacterClassText.Get(mine.Class)}  ·  Cấp {mine.Level}  ·  {mine.Exp:N0}/{NextLevelExp(mine):N0} exp";
+            _myDetail.text = $"{mine.Name}  ·  {CharacterClassText.Get(mine.Class)}  ·  {Loc.Get("common.level", mine.Level)}  ·  {mine.Exp:N0}/{NextLevelExp(mine):N0} exp";
             _myBar.fillAmount = ExpProgress(mine);
         }
 
@@ -242,7 +243,7 @@ namespace Gameplay.UI
             Image banner = AddImage(panel, UnityEngine.Resources.Load<Sprite>(BannerSpritePath), Color.white);
             banner.preserveAspect = true;
             Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-300f, -172f), new Vector2(300f, -82f));
-            Text title = AddText(banner.rectTransform, "BẢNG XẾP HẠNG", 40, new Color(1f, 0.9f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text title = AddText(banner.rectTransform, Loc.Get("lb.title"), 40, new Color(1f, 0.9f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
             Stretch(title.rectTransform);
 
             var close = new GameObject("Close", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
@@ -257,8 +258,8 @@ namespace Gameplay.UI
             ButtonFeedback.Attach(close.GetComponent<Button>());
 
             // Filter.
-            _allButton = AddButton(panel, "Toàn server", new Vector2(-130f, -220f), () => SetFilter(false));
-            _friendsButton = AddButton(panel, "Bạn bè", new Vector2(130f, -220f), () => SetFilter(true));
+            _allButton = AddButton(panel, Loc.Get("lb.all"), new Vector2(-130f, -220f), () => SetFilter(false));
+            _friendsButton = AddButton(panel, Loc.Get("home.friends"), new Vector2(130f, -220f), () => SetFilter(true));
 
             BuildPodium(panel);
             BuildList(panel);
@@ -369,7 +370,7 @@ namespace Gameplay.UI
             outline.effectColor = new Color(1f, 0.8f, 0.3f, 0.8f);
             outline.effectDistance = new Vector2(2f, -2f);
 
-            Text label = AddText(bar.rectTransform, "Hạng của bạn", 22, QuietColor, TextAnchor.MiddleLeft, FontStyle.Normal);
+            Text label = AddText(bar.rectTransform, Loc.Get("lb.your_rank"), 22, QuietColor, TextAnchor.MiddleLeft, FontStyle.Normal);
             Place(label.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(24f, 0f), new Vector2(190f, 0f));
             _myRank = AddText(bar.rectTransform, "-", 40, TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
             Place(_myRank.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(190f, 0f), new Vector2(330f, 0f));

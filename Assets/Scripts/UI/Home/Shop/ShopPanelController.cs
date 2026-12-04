@@ -9,6 +9,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.Shop
 {
@@ -95,17 +96,17 @@ namespace Gameplay.Shop
         {
             root.SetActive(true);
             _buying = false;
-            SetStatus("Đang tải cửa hàng...");
+            SetStatus(Loc.Get("shop.loading"));
             RefreshCurrency();
             ShowDetail(null);
             if (!await ItemDatabase.LoadAsync())
             {
-                SetStatus("Không tải được dữ liệu vật phẩm.");
+                SetStatus(Loc.Get("common.item_data_failed"));
                 return;
             }
 
             if (!NetworkManager.GetShop())
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
         }
 
         public void Close()
@@ -161,7 +162,7 @@ namespace Gameplay.Shop
             var item = entry != null ? ItemDatabase.Get(entry.TemplateId) : null;
             detailIcon.sprite = item != null ? item.Icon : null;
             detailIcon.enabled = detailIcon.sprite != null;
-            detailName.text = item != null ? item.GetName() : "Chọn một vật phẩm";
+            detailName.text = item != null ? item.GetName() : Loc.Get("shop.pick_item");
             detailName.color = item != null ? ItemDisplay.RarityColor(item.Rarity) : Color.white;
             detailInfo.text = item != null ? ItemDisplay.Details(item) : string.Empty;
             quantityInput.text = "1";
@@ -192,7 +193,7 @@ namespace Gameplay.Shop
             if (entry == null)
                 priceRow.Clear();
             else
-                priceRow.SetAmount("Tổng:", entry.Price * Math.Max(1, quantity), entry.Currency,
+                priceRow.SetAmount(Loc.Get("shop.total"), entry.Price * Math.Max(1, quantity), entry.Currency,
                     entry.IsLimited ? $"  ({LimitText(entry)})" : string.Empty);
             buyButton.interactable = canBuy;
             minusButton.interactable = canBuy;
@@ -209,13 +210,13 @@ namespace Gameplay.Shop
             quantity = Mathf.Clamp(quantity, 1, MaxQuantity(_selected));
             if (!NetworkManager.BuyItem(_selected.Id, quantity))
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
             _buying = true;
             UpdatePurchase();
-            SetStatus("Đang mua...");
+            SetStatus(Loc.Get("shop.buying"));
         }
 
         private void HandleShopResult(MessageTag tag, ShopResult result)
@@ -230,12 +231,12 @@ namespace Gameplay.Shop
                 if (entry != null)
                     entry.Bought = result.Bought;
 
-                SetStatus("Mua thành công.");
+                SetStatus(Loc.Get("shop.buy_ok"));
                 Render();
             }
             else
             {
-                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Mua thất bại.");
+                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("shop.buy_failed"));
                 UpdatePurchase();
             }
         }
@@ -266,10 +267,10 @@ namespace Gameplay.Shop
 
         private static string LimitText(ShopEntryInfo entry)
         {
-            var period = entry.LimitPeriod == ShopLimitPeriod.Daily ? "hôm nay" : "";
+            var daily = entry.LimitPeriod == ShopLimitPeriod.Daily;
             return entry.Remaining > 0
-                ? $"Còn mua được {entry.Remaining}/{entry.Limit} {period}".TrimEnd()
-                : $"Đã hết lượt mua {period}".TrimEnd();
+                ? Loc.Get(daily ? "shop.remaining_today" : "shop.remaining", entry.Remaining, entry.Limit)
+                : Loc.Get(daily ? "shop.sold_out_today" : "shop.sold_out");
         }
     }
 }

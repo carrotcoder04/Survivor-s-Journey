@@ -6,6 +6,7 @@ using Fusion.Photon.Realtime;
 using Fusion.Sockets;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -31,7 +32,7 @@ namespace Network.Photon
 
             roomCode = NormalizeRoomCode(roomCode);
             if (!IsValidRoomCode(roomCode))
-                return FailStart("Mã phòng phải gồm đúng 6 chữ số.");
+                return FailStart(Loc.Get("lobby.invalid_code"));
 
             _localPlayerName = NormalizePlayerName(playerName);
             _roomCode = roomCode;
@@ -148,7 +149,7 @@ namespace Network.Photon
             {
                 Debug.LogException(exception);
                 if (IsCurrentSession(currentSessionId, sessionRunner))
-                    AbortSession("Không khởi động được phiên kết nối mạng.");
+                    AbortSession(Loc.Get("net.start_failed"));
             }
         }
 

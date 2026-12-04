@@ -3,6 +3,7 @@ using Network.Photon;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -19,7 +20,6 @@ namespace Gameplay.UI
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private TMP_Text levelText;
 
-        private const string DisconnectedSuffix = " (mất kết nối)";
 
         private PlayerProgression _progression;
         private string _renderedName;
@@ -60,7 +60,7 @@ namespace Gameplay.UI
             {
                 _nameDirty = false;
                 _renderedDisconnected = disconnected;
-                nameText.text = disconnected ? _renderedName + DisconnectedSuffix : _renderedName;
+                nameText.text = disconnected ? Loc.Get("common.name_disconnected", _renderedName) : _renderedName;
                 nameText.alpha = disconnected ? 0.55f : 1f;
             }
         }

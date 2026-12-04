@@ -2,6 +2,7 @@ using Gameplay.Data;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -209,8 +210,8 @@ namespace Gameplay.UI
                 AnimateDeal(_cards[slot], elapsed - slot * DealStagger, slot);
 
             _title.text = local.PassivePicks > 1
-                ? $"Chọn nội tại (còn {local.PassivePicks} lượt)"
-                : "Chọn nội tại";
+                ? Loc.Get("passive.choose_left", local.PassivePicks)
+                : Loc.Get("passive.choose");
             for (int slot = 0; slot < _cards.Length; slot++)
                 Bind(_cards[slot], catalog, local, local.GetOfferedPassive(slot));
         }
@@ -304,7 +305,7 @@ namespace Gameplay.UI
             card.Icon.enabled = passive.icon != null;
             card.Name.text = passive.displayName;
             card.Description.text = passive.description;
-            card.Stacks.text = $"Cấp {local.GetPassiveStacks(id) + 1}/{passive.maxStacks}";
+            card.Stacks.text = Loc.Get("passive.level", local.GetPassiveStacks(id) + 1, passive.maxStacks);
         }
 
         private void Choose(int slot)

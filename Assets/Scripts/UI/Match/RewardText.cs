@@ -1,20 +1,21 @@
 using Gameplay.Progression;
 using UnityEngine;
+using Localizations;
 
 namespace Gameplay.UI
 {
-    /// <summary>Vietnamese names and colours of run rewards, shared by the reward popups and the result screen.</summary>
+    /// <summary>Localized names and colours of run rewards, shared by the reward popups and the result screen.</summary>
     public static class RewardText
     {
         public static string KindName(RewardKind kind)
         {
             switch (kind)
             {
-                case RewardKind.Gold: return "vàng";
-                case RewardKind.Fragment: return "Mảnh";
-                case RewardKind.RareFragment: return "Mảnh hiếm";
-                case RewardKind.Equipment: return "Trang bị";
-                default: return "Đồ boss";
+                case RewardKind.Gold: return Loc.Get("currency.gold");
+                case RewardKind.Fragment: return Loc.Get("reward.fragment");
+                case RewardKind.RareFragment: return Loc.Get("reward.rare_fragment");
+                case RewardKind.Equipment: return Loc.Get("reward.equipment");
+                default: return Loc.Get("reward.boss_item");
             }
         }
 
@@ -22,12 +23,12 @@ namespace Gameplay.UI
         {
             switch (tier)
             {
-                case RewardTier.Gray: return "Xám";
-                case RewardTier.Green: return "Xanh lá";
-                case RewardTier.Blue: return "Xanh dương";
-                case RewardTier.Purple: return "Tím";
-                case RewardTier.Gold: return "Vàng";
-                default: return "Đỏ";
+                case RewardTier.Gray: return Loc.Get("tier.gray");
+                case RewardTier.Green: return Loc.Get("tier.green");
+                case RewardTier.Blue: return Loc.Get("tier.blue");
+                case RewardTier.Purple: return Loc.Get("tier.purple");
+                case RewardTier.Gold: return Loc.Get("tier.gold");
+                default: return Loc.Get("tier.red");
             }
         }
 
@@ -48,8 +49,8 @@ namespace Gameplay.UI
         public static string Describe(RewardKind kind, RewardTier tier, int amount)
         {
             return kind == RewardKind.Gold
-                ? $"+{amount} vàng"
-                : $"+{amount} {KindName(kind)} {TierName(tier)}";
+                ? Loc.Get("reward.gold_amount", amount)
+                : Loc.Get("reward.item_amount", amount, KindName(kind), TierName(tier));
         }
 
         public static Color ColorOf(RewardKind kind, RewardTier tier)

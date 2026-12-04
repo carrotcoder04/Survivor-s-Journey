@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -85,7 +86,7 @@ namespace Gameplay.UI
             button.GetComponent<Button>().onClick.AddListener(popup.Close);
             Text label = CreateText(button, "Label", font, 30, Color.white);
             Stretch(label.rectTransform);
-            label.text = "Nhận";
+            label.text = Loc.Get("reward.claim");
             return popup;
         }
 

@@ -38,7 +38,7 @@ namespace Network.Photon
         private void RefreshText()
         {
             if (loadingText != null)
-                loadingText.text = loadingMessage + new string('.', _dotCount);
+                loadingText.text = Localizations.Loc.GetOr("loading.title", loadingMessage) + new string('.', _dotCount);
         }
     }
 }

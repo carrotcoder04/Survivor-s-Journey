@@ -8,6 +8,7 @@ using Gameplay.UI;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.Shop
 {
@@ -82,10 +83,10 @@ namespace Gameplay.Shop
             }
 
             if (!await ItemDatabase.LoadAsync())
-                SetStatus("Không tải được dữ liệu vật phẩm.");
+                SetStatus(Loc.Get("common.item_data_failed"));
 
             if (!NetworkManager.GetFusionRules())
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
 
             Render();
         }
@@ -165,20 +166,20 @@ namespace Gameplay.Shop
             var first = SelectedDefinition();
             if (first != null && (definition.Type != first.Type || definition.Rarity != first.Rarity))
             {
-                SetStatus("Chỉ ghép được các trang bị cùng loại và cùng độ hiếm.");
+                SetStatus(Loc.Get("fusion.same_kind"));
                 return;
             }
 
             var tier = TierOf(definition.Rarity);
             if (tier == null)
             {
-                SetStatus("Độ hiếm này không ghép lên được nữa.");
+                SetStatus(Loc.Get("fusion.cannot_higher"));
                 return;
             }
 
             if (_selected.Count >= tier.Count)
             {
-                SetStatus($"Đã chọn đủ {tier.Count} trang bị.");
+                SetStatus(Loc.Get("fusion.selected_full", tier.Count));
                 return;
             }
 
@@ -201,7 +202,7 @@ namespace Gameplay.Shop
 
             if (!NetworkManager.Fuse(_selected.ToArray()))
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
@@ -211,7 +212,7 @@ namespace Gameplay.Shop
                 .Select(x => (x.Icon.rectTransform, x.Icon.sprite))
                 .ToList();
             _busy = true;
-            SetStatus("Đang ghép...");
+            SetStatus(Loc.Get("fusion.fusing"));
             Render();
         }
 
@@ -226,20 +227,20 @@ namespace Gameplay.Shop
             _selected.Clear();
             if (!result.Success)
             {
-                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Ghép thất bại.");
+                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("fusion.failed"));
             }
             else if (result.Fused)
             {
                 var item = ItemDatabase.Get(result.ResultTemplateId);
-                SetStatus($"Ghép thành công! Nhận được {(item != null ? item.GetName() : $"#{result.ResultTemplateId}")}.");
+                SetStatus(Loc.Get("fusion.success", item != null ? item.GetName() : $"#{result.ResultTemplateId}"));
                 var color = item != null ? ItemDisplay.RarityColor(item.Rarity) : Color.white;
                 UiFx.Fuse(icons, true, item != null ? item.Icon : null, color);
             }
             else
             {
-                SetStatus("Ghép thất bại, mất một trang bị.");
+                SetStatus(Loc.Get("fusion.failed_lost"));
                 UiFx.Fuse(icons, false, null, Color.white,
-                    () => UiFx.FloatText(statusText.rectTransform, "Thất bại", new Color(1f, 0.35f, 0.3f), statusText.font));
+                    () => UiFx.FloatText(statusText.rectTransform, Loc.Get("common.failed"), new Color(1f, 0.35f, 0.3f), statusText.font));
             }
 
             Render();
@@ -285,20 +286,20 @@ namespace Gameplay.Shop
         private string Info(ItemDefinition first, FusionTierInfo tier)
         {
             if (first == null)
-                return "Chọn các trang bị cùng loại, cùng độ hiếm trong túi để ghép lên độ hiếm cao hơn.";
+                return Loc.Get("fusion.help");
 
             if (tier == null)
-                return $"{ItemDisplay.RarityName(first.Rarity)} là độ hiếm cao nhất có thể ghép.";
+                return Loc.Get("fusion.max_rarity", ItemDisplay.RarityName(first.Rarity));
 
             var results = Results(first);
             var lines = $"{tier.Count} {ItemDisplay.TypeName(first.Type)} {ItemDisplay.RarityName(first.Rarity)} → "
                         + $"1 {ItemDisplay.TypeName(first.Type)} {ItemDisplay.RarityName(first.Rarity + 1)}\n"
-                        + $"Chi phí: {ItemDisplay.Price(tier.Cost, tier.Currency)}\n"
-                        + $"Tỉ lệ thành công: {tier.SuccessRate * 100f:0.#}%"
-                        + (tier.SuccessRate < 1f ? " (thất bại mất 1 trang bị)" : string.Empty) + "\n";
+                        + Loc.Get("common.cost_value", ItemDisplay.Price(tier.Cost, tier.Currency)) + "\n"
+                        + Loc.Get("common.success_rate", (tier.SuccessRate * 100f).ToString("0.#"))
+                        + (tier.SuccessRate < 1f ? Loc.Get("fusion.lose_note") : string.Empty) + "\n";
             return results.Count == 0
-                ? lines + "Chưa có trang bị độ hiếm cao hơn cho loại này."
-                : lines + "Có thể nhận: " + string.Join(", ", results.Select(x => x.GetName()));
+                ? lines + Loc.Get("fusion.no_higher")
+                : lines + Loc.Get("fusion.can_get", string.Join(", ", results.Select(x => x.GetName())));
         }
 
         private void RefreshCurrency()

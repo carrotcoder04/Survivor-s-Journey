@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -85,9 +86,9 @@ namespace Gameplay.UI
             bool local = player.Object.HasInputAuthority;
             row.Player = player;
             row.Root.GetComponent<Image>().color = local ? LocalRowColor : new Color(0f, 0f, 0f, 0f);
-            string name = ResolveName(player) + (local ? " (Bạn)" : string.Empty);
+            string name = local ? Loc.Get("common.you_suffix", ResolveName(player)) : ResolveName(player);
             if (player.IsDisconnected)
-                name += " (mất kết nối)";
+                name = Loc.Get("common.name_disconnected", name);
             row.Name.text = mvp ? $"<color=#{ColorUtility.ToHtmlStringRGB(MvpColor)}>★ MVP</color>  {name}" : name;
             row.Damage.text = player.DamageDealt.ToString("N0");
             row.Healing.text = player.HealingDone.ToString("N0");
@@ -98,7 +99,7 @@ namespace Gameplay.UI
             bool canPraise = !local && _praised == null && director != null;
             row.PraiseButton.gameObject.SetActive(!local);
             row.PraiseButton.interactable = canPraise;
-            row.PraiseLabel.text = _praised == player ? "Đã khen" : "Khen";
+            row.PraiseLabel.text = Loc.Get(_praised == player ? "match.praised" : "match.praise");
         }
 
         private void Praise(Row row)
@@ -116,14 +117,14 @@ namespace Gameplay.UI
         {
             LobbyManager lobby = FusionLauncher.Active != null ? FusionLauncher.Active.LobbyManager : null;
             if (lobby == null || lobby.Object == null || !lobby.Object.IsValid)
-                return "Người chơi";
+                return Loc.Get("common.player");
 
             int slot = lobby.FindSlotByCharacterId(player.ServerCharacterId);
             if (slot < 0)
                 slot = lobby.FindSlot(player.Object.InputAuthority);
             return lobby.TryGetPlayer(slot, out LobbyPlayerData data)
                 ? data.NickName.ToString().Replace("<", string.Empty).Replace(">", string.Empty)
-                : "Người chơi";
+                : Loc.Get("common.player");
         }
 
         // ---------------------------------------------------------------- build
@@ -133,7 +134,11 @@ namespace Gameplay.UI
             var header = new GameObject("Header", typeof(RectTransform)).GetComponent<RectTransform>();
             header.SetParent(root, false);
             PlaceRow(header, 8f, HeaderHeight);
-            string[] titles = { "Người chơi", "Sát thương", "Hồi máu", "Hạ quái", "Khen" };
+            string[] titles =
+            {
+                Loc.Get("common.player"), Loc.Get("match.damage"), Loc.Get("match.healing"), Loc.Get("match.kills"),
+                Loc.Get("match.praise")
+            };
             for (int column = 0; column < titles.Length; column++)
             {
                 Text title = Cell(header, column, 22, FontStyle.Bold, HeaderColor);

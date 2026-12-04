@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -36,7 +37,7 @@ namespace Network.Photon
                 avatarImage.gameObject.SetActive(avatar != null);
             }
             if (playerNameText != null)
-                playerNameText.text = string.IsNullOrWhiteSpace(playerName) ? "Người chơi" : playerName;
+                playerNameText.text = string.IsNullOrWhiteSpace(playerName) ? Loc.Get("common.player") : playerName;
             if (playerRoot != null)
                 playerRoot.SetActive(true);
         }

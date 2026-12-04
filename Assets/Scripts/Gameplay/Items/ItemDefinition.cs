@@ -4,6 +4,7 @@ using Data.Models;
 using Services;
 using Sirenix.OdinInspector;
 using UnityEngine;
+using Localizations;
 
 namespace Gameplay.Items
 {
@@ -39,20 +40,20 @@ namespace Gameplay.Items
         /// <summary>Các chỉ số khác 0, theo thứ tự khai báo.</summary>
         public IEnumerable<(string Name, float Value, bool Percent)> NonZero()
         {
-            if (maxHealth != 0) yield return ("Máu", maxHealth, false);
-            if (maxMana != 0) yield return ("Mana", maxMana, false);
-            if (attack != 0) yield return ("Tấn công", attack, false);
-            if (defense != 0) yield return ("Phòng thủ", defense, false);
-            if (critRate != 0) yield return ("Tỉ lệ chí mạng", critRate, true);
-            if (critDamage != 0) yield return ("Sát thương chí mạng", critDamage, true);
-            if (attackSpeed != 0) yield return ("Tốc đánh", attackSpeed, false);
-            if (moveSpeed != 0) yield return ("Tốc chạy", moveSpeed, false);
-            if (cooldownReduction != 0) yield return ("Giảm hồi chiêu", cooldownReduction, true);
-            if (skillDamage != 0) yield return ("Sát thương kỹ năng", skillDamage, true);
-            if (healthRegen != 0) yield return ("Hồi máu/giây", healthRegen, false);
-            if (manaRegen != 0) yield return ("Hồi mana/giây", manaRegen, false);
-            if (lifeSteal != 0) yield return ("Hút máu", lifeSteal, true);
-            if (dodgeRate != 0) yield return ("Né tránh", dodgeRate, true);
+            if (maxHealth != 0) yield return (Loc.Get("stat.health"), maxHealth, false);
+            if (maxMana != 0) yield return (Loc.Get("stat.mana"), maxMana, false);
+            if (attack != 0) yield return (Loc.Get("stat.attack"), attack, false);
+            if (defense != 0) yield return (Loc.Get("stat.defense"), defense, false);
+            if (critRate != 0) yield return (Loc.Get("stat.crit_rate"), critRate, true);
+            if (critDamage != 0) yield return (Loc.Get("stat.crit_damage"), critDamage, true);
+            if (attackSpeed != 0) yield return (Loc.Get("stat.attack_speed"), attackSpeed, false);
+            if (moveSpeed != 0) yield return (Loc.Get("stat.move_speed"), moveSpeed, false);
+            if (cooldownReduction != 0) yield return (Loc.Get("stat.cooldown"), cooldownReduction, true);
+            if (skillDamage != 0) yield return (Loc.Get("stat.skill_damage"), skillDamage, true);
+            if (healthRegen != 0) yield return (Loc.Get("stat.health_regen"), healthRegen, false);
+            if (manaRegen != 0) yield return (Loc.Get("stat.mana_regen"), manaRegen, false);
+            if (lifeSteal != 0) yield return (Loc.Get("stat.life_steal"), lifeSteal, true);
+            if (dodgeRate != 0) yield return (Loc.Get("stat.dodge"), dodgeRate, true);
         }
     }
 

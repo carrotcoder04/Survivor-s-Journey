@@ -303,4 +303,612 @@ MonoBehaviour:
     <Value>k__BackingField: "Golden Chest"
   - <Key>k__BackingField: item.57.desc
     <Value>k__BackingField: "A legendary reward chest."
+  - <Key>k__BackingField: settings.language
+    <Value>k__BackingField: "Language"
+  - <Key>k__BackingField: common.close
+    <Value>k__BackingField: "Close"
+  - <Key>k__BackingField: common.back
+    <Value>k__BackingField: "Back"
+  - <Key>k__BackingField: common.no_items
+    <Value>k__BackingField: "No items yet"
+  - <Key>k__BackingField: npc.play
+    <Value>k__BackingField: "Play"
+  - <Key>k__BackingField: shop.title
+    <Value>k__BackingField: "Shop"
+  - <Key>k__BackingField: upgrade.title
+    <Value>k__BackingField: "Upgrade"
+  - <Key>k__BackingField: fusion.title
+    <Value>k__BackingField: "Fusion"
+  - <Key>k__BackingField: inventory.title
+    <Value>k__BackingField: "Bag"
+  - <Key>k__BackingField: warehouse.title
+    <Value>k__BackingField: "Warehouse"
+  - <Key>k__BackingField: warehouse.short
+    <Value>k__BackingField: "Storage"
+  - <Key>k__BackingField: home.hint
+    <Value>k__BackingField: "WASD or tap to move \u00B7 E/Space to interact"
+  - <Key>k__BackingField: lobby.title
+    <Value>k__BackingField: "Lobby"
+  - <Key>k__BackingField: lobby.empty
+    <Value>k__BackingField: "No open rooms yet"
+  - <Key>k__BackingField: lobby.refresh
+    <Value>k__BackingField: "Refresh"
+  - <Key>k__BackingField: lobby.quick_match
+    <Value>k__BackingField: "Quick match"
+  - <Key>k__BackingField: lobby.create
+    <Value>k__BackingField: "Create room"
+  - <Key>k__BackingField: lobby.code_placeholder
+    <Value>k__BackingField: "Room code (6 digits)"
+  - <Key>k__BackingField: lobby.join
+    <Value>k__BackingField: "Join room"
+  - <Key>k__BackingField: lobby.join_short
+    <Value>k__BackingField: "Join"
+  - <Key>k__BackingField: shop.tab_all
+    <Value>k__BackingField: "All"
+  - <Key>k__BackingField: shop.buy
+    <Value>k__BackingField: "Buy"
+  - <Key>k__BackingField: inv.sell_quantity
+    <Value>k__BackingField: "Sell quantity"
+  - <Key>k__BackingField: inv.equip
+    <Value>k__BackingField: "Equip"
+  - <Key>k__BackingField: inv.sell
+    <Value>k__BackingField: "Sell"
+  - <Key>k__BackingField: fusion.clear
+    <Value>k__BackingField: "Clear"
+  - <Key>k__BackingField: fusion.fuse
+    <Value>k__BackingField: "Fuse"
+  - <Key>k__BackingField: wh.store
+    <Value>k__BackingField: "Store"
+  - <Key>k__BackingField: wh.take
+    <Value>k__BackingField: "Take to bag"
+  - <Key>k__BackingField: wh.expand
+    <Value>k__BackingField: "Expand"
+  - <Key>k__BackingField: room.start
+    <Value>k__BackingField: "START"
+  - <Key>k__BackingField: room.leave
+    <Value>k__BackingField: "Leave room"
+  - <Key>k__BackingField: room.ready
+    <Value>k__BackingField: "READY"
+  - <Key>k__BackingField: room.not_ready
+    <Value>k__BackingField: "NOT READY"
+  - <Key>k__BackingField: room.cancel_ready
+    <Value>k__BackingField: "CANCEL READY"
+  - <Key>k__BackingField: hud.auto
+    <Value>k__BackingField: "AUTO"
+  - <Key>k__BackingField: hud.core
+    <Value>k__BackingField: "CORE"
+  - <Key>k__BackingField: hud.attack
+    <Value>k__BackingField: "ATTACK"
+  - <Key>k__BackingField: hud.skill
+    <Value>k__BackingField: "Skill"
+  - <Key>k__BackingField: loading.title
+    <Value>k__BackingField: "LOADING"
+  - <Key>k__BackingField: common.not_connected
+    <Value>k__BackingField: "Not connected to the server."
+  - <Key>k__BackingField: common.item_data_failed
+    <Value>k__BackingField: "Could not load item data."
+  - <Key>k__BackingField: common.processing
+    <Value>k__BackingField: "Processing..."
+  - <Key>k__BackingField: common.action_failed
+    <Value>k__BackingField: "Action failed."
+  - <Key>k__BackingField: common.failed
+    <Value>k__BackingField: "Failed"
+  - <Key>k__BackingField: common.player
+    <Value>k__BackingField: "Player"
+  - <Key>k__BackingField: common.level
+    <Value>k__BackingField: "Level {0}"
+  - <Key>k__BackingField: common.you
+    <Value>k__BackingField: "You"
+  - <Key>k__BackingField: common.you_suffix
+    <Value>k__BackingField: "{0} (You)"
+  - <Key>k__BackingField: common.name_disconnected
+    <Value>k__BackingField: "{0} (disconnected)"
+  - <Key>k__BackingField: common.send
+    <Value>k__BackingField: "Send"
+  - <Key>k__BackingField: common.type_message
+    <Value>k__BackingField: "Type a message..."
+  - <Key>k__BackingField: common.not_enough
+    <Value>k__BackingField: "not enough"
+  - <Key>k__BackingField: common.cost
+    <Value>k__BackingField: "Cost"
+  - <Key>k__BackingField: common.cost_value
+    <Value>k__BackingField: "Cost: {0}"
+  - <Key>k__BackingField: common.success_rate
+    <Value>k__BackingField: "Success rate: {0}%"
+  - <Key>k__BackingField: currency.gold
+    <Value>k__BackingField: "Gold"
+  - <Key>k__BackingField: currency.gem
+    <Value>k__BackingField: "Diamond"
+  - <Key>k__BackingField: home.leaderboard
+    <Value>k__BackingField: "Ranking"
+  - <Key>k__BackingField: home.friends
+    <Value>k__BackingField: "Friends"
+  - <Key>k__BackingField: home.chat
+    <Value>k__BackingField: "Chat"
+  - <Key>k__BackingField: home.invite
+    <Value>k__BackingField: "Invite"
+  - <Key>k__BackingField: home.match_lost
+    <Value>k__BackingField: "Lost connection to the match."
+  - <Key>k__BackingField: lobby.finding
+    <Value>k__BackingField: "Finding a room..."
+  - <Key>k__BackingField: lobby.creating
+    <Value>k__BackingField: "Creating a room..."
+  - <Key>k__BackingField: lobby.invalid_code
+    <Value>k__BackingField: "The room code must be exactly 6 digits."
+  - <Key>k__BackingField: lobby.joining_code
+    <Value>k__BackingField: "Joining room {0}..."
+  - <Key>k__BackingField: lobby.busy
+    <Value>k__BackingField: "Still processing the previous request, please wait."
+  - <Key>k__BackingField: lobby.join_failed
+    <Value>k__BackingField: "Could not join the room."
+  - <Key>k__BackingField: lobby.rejoining_auto
+    <Value>k__BackingField: "Lost connection to the match, rejoining..."
+  - <Key>k__BackingField: lobby.rejoining
+    <Value>k__BackingField: "Rejoining the match..."
+  - <Key>k__BackingField: lobby.rejoin_failed
+    <Value>k__BackingField: "Could not rejoin the match."
+  - <Key>k__BackingField: lobby.rejoining_code
+    <Value>k__BackingField: "Rejoining match {0}..."
+  - <Key>k__BackingField: lobby.left
+    <Value>k__BackingField: "You left the room."
+  - <Key>k__BackingField: lobby.waiting_host_start
+    <Value>k__BackingField: "Room {0}: waiting for the host to start..."
+  - <Key>k__BackingField: lobby.connect_room_failed
+    <Value>k__BackingField: "Could not connect to the room."
+  - <Key>k__BackingField: lobby.session_ended
+    <Value>k__BackingField: "The network session has ended."
+  - <Key>k__BackingField: room.list_item
+    <Value>k__BackingField: "#{0}   Host: {1}   {2}/{3}"
+  - <Key>k__BackingField: room.code
+    <Value>k__BackingField: "ROOM: {0}"
+  - <Key>k__BackingField: room.entering
+    <Value>k__BackingField: "Joining the room..."
+  - <Key>k__BackingField: room.starting
+    <Value>k__BackingField: "The match is about to start..."
+  - <Key>k__BackingField: room.waiting_players
+    <Value>k__BackingField: "WAITING FOR PLAYERS..."
+  - <Key>k__BackingField: room.all_ready
+    <Value>k__BackingField: "EVERYONE IS READY - PRESS START"
+  - <Key>k__BackingField: room.waiting_ready
+    <Value>k__BackingField: "WAITING FOR EVERYONE TO BE READY..."
+  - <Key>k__BackingField: room.waiting_host
+    <Value>k__BackingField: "WAITING FOR THE HOST..."
+  - <Key>k__BackingField: room.press_ready
+    <Value>k__BackingField: "PRESS READY TO CONTINUE"
+  - <Key>k__BackingField: room.blocker.not_in_lobby
+    <Value>k__BackingField: "You are no longer in the room."
+  - <Key>k__BackingField: room.blocker.not_leader
+    <Value>k__BackingField: "Only the host can start the match."
+  - <Key>k__BackingField: room.blocker.not_enough
+    <Value>k__BackingField: "Not enough players to start."
+  - <Key>k__BackingField: room.blocker.not_ready
+    <Value>k__BackingField: "Not every player is ready."
+  - <Key>k__BackingField: room.blocker.started
+    <Value>k__BackingField: "The match has already started."
+  - <Key>k__BackingField: shop.loading
+    <Value>k__BackingField: "Loading the shop..."
+  - <Key>k__BackingField: shop.pick_item
+    <Value>k__BackingField: "Select an item"
+  - <Key>k__BackingField: shop.total
+    <Value>k__BackingField: "Total:"
+  - <Key>k__BackingField: shop.buying
+    <Value>k__BackingField: "Buying..."
+  - <Key>k__BackingField: shop.buy_ok
+    <Value>k__BackingField: "Purchase successful."
+  - <Key>k__BackingField: shop.buy_failed
+    <Value>k__BackingField: "Purchase failed."
+  - <Key>k__BackingField: shop.remaining
+    <Value>k__BackingField: "{0}/{1} left"
+  - <Key>k__BackingField: shop.remaining_today
+    <Value>k__BackingField: "{0}/{1} left today"
+  - <Key>k__BackingField: shop.sold_out
+    <Value>k__BackingField: "Sold out"
+  - <Key>k__BackingField: shop.sold_out_today
+    <Value>k__BackingField: "Sold out for today"
+  - <Key>k__BackingField: wh.pick_item
+    <Value>k__BackingField: "Select an item to move"
+  - <Key>k__BackingField: wh.expand_cost
+    <Value>k__BackingField: "Expand (+{0} slots: {1})"
+  - <Key>k__BackingField: wh.max
+    <Value>k__BackingField: "Warehouse is at max size"
+  - <Key>k__BackingField: wh.bag_full
+    <Value>k__BackingField: "Your bag is full."
+  - <Key>k__BackingField: wh.full
+    <Value>k__BackingField: "The warehouse is full, expand it first."
+  - <Key>k__BackingField: wh.moved
+    <Value>k__BackingField: "Moved."
+  - <Key>k__BackingField: wh.expanded
+    <Value>k__BackingField: "Warehouse expanded."
+  - <Key>k__BackingField: fusion.same_kind
+    <Value>k__BackingField: "Only equipment of the same type and rarity can be fused."
+  - <Key>k__BackingField: fusion.cannot_higher
+    <Value>k__BackingField: "This rarity cannot be fused any higher."
+  - <Key>k__BackingField: fusion.selected_full
+    <Value>k__BackingField: "{0} items selected."
+  - <Key>k__BackingField: fusion.fusing
+    <Value>k__BackingField: "Fusing..."
+  - <Key>k__BackingField: fusion.failed
+    <Value>k__BackingField: "Fusion failed."
+  - <Key>k__BackingField: fusion.success
+    <Value>k__BackingField: "Fusion succeeded! You got {0}."
+  - <Key>k__BackingField: fusion.failed_lost
+    <Value>k__BackingField: "Fusion failed, one item was lost."
+  - <Key>k__BackingField: fusion.help
+    <Value>k__BackingField: "Select equipment of the same type and rarity from your bag to fuse it into a higher rarity."
+  - <Key>k__BackingField: fusion.max_rarity
+    <Value>k__BackingField: "{0} is the highest rarity that can be fused."
+  - <Key>k__BackingField: fusion.lose_note
+    <Value>k__BackingField: " (a failure loses 1 item)"
+  - <Key>k__BackingField: fusion.no_higher
+    <Value>k__BackingField: "There is no higher-rarity equipment of this type yet."
+  - <Key>k__BackingField: fusion.can_get
+    <Value>k__BackingField: "Possible results: {0}"
+  - <Key>k__BackingField: inv.character_stats
+    <Value>k__BackingField: "Character stats"
+  - <Key>k__BackingField: inv.tap_hint
+    <Value>k__BackingField: "Tap an item to see its details, tap it again to go back."
+  - <Key>k__BackingField: inv.open_chest
+    <Value>k__BackingField: "Open chest"
+  - <Key>k__BackingField: inv.unequip
+    <Value>k__BackingField: "Unequip"
+  - <Key>k__BackingField: inv.equipped
+    <Value>k__BackingField: "Equipped."
+  - <Key>k__BackingField: inv.unequipped
+    <Value>k__BackingField: "Unequipped."
+  - <Key>k__BackingField: inv.sold
+    <Value>k__BackingField: "Sold."
+  - <Key>k__BackingField: inv.opened
+    <Value>k__BackingField: "Opened {0} chests."
+  - <Key>k__BackingField: inv.open_many
+    <Value>k__BackingField: "Opened {0} x {1}"
+  - <Key>k__BackingField: inv.sell_price
+    <Value>k__BackingField: "Sell price: {0} each"
+  - <Key>k__BackingField: upg.equipped
+    <Value>k__BackingField: "Equipped"
+  - <Key>k__BackingField: upg.pick
+    <Value>k__BackingField: "Select an equipment item"
+  - <Key>k__BackingField: upg.help
+    <Value>k__BackingField: "Upgrading costs Enhancement Stones and gold. Each level raises the item's base stats. A failure uses up the materials and, at higher levels, may drop a level; items never break."
+  - <Key>k__BackingField: upg.loading_rules
+    <Value>k__BackingField: "Loading upgrade rules..."
+  - <Key>k__BackingField: upg.max
+    <Value>k__BackingField: "Reached the max level +{0}."
+  - <Key>k__BackingField: upg.stone
+    <Value>k__BackingField: "Enhancement Stone"
+  - <Key>k__BackingField: upg.fail_drop
+    <Value>k__BackingField: "On failure: lose the materials and gold, and drop to +{0}."
+  - <Key>k__BackingField: upg.fail_keep
+    <Value>k__BackingField: "On failure: lose the materials and gold, the level stays."
+  - <Key>k__BackingField: upg.upgrading
+    <Value>k__BackingField: "Upgrading..."
+  - <Key>k__BackingField: upg.failed
+    <Value>k__BackingField: "Upgrade failed."
+  - <Key>k__BackingField: upg.success
+    <Value>k__BackingField: "Upgrade succeeded! The item is now +{0}."
+  - <Key>k__BackingField: upg.failed_level
+    <Value>k__BackingField: "Upgrade failed, the item is now +{0}."
+  - <Key>k__BackingField: social.title
+    <Value>k__BackingField: "FRIENDS"
+  - <Key>k__BackingField: social.title_invite
+    <Value>k__BackingField: "INVITE FRIENDS"
+  - <Key>k__BackingField: social.min_chars
+    <Value>k__BackingField: "Enter at least 2 characters to search."
+  - <Key>k__BackingField: social.searching
+    <Value>k__BackingField: "Searching..."
+  - <Key>k__BackingField: social.no_results
+    <Value>k__BackingField: "No characters found."
+  - <Key>k__BackingField: social.request_sent
+    <Value>k__BackingField: "Friend request sent."
+  - <Key>k__BackingField: social.now_friends
+    <Value>k__BackingField: "You are now friends."
+  - <Key>k__BackingField: social.request_removed
+    <Value>k__BackingField: "Request removed."
+  - <Key>k__BackingField: social.unfriended
+    <Value>k__BackingField: "Friend removed."
+  - <Key>k__BackingField: social.invite_sent
+    <Value>k__BackingField: "Room invite sent."
+  - <Key>k__BackingField: social.invite_failed
+    <Value>k__BackingField: "Could not send the invite."
+  - <Key>k__BackingField: social.friend_count
+    <Value>k__BackingField: "Friends: {0}"
+  - <Key>k__BackingField: social.search_results
+    <Value>k__BackingField: "Search results"
+  - <Key>k__BackingField: social.added
+    <Value>k__BackingField: "Added"
+  - <Key>k__BackingField: social.add
+    <Value>k__BackingField: "Add friend"
+  - <Key>k__BackingField: social.incoming
+    <Value>k__BackingField: "Friend requests ({0})"
+  - <Key>k__BackingField: social.accept
+    <Value>k__BackingField: "Accept"
+  - <Key>k__BackingField: social.decline
+    <Value>k__BackingField: "Decline"
+  - <Key>k__BackingField: social.friends_header
+    <Value>k__BackingField: "Friends ({0})"
+  - <Key>k__BackingField: social.no_friends
+    <Value>k__BackingField: "No friends yet. Search by name above to add some."
+  - <Key>k__BackingField: social.message
+    <Value>k__BackingField: "Message"
+  - <Key>k__BackingField: social.remove
+    <Value>k__BackingField: "Unfriend"
+  - <Key>k__BackingField: social.outgoing
+    <Value>k__BackingField: "Sent requests ({0})"
+  - <Key>k__BackingField: social.cancel_request
+    <Value>k__BackingField: "Cancel request"
+  - <Key>k__BackingField: social.invite_footer
+    <Value>k__BackingField: "Invite online friends to your waiting room"
+  - <Key>k__BackingField: social.online_friends
+    <Value>k__BackingField: "Online friends"
+  - <Key>k__BackingField: social.invited
+    <Value>k__BackingField: "Invited"
+  - <Key>k__BackingField: social.invite
+    <Value>k__BackingField: "Invite"
+  - <Key>k__BackingField: social.sending_invite
+    <Value>k__BackingField: "Sending the invite..."
+  - <Key>k__BackingField: social.no_online
+    <Value>k__BackingField: "No friends are online."
+  - <Key>k__BackingField: social.in_room
+    <Value>k__BackingField: "In a room"
+  - <Key>k__BackingField: social.search_placeholder
+    <Value>k__BackingField: "Enter a character name..."
+  - <Key>k__BackingField: social.search
+    <Value>k__BackingField: "Search"
+  - <Key>k__BackingField: toast.dismiss
+    <Value>k__BackingField: "Dismiss"
+  - <Key>k__BackingField: toast.invite
+    <Value>k__BackingField: "<b>{0}</b> invited you to room <b>{1}</b>"
+  - <Key>k__BackingField: toast.rejoin
+    <Value>k__BackingField: "The match in room <b>{0}</b> is still running"
+  - <Key>k__BackingField: lb.title
+    <Value>k__BackingField: "LEADERBOARD"
+  - <Key>k__BackingField: lb.loading
+    <Value>k__BackingField: "Loading the leaderboard..."
+  - <Key>k__BackingField: lb.no_friends
+    <Value>k__BackingField: "No friends to rank yet."
+  - <Key>k__BackingField: lb.empty
+    <Value>k__BackingField: "Nobody is on the leaderboard yet."
+  - <Key>k__BackingField: lb.no_others
+    <Value>k__BackingField: "Nobody else is on the board yet."
+  - <Key>k__BackingField: lb.unranked
+    <Value>k__BackingField: "Unranked"
+  - <Key>k__BackingField: lb.all
+    <Value>k__BackingField: "Global"
+  - <Key>k__BackingField: lb.your_rank
+    <Value>k__BackingField: "Your rank"
+  - <Key>k__BackingField: chat.send_failed
+    <Value>k__BackingField: "Could not send the message."
+  - <Key>k__BackingField: chat.room_header
+    <Value>k__BackingField: "Room channel <b>{0}</b>: only players in the room see it"
+  - <Key>k__BackingField: chat.no_room_header
+    <Value>k__BackingField: "You are not in a room. Join a waiting room to chat with everyone in it."
+  - <Key>k__BackingField: chat.private_with
+    <Value>k__BackingField: "Private chat with <b>{0}</b>"
+  - <Key>k__BackingField: chat.private_header
+    <Value>k__BackingField: "Private messages with friends"
+  - <Key>k__BackingField: chat.world_header
+    <Value>k__BackingField: "World channel: everyone online sees it. Tap someone's message to message them privately."
+  - <Key>k__BackingField: chat.no_room
+    <Value>k__BackingField: "You are not in a room."
+  - <Key>k__BackingField: chat.pick_friend
+    <Value>k__BackingField: "Pick a friend from the list on the left."
+  - <Key>k__BackingField: chat.world
+    <Value>k__BackingField: "World"
+  - <Key>k__BackingField: chat.room
+    <Value>k__BackingField: "Room"
+  - <Key>k__BackingField: chat.private
+    <Value>k__BackingField: "Private"
+  - <Key>k__BackingField: chat.private_empty
+    <Value>k__BackingField: "Pick someone on the left, or press \"Message\" next to a friend in the Friends list."
+  - <Key>k__BackingField: match.praised
+    <Value>k__BackingField: "Praised"
+  - <Key>k__BackingField: match.praise
+    <Value>k__BackingField: "Praise"
+  - <Key>k__BackingField: match.damage
+    <Value>k__BackingField: "Damage"
+  - <Key>k__BackingField: match.healing
+    <Value>k__BackingField: "Healing"
+  - <Key>k__BackingField: match.kills
+    <Value>k__BackingField: "Kills"
+  - <Key>k__BackingField: match.end_victory
+    <Value>k__BackingField: "Match over: VICTORY."
+  - <Key>k__BackingField: match.end_defeat
+    <Value>k__BackingField: "Match over: DEFEAT."
+  - <Key>k__BackingField: passive.choose_left
+    <Value>k__BackingField: "Choose a passive ({0} picks left)"
+  - <Key>k__BackingField: passive.choose
+    <Value>k__BackingField: "Choose a passive"
+  - <Key>k__BackingField: passive.level
+    <Value>k__BackingField: "Level {0}/{1}"
+  - <Key>k__BackingField: reward.none
+    <Value>k__BackingField: "No rewards received."
+  - <Key>k__BackingField: reward.hint
+    <Value>k__BackingField: "Rewards are added to your bag when you return to the lobby."
+  - <Key>k__BackingField: reward.claim
+    <Value>k__BackingField: "Claim"
+  - <Key>k__BackingField: reward.gold_amount
+    <Value>k__BackingField: "+{0} gold"
+  - <Key>k__BackingField: reward.item_amount
+    <Value>k__BackingField: "+{0} {2} {1}"
+  - <Key>k__BackingField: reward.fragment
+    <Value>k__BackingField: "Fragment"
+  - <Key>k__BackingField: reward.rare_fragment
+    <Value>k__BackingField: "Rare Fragment"
+  - <Key>k__BackingField: reward.equipment
+    <Value>k__BackingField: "Equipment"
+  - <Key>k__BackingField: reward.boss_item
+    <Value>k__BackingField: "Boss item"
+  - <Key>k__BackingField: tier.gray
+    <Value>k__BackingField: "Gray"
+  - <Key>k__BackingField: tier.green
+    <Value>k__BackingField: "Green"
+  - <Key>k__BackingField: tier.blue
+    <Value>k__BackingField: "Blue"
+  - <Key>k__BackingField: tier.purple
+    <Value>k__BackingField: "Purple"
+  - <Key>k__BackingField: tier.gold
+    <Value>k__BackingField: "Gold"
+  - <Key>k__BackingField: tier.red
+    <Value>k__BackingField: "Red"
+  - <Key>k__BackingField: stats.title
+    <Value>k__BackingField: "Match stats"
+  - <Key>k__BackingField: stats.passives
+    <Value>k__BackingField: "Chosen passives"
+  - <Key>k__BackingField: stats.no_passives
+    <Value>k__BackingField: "No passives yet. Level up to choose one."
+  - <Key>k__BackingField: stats.header
+    <Value>k__BackingField: "Stats"
+  - <Key>k__BackingField: stat.max_health
+    <Value>k__BackingField: "Max HP"
+  - <Key>k__BackingField: stat.max_mana
+    <Value>k__BackingField: "Max mana"
+  - <Key>k__BackingField: stat.health
+    <Value>k__BackingField: "HP"
+  - <Key>k__BackingField: stat.mana
+    <Value>k__BackingField: "Mana"
+  - <Key>k__BackingField: stat.attack
+    <Value>k__BackingField: "Attack"
+  - <Key>k__BackingField: stat.defense
+    <Value>k__BackingField: "Defense"
+  - <Key>k__BackingField: stat.crit_rate
+    <Value>k__BackingField: "Crit rate"
+  - <Key>k__BackingField: stat.crit_damage
+    <Value>k__BackingField: "Crit damage"
+  - <Key>k__BackingField: stat.attack_speed
+    <Value>k__BackingField: "Attack speed"
+  - <Key>k__BackingField: stat.move_speed
+    <Value>k__BackingField: "Move speed"
+  - <Key>k__BackingField: stat.cooldown
+    <Value>k__BackingField: "Cooldown reduction"
+  - <Key>k__BackingField: stat.skill_damage
+    <Value>k__BackingField: "Skill damage"
+  - <Key>k__BackingField: stat.health_regen
+    <Value>k__BackingField: "HP regen/s"
+  - <Key>k__BackingField: stat.mana_regen
+    <Value>k__BackingField: "Mana regen/s"
+  - <Key>k__BackingField: stat.life_steal
+    <Value>k__BackingField: "Life steal"
+  - <Key>k__BackingField: stat.dodge
+    <Value>k__BackingField: "Dodge"
+  - <Key>k__BackingField: stat.equipment_note
+    <Value>k__BackingField: "(in brackets: bonus from equipment)"
+  - <Key>k__BackingField: hud.waiting_server
+    <Value>k__BackingField: "Waiting for the server..."
+  - <Key>k__BackingField: hud.wave
+    <Value>k__BackingField: "WAVE {0}/{1}"
+  - <Key>k__BackingField: hud.wave_none
+    <Value>k__BackingField: "WAVE -"
+  - <Key>k__BackingField: hud.xp
+    <Value>k__BackingField: "XP {0}/{1}"
+  - <Key>k__BackingField: hud.xp_max
+    <Value>k__BackingField: "XP MAX"
+  - <Key>k__BackingField: hud.waiting_players
+    <Value>k__BackingField: "Waiting for players to join..."
+  - <Key>k__BackingField: hud.first_wave
+    <Value>k__BackingField: "Wave 1 starts in {0}s"
+  - <Key>k__BackingField: hud.next_wave
+    <Value>k__BackingField: "Wave {0} in {1}s"
+  - <Key>k__BackingField: hud.enemies_left
+    <Value>k__BackingField: "Enemies left: {0}"
+  - <Key>k__BackingField: hud.health
+    <Value>k__BackingField: "HP {0}/{1}"
+  - <Key>k__BackingField: hud.down_next_wave
+    <Value>k__BackingField: "DOWN - respawn next wave"
+  - <Key>k__BackingField: hud.down_timer
+    <Value>k__BackingField: "DOWN - respawn in {0}s"
+  - <Key>k__BackingField: hud.boss
+    <Value>k__BackingField: "BOSS: "
+  - <Key>k__BackingField: hud.miniboss
+    <Value>k__BackingField: "MINI BOSS: "
+  - <Key>k__BackingField: hud.elite
+    <Value>k__BackingField: "ELITE: "
+  - <Key>k__BackingField: hud.victory
+    <Value>k__BackingField: "VICTORY"
+  - <Key>k__BackingField: hud.defeat
+    <Value>k__BackingField: "DEFEAT"
+  - <Key>k__BackingField: hud.result_line
+    <Value>k__BackingField: "Wave {0}/{1}   \u00B7   Team level {2}"
+  - <Key>k__BackingField: hud.chests
+    <Value>k__BackingField: "Chests {0}"
+  - <Key>k__BackingField: hud.back_in
+    <Value>k__BackingField: "Back to the lobby in {0}s"
+  - <Key>k__BackingField: comms.ping_here
+    <Value>k__BackingField: "Ping my position"
+  - <Key>k__BackingField: comms.quick
+    <Value>k__BackingField: "Quick messages"
+  - <Key>k__BackingField: comms.slow_down
+    <Value>k__BackingField: "Slow down a little."
+  - <Key>k__BackingField: comms.pinged
+    <Value>k__BackingField: "{0} pinged: {1}"
+  - <Key>k__BackingField: comms.disconnected
+    <Value>k__BackingField: "{0} disconnected."
+  - <Key>k__BackingField: comms.rejoined
+    <Value>k__BackingField: "{0} rejoined the match."
+  - <Key>k__BackingField: comms.teammate
+    <Value>k__BackingField: "Teammate"
+  - <Key>k__BackingField: comms.danger
+    <Value>k__BackingField: "Danger!"
+  - <Key>k__BackingField: comms.help
+    <Value>k__BackingField: "Need help!"
+  - <Key>k__BackingField: comms.come
+    <Value>k__BackingField: "Come here!"
+  - <Key>k__BackingField: comms.quick.0
+    <Value>k__BackingField: "Regroup!"
+  - <Key>k__BackingField: comms.quick.1
+    <Value>k__BackingField: "Need help!"
+  - <Key>k__BackingField: comms.quick.2
+    <Value>k__BackingField: "Defend the core!"
+  - <Key>k__BackingField: comms.quick.3
+    <Value>k__BackingField: "Careful, strong enemy!"
+  - <Key>k__BackingField: comms.quick.4
+    <Value>k__BackingField: "Wait for me!"
+  - <Key>k__BackingField: comms.quick.5
+    <Value>k__BackingField: "Well done!"
+  - <Key>k__BackingField: comms.quick.6
+    <Value>k__BackingField: "I'm low on mana!"
+  - <Key>k__BackingField: comms.quick.7
+    <Value>k__BackingField: "Let's go!"
+  - <Key>k__BackingField: rarity.common
+    <Value>k__BackingField: "Common"
+  - <Key>k__BackingField: rarity.rare
+    <Value>k__BackingField: "Rare"
+  - <Key>k__BackingField: rarity.epic
+    <Value>k__BackingField: "Epic"
+  - <Key>k__BackingField: rarity.legendary
+    <Value>k__BackingField: "Legendary"
+  - <Key>k__BackingField: itemtype.consumable
+    <Value>k__BackingField: "Consumable"
+  - <Key>k__BackingField: itemtype.material
+    <Value>k__BackingField: "Material"
+  - <Key>k__BackingField: itemtype.weapon
+    <Value>k__BackingField: "Weapon"
+  - <Key>k__BackingField: itemtype.armor
+    <Value>k__BackingField: "Armor"
+  - <Key>k__BackingField: itemtype.accessory
+    <Value>k__BackingField: "Accessory"
+  - <Key>k__BackingField: itemtype.giftbox
+    <Value>k__BackingField: "Gift box"
+  - <Key>k__BackingField: item.required_level
+    <Value>k__BackingField: "Requires level {0}"
+  - <Key>k__BackingField: item.classes
+    <Value>k__BackingField: "Classes: "
+  - <Key>k__BackingField: net.server_left
+    <Value>k__BackingField: "The match server left the room."
+  - <Key>k__BackingField: net.session_error
+    <Value>k__BackingField: "The network session failed."
+  - <Key>k__BackingField: net.room_not_found
+    <Value>k__BackingField: "Room not found."
+  - <Key>k__BackingField: net.room_full
+    <Value>k__BackingField: "The room is full."
+  - <Key>k__BackingField: net.room_closed
+    <Value>k__BackingField: "The room is closed or the match has started."
+  - <Key>k__BackingField: net.timeout
+    <Value>k__BackingField: "The connection to the server timed out."
+  - <Key>k__BackingField: net.room_connect_failed
+    <Value>k__BackingField: "Could not connect to the room."
+  - <Key>k__BackingField: net.start_failed
+    <Value>k__BackingField: "Could not start the network session."
+  - <Key>k__BackingField: net.connect_failed_reason
+    <Value>k__BackingField: "Connection failed: {0}."
+  - <Key>k__BackingField: net.lobby_unavailable
+    <Value>k__BackingField: "The lobby is not available right now."
   <GId>k__BackingField: 0

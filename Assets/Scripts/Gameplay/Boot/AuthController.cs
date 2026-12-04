@@ -70,6 +70,7 @@ namespace Gameplay
         private bool passwordVisible;
         private bool isLoadingScene;
         private bool subscribed;
+        private bool languageSubscribed;
 
         private enum View
         {
@@ -101,6 +102,27 @@ namespace Gameplay
             var remember = PlayerPrefs.GetInt(RememberPrefsKey, 1) == 1;
             rememberToggle.isOn = remember;
             loginUsernameInput.text = remember ? PlayerPrefs.GetString(UsernamePrefsKey, string.Empty) : string.Empty;
+            ApplyPasswordVisible();
+            SetupLanguagePicker();
+        }
+
+        /// <summary>Nút "Ngôn ngữ" ở góc trên bên phải màn đăng nhập.</summary>
+        private void SetupLanguagePicker()
+        {
+            var canvas = statusText != null ? statusText.canvas : null;
+            if (canvas == null || GameServices == null)
+                return;
+
+            var root = (RectTransform)canvas.rootCanvas.transform;
+            var picker = Gameplay.UI.LanguagePicker.Create(root, statusText.font);
+            Gameplay.UI.LanguagePicker.CreateOpenButton(root, statusText.font, picker, new Vector2(-30f, -30f));
+            LanguageManager.OnLanguageChanged += HandleLanguageChanged;
+            languageSubscribed = true;
+        }
+
+        private void HandleLanguageChanged(Language language)
+        {
+            // Nhãn Hiện/Ẩn mật khẩu do code đặt, cần đặt lại theo ngôn ngữ mới.
             ApplyPasswordVisible();
         }
 
@@ -137,6 +159,12 @@ namespace Gameplay
 
         private void OnDestroy()
         {
+            if (languageSubscribed && GameServices != null)
+            {
+                LanguageManager.OnLanguageChanged -= HandleLanguageChanged;
+                languageSubscribed = false;
+            }
+
             if (!subscribed)
                 return;
 

@@ -139,7 +139,8 @@ namespace Localizations.Components
         {
             var language = ResolveLanguage();
             if (language == null) return string.Empty;
-            return language.GetText(Key, formatArgs ?? Args);
+            // Qua Loc để key thiếu ở ngôn ngữ hiện tại vẫn hiện bản tiếng Việt.
+            return Loc.Resolve(language, Key, formatArgs ?? Args);
         }
 
         protected virtual void Refresh()

@@ -6,6 +6,7 @@ using Network.Photon;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -73,7 +74,7 @@ namespace Gameplay.UI
 
             if (director == null || director.Object == null || !director.Object.IsValid)
             {
-                SetText(phaseText, "Đang chờ máy chủ...");
+                SetText(phaseText, Loc.Get("hud.waiting_server"));
                 return;
             }
 
@@ -84,26 +85,26 @@ namespace Gameplay.UI
 
         private void UpdateTopBar(MatchDirector director)
         {
-            SetText(waveText, director.WaveNumber > 0 ? $"ĐỢT {director.WaveNumber}/{director.WaveCount}" : "ĐỢT -");
-            SetText(teamLevelText, $"Cấp {director.TeamLevel}");
+            SetText(waveText, director.WaveNumber > 0 ? Loc.Get("hud.wave", director.WaveNumber, director.WaveCount) : Loc.Get("hud.wave_none"));
+            SetText(teamLevelText, Loc.Get("common.level", director.TeamLevel));
             int toNext = director.ExperienceToNext;
             if (experienceFill != null)
                 experienceFill.fillAmount = toNext > 0 ? Mathf.Clamp01((float)director.TeamExperience / toNext) : 1f;
-            SetText(experienceText, toNext > 0 ? $"KN {director.TeamExperience}/{toNext}" : "KN TỐI ĐA");
+            SetText(experienceText, toNext > 0 ? Loc.Get("hud.xp", director.TeamExperience, toNext) : Loc.Get("hud.xp_max"));
 
             switch (director.Phase)
             {
                 case MatchPhase.WaitingForPlayers:
-                    SetText(phaseText, "Đang chờ người chơi vào trận...");
+                    SetText(phaseText, Loc.Get("hud.waiting_players"));
                     break;
                 case MatchPhase.Countdown:
-                    SetText(phaseText, $"Đợt 1 bắt đầu sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
+                    SetText(phaseText, Loc.Get("hud.first_wave", Mathf.CeilToInt(director.PhaseSecondsRemaining)));
                     break;
                 case MatchPhase.Intermission:
-                    SetText(phaseText, $"Đợt {director.WaveNumber + 1} sau {Mathf.CeilToInt(director.PhaseSecondsRemaining)}s");
+                    SetText(phaseText, Loc.Get("hud.next_wave", director.WaveNumber + 1, Mathf.CeilToInt(director.PhaseSecondsRemaining)));
                     break;
                 case MatchPhase.WaveActive:
-                    SetText(phaseText, $"Quái còn lại: {director.EnemiesAlive + director.EnemiesLeftToSpawn}");
+                    SetText(phaseText, Loc.Get("hud.enemies_left", director.EnemiesAlive + director.EnemiesLeftToSpawn));
                     break;
                 default:
                     SetText(phaseText, string.Empty);
@@ -121,7 +122,7 @@ namespace Gameplay.UI
                 healthFill.fillAmount = vitals.HealthRatio;
             if (manaFill != null)
                 manaFill.fillAmount = vitals.ManaRatio;
-            SetText(healthText, vitals.IsDead ? DeadText(local) : $"Máu {Mathf.CeilToInt(vitals.CurrentHealth)}/{Mathf.CeilToInt(vitals.MaxHealth)}");
+            SetText(healthText, vitals.IsDead ? DeadText(local) : Loc.Get("hud.health", Mathf.CeilToInt(vitals.CurrentHealth), Mathf.CeilToInt(vitals.MaxHealth)));
             SetText(manaText, $"Mana {Mathf.FloorToInt(vitals.CurrentMana)}/{Mathf.CeilToInt(vitals.MaxMana)}");
         }
 
@@ -129,10 +130,10 @@ namespace Gameplay.UI
         {
             NetworkRunner runner = local.Runner;
             if (runner == null || !local.RespawnTimer.IsRunning)
-                return "ĐÃ GỤC - hồi sinh ở đợt sau";
+                return Loc.Get("hud.down_next_wave");
 
             float remaining = local.RespawnTimer.RemainingTime(runner) ?? 0f;
-            return $"ĐÃ GỤC - hồi sinh sau {Mathf.CeilToInt(remaining)}s";
+            return Loc.Get("hud.down_timer", Mathf.CeilToInt(remaining));
         }
 
         private void UpdateTarget()
@@ -153,9 +154,9 @@ namespace Gameplay.UI
         {
             switch (definition != null ? definition.Tier : EnemyTier.Normal)
             {
-                case EnemyTier.Boss: return "TRÙM: ";
-                case EnemyTier.MiniBoss: return "TIỂU TRÙM: ";
-                case EnemyTier.Elite: return "TINH ANH: ";
+                case EnemyTier.Boss: return Loc.Get("hud.boss");
+                case EnemyTier.MiniBoss: return Loc.Get("hud.miniboss");
+                case EnemyTier.Elite: return Loc.Get("hud.elite");
                 default: return string.Empty;
             }
         }
@@ -175,13 +176,12 @@ namespace Gameplay.UI
             _summaryView?.Show(director);
 
             bool victory = director.Phase == MatchPhase.Victory;
-            SetText(resultTitleText, victory ? "CHIẾN THẮNG" : "THẤT BẠI");
+            SetText(resultTitleText, Loc.Get(victory ? "hud.victory" : "hud.defeat"));
             _builder.Clear();
-            _builder.Append("Đợt ").Append(director.WavesCleared).Append('/').Append(director.WaveCount)
-                .Append("   ·   Cấp đội ").Append(director.TeamLevel);
+            _builder.Append(Loc.Get("hud.result_line", director.WavesCleared, director.WaveCount, director.TeamLevel));
             if (local != null)
-                _builder.Append("   ·   Rương ").Append(local.ChestsOpened);
-            _builder.Append("   ·   Về sảnh sau ").Append(Mathf.CeilToInt(director.ResultSecondsRemaining)).Append('s');
+                _builder.Append("   ·   ").Append(Loc.Get("hud.chests", local.ChestsOpened));
+            _builder.Append("   ·   ").Append(Loc.Get("hud.back_in", Mathf.CeilToInt(director.ResultSecondsRemaining)));
             SetText(resultBodyText, _builder.ToString());
 
             // Rewards as item slots (icon, name, amount) like the bag outside the match, win or lose.

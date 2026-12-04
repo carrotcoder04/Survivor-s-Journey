@@ -9,6 +9,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.Shop
 {
@@ -88,7 +89,7 @@ namespace Gameplay.Shop
             SetStatus(string.Empty);
             EnsureBagViews();
             if (!await ItemDatabase.LoadAsync())
-                SetStatus("Không tải được dữ liệu vật phẩm.");
+                SetStatus(Loc.Get("common.item_data_failed"));
 
             // Cần hệ số nâng cấp để hiện đúng chỉ số đồ +N.
             if (NetworkManager.UpgradeRules == null)
@@ -170,18 +171,18 @@ namespace Gameplay.Shop
             UpgradeGlow.Apply(detailIcon, detailIcon.enabled ? ItemDisplay.Level(item) : 0);
             ShowCharacterPreview(item == null);
             // Nothing selected: the detail area shows the character's full stat sheet.
-            detailName.text = item == null ? "Chỉ số nhân vật" : ItemDisplay.Name(definition, item);
+            detailName.text = item == null ? Loc.Get("inv.character_stats") : ItemDisplay.Name(definition, item);
             detailName.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
             detailInfo.text = item == null
                 ? CharacterStatsSummary.Build(NetworkManager.MyCharacter, NetworkManager.UpgradeRules)
-                  + "\n\nChạm một vật phẩm để xem chi tiết, chạm lần nữa để quay lại."
+                  + "\n\n" + Loc.Get("inv.tap_hint")
                 : definition != null ? ItemDisplay.Details(definition, Multiplier(item)) + SellLine(definition) : string.Empty;
 
             var equipped = item != null && item.Container == ContainerType.Equipped;
             // The same button opens a chest (the amount comes from the quantity field).
             var isChest = IsChest(definition);
             equipButton.gameObject.SetActive(definition != null && (definition.IsEquipment || isChest));
-            equipButtonLabel.text = isChest ? "Mở rương" : equipped ? "Tháo" : "Trang bị";
+            equipButtonLabel.text = Loc.Get(isChest ? "inv.open_chest" : equipped ? "inv.unequip" : "inv.equip");
             equipButton.interactable = !_busy;
 
             var canSell = item != null && !equipped && definition != null && definition.ExportedSellPrice > 0;
@@ -242,36 +243,36 @@ namespace Gameplay.Shop
         {
             if (!sent)
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
             _busy = true;
-            SetStatus("Đang xử lý...");
+            SetStatus(Loc.Get("common.processing"));
             ShowDetail(SelectedItem());
         }
 
         private void HandleInventoryResult(MessageTag tag, InventoryResult result)
         {
             if (tag == MessageTag.EquipItem || tag == MessageTag.UnequipItem)
-                Finish(result, tag == MessageTag.EquipItem ? "Đã trang bị." : "Đã tháo.");
+                Finish(result, Loc.Get(tag == MessageTag.EquipItem ? "inv.equipped" : "inv.unequipped"));
         }
 
         private void HandleShopResult(MessageTag tag, ShopResult result)
         {
             if (tag == MessageTag.SellItem)
-                Finish(result, "Bán thành công.");
+                Finish(result, Loc.Get("inv.sold"));
         }
 
         private void HandleOpenGiftBoxResult(OpenGiftBoxResult result)
         {
             var wasBusy = _busy;
-            Finish(result, $"Đã mở {result.Opened} rương.");
+            Finish(result, Loc.Get("inv.opened", result.Opened));
             if (!wasBusy || !result.Success)
                 return;
 
             var box = ItemDatabase.Get(result.BoxTemplateId);
-            var title = result.Opened > 1 ? $"Mở {result.Opened} {ItemDisplay.Name(box, null)}" : ItemDisplay.Name(box, null);
+            var title = result.Opened > 1 ? Loc.Get("inv.open_many", result.Opened, ItemDisplay.Name(box, null)) : ItemDisplay.Name(box, null);
             var rewards = (result.Rewards ?? Array.Empty<RewardItem>()).Select(x => ((int)x.TemplateId, x.Quantity)).ToList();
             var color = box != null ? ItemDisplay.RarityColor(box.Rarity) : Color.white;
             // The chest shakes and bursts open, then the rewards appear under the flash.
@@ -289,7 +290,7 @@ namespace Gameplay.Shop
             _busy = false;
             SetStatus(result.Success
                 ? success
-                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Thao tác thất bại.");
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("common.action_failed"));
             Render();
         }
 
@@ -328,16 +329,16 @@ namespace Gameplay.Shop
         private static string SellLine(ItemDefinition definition)
         {
             var price = definition.ExportedSellPrice;
-            return price > 0 ? $"\n\nGiá bán: {ItemDisplay.Price(price, CurrencyType.Gold)} / cái" : string.Empty;
+            return price > 0 ? "\n\n" + Loc.Get("inv.sell_price", ItemDisplay.Price(price, CurrencyType.Gold)) : string.Empty;
         }
 
         private static string EquipSlotName(EquipSlot slot)
         {
             switch (slot)
             {
-                case EquipSlot.Weapon: return "Vũ khí";
-                case EquipSlot.Armor: return "Giáp";
-                default: return "Phụ kiện";
+                case EquipSlot.Weapon: return Loc.Get("itemtype.weapon");
+                case EquipSlot.Armor: return Loc.Get("itemtype.armor");
+                default: return Loc.Get("itemtype.accessory");
             }
         }
     }

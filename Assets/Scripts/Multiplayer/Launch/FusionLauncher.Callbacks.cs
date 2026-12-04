@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Fusion;
 using Fusion.Sockets;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -155,7 +156,7 @@ namespace Network.Photon
             if (callbackRunner != _activeRunner)
                 return;
 
-            LastError = $"Kết nối thất bại: {reason}.";
+            LastError = Loc.Get("net.connect_failed_reason", reason);
             UnityEngine.Debug.LogError($"[Session] Connect failed to {remoteAddress}: {reason}.");
         }
 

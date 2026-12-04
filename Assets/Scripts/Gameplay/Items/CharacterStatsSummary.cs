@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using Data.Models;
 using Network.Messages;
+using Localizations;
 
 namespace Gameplay.Items
 {
@@ -33,22 +34,22 @@ namespace Gameplay.Items
 
             var stats = character.Stats ?? new CharacterStats();
             var builder = new StringBuilder();
-            builder.Append("Cấp ").Append(character.Level).AppendLine().AppendLine();
-            Line(builder, "Máu", stats.MaxHealth, bonus.maxHealth, false);
-            Line(builder, "Mana", stats.MaxMana, bonus.maxMana, false);
-            Line(builder, "Tấn công", stats.Attack, bonus.attack, false);
-            Line(builder, "Phòng thủ", stats.Defense, bonus.defense, false);
-            Line(builder, "Tỉ lệ chí mạng", stats.CritRate, bonus.critRate, true);
-            Line(builder, "Sát thương chí mạng", stats.CritDamage, bonus.critDamage, true);
-            Line(builder, "Tốc đánh", stats.AttackSpeed, bonus.attackSpeed, false);
-            Line(builder, "Tốc chạy", stats.MoveSpeed, bonus.moveSpeed, false);
-            Line(builder, "Giảm hồi chiêu", stats.CooldownReduction, bonus.cooldownReduction, true);
-            Line(builder, "Sát thương kỹ năng", stats.SkillDamage, bonus.skillDamage, true);
-            Line(builder, "Hồi máu/giây", stats.HealthRegen, bonus.healthRegen, false);
-            Line(builder, "Hồi mana/giây", stats.ManaRegen, bonus.manaRegen, false);
-            Line(builder, "Hút máu", stats.LifeSteal, bonus.lifeSteal, true);
-            Line(builder, "Né tránh", stats.DodgeRate, bonus.dodgeRate, true);
-            builder.AppendLine().Append("(trong ngoặc: phần cộng từ trang bị)");
+            builder.Append(Loc.Get("common.level", character.Level)).AppendLine().AppendLine();
+            Line(builder, Loc.Get("stat.health"), stats.MaxHealth, bonus.maxHealth, false);
+            Line(builder, Loc.Get("stat.mana"), stats.MaxMana, bonus.maxMana, false);
+            Line(builder, Loc.Get("stat.attack"), stats.Attack, bonus.attack, false);
+            Line(builder, Loc.Get("stat.defense"), stats.Defense, bonus.defense, false);
+            Line(builder, Loc.Get("stat.crit_rate"), stats.CritRate, bonus.critRate, true);
+            Line(builder, Loc.Get("stat.crit_damage"), stats.CritDamage, bonus.critDamage, true);
+            Line(builder, Loc.Get("stat.attack_speed"), stats.AttackSpeed, bonus.attackSpeed, false);
+            Line(builder, Loc.Get("stat.move_speed"), stats.MoveSpeed, bonus.moveSpeed, false);
+            Line(builder, Loc.Get("stat.cooldown"), stats.CooldownReduction, bonus.cooldownReduction, true);
+            Line(builder, Loc.Get("stat.skill_damage"), stats.SkillDamage, bonus.skillDamage, true);
+            Line(builder, Loc.Get("stat.health_regen"), stats.HealthRegen, bonus.healthRegen, false);
+            Line(builder, Loc.Get("stat.mana_regen"), stats.ManaRegen, bonus.manaRegen, false);
+            Line(builder, Loc.Get("stat.life_steal"), stats.LifeSteal, bonus.lifeSteal, true);
+            Line(builder, Loc.Get("stat.dodge"), stats.DodgeRate, bonus.dodgeRate, true);
+            builder.AppendLine().Append(Loc.Get("stat.equipment_note"));
             return builder.ToString();
         }
 

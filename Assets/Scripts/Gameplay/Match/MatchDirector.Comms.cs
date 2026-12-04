@@ -78,6 +78,14 @@ namespace Network.Photon
             "Đi thôi!"
         };
 
+        /// <summary>The quick-chat line in the player's language (key comms.quick.N, falls back to <see cref="QuickMessages"/>).</summary>
+        public static string QuickMessageText(int index)
+        {
+            if (index < 0 || index >= QuickMessages.Length)
+                return string.Empty;
+            return Localizations.Loc.GetOr("comms.quick." + index, QuickMessages[index]);
+        }
+
         /// <summary>Server rate limit: at most this many pings + lines per player in <see cref="CommsWindowSeconds"/>.</summary>
         public const int CommsPerWindow = 4;
         public const float CommsWindowSeconds = 4f;

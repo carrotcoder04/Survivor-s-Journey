@@ -44,8 +44,22 @@ namespace Localizations
                     texts.Add(new LocalizationEntry(key, row[1]));
                 }
 
+                // Giữ lại key có trong asset mà sheet chưa có (ví dụ key mới thêm trong code), để load sheet
+                // không xoá mất bản dịch. Muốn bỏ hẳn một key thì xoá trong asset.
+                var remoteKeys = new HashSet<string>(texts.Select(x => x.Key), StringComparer.Ordinal);
+                var kept = 0;
+                if (this.texts != null)
+                {
+                    foreach (var entry in this.texts)
+                    {
+                        if (entry == null || string.IsNullOrEmpty(entry.Key) || remoteKeys.Contains(entry.Key)) continue;
+                        texts.Add(entry);
+                        kept++;
+                    }
+                }
+
                 this.texts = texts;
-                Debug.Log($"Đã load xong {Name} từ remote ({texts.Count} key)");
+                Debug.Log($"Đã load xong {Name} từ remote ({texts.Count - kept} key từ sheet, giữ {kept} key chỉ có trong asset)");
             }
             catch (Exception e)
             {
@@ -88,6 +102,12 @@ namespace Localizations
             return textDict.TryGetValue(key, out var entry) ? entry : null;
         }
 
+        /// <summary>Có câu dịch cho <paramref name="key"/> hay không.</summary>
+        public bool Contains(string key) => Find(key) != null;
+
+        /// <summary>Toàn bộ câu dịch, theo thứ tự trong asset.</summary>
+        public IReadOnlyList<LocalizationEntry> Entries => texts ?? (IReadOnlyList<LocalizationEntry>)Array.Empty<LocalizationEntry>();
+
         public string GetText(string key)
         {
             var entry = Find(key);
@@ -103,6 +123,7 @@ namespace Localizations
         private void OnValidate()
         {
             textDict = null;
+            Loc.InvalidateCache();
             if (texts == null) return;
             for (int i = 0; i < texts.Count; i++)
             {

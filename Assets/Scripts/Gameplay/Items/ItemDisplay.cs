@@ -1,6 +1,7 @@
 using System.Text;
 using Data.Models;
 using UnityEngine;
+using Localizations;
 
 namespace Gameplay.Items
 {
@@ -22,10 +23,10 @@ namespace Gameplay.Items
         {
             switch (rarity)
             {
-                case ItemRarity.Rare: return "Hiếm";
-                case ItemRarity.Epic: return "Sử thi";
-                case ItemRarity.Legendary: return "Huyền thoại";
-                default: return "Thường";
+                case ItemRarity.Rare: return Loc.Get("rarity.rare");
+                case ItemRarity.Epic: return Loc.Get("rarity.epic");
+                case ItemRarity.Legendary: return Loc.Get("rarity.legendary");
+                default: return Loc.Get("rarity.common");
             }
         }
 
@@ -33,17 +34,17 @@ namespace Gameplay.Items
         {
             switch (type)
             {
-                case ItemType.Consumable: return "Tiêu hao";
-                case ItemType.Material: return "Nguyên liệu";
-                case ItemType.Weapon: return "Vũ khí";
-                case ItemType.Armor: return "Giáp";
-                case ItemType.Accessory: return "Phụ kiện";
-                case ItemType.GiftBox: return "Hộp quà";
+                case ItemType.Consumable: return Loc.Get("itemtype.consumable");
+                case ItemType.Material: return Loc.Get("itemtype.material");
+                case ItemType.Weapon: return Loc.Get("itemtype.weapon");
+                case ItemType.Armor: return Loc.Get("itemtype.armor");
+                case ItemType.Accessory: return Loc.Get("itemtype.accessory");
+                case ItemType.GiftBox: return Loc.Get("itemtype.giftbox");
                 default: return type.ToString();
             }
         }
 
-        public static string CurrencyName(CurrencyType currency) => currency == CurrencyType.Gem ? "Kim cương" : "Vàng";
+        public static string CurrencyName(CurrencyType currency) => Loc.Get(currency == CurrencyType.Gem ? "currency.gem" : "currency.gold");
 
         public static string Price(long amount, CurrencyType currency) => $"{amount:N0} {CurrencyName(currency)}";
 
@@ -72,11 +73,11 @@ namespace Gameplay.Items
             if (item.IsEquipment)
             {
                 if (item.RequiredLevel > 1)
-                    builder.Append("Yêu cầu cấp ").Append(item.RequiredLevel).AppendLine();
+                    builder.Append(Loc.Get("item.required_level", item.RequiredLevel)).AppendLine();
 
                 if (item.AllowedClasses != 0)
                 {
-                    builder.Append("Hệ: ");
+                    builder.Append(Loc.Get("item.classes"));
                     var first = true;
                     for (var i = 0; i < 4; i++)
                     {

@@ -5,6 +5,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -124,7 +125,7 @@ namespace Gameplay.UI
         private void ShowTab(Tab tab)
         {
             _tab = tab;
-            _titleText.text = tab == Tab.Invite ? "MỜI BẠN VÀO PHÒNG" : "BẠN BÈ";
+            _titleText.text = Loc.Get(tab == Tab.Invite ? "social.title_invite" : "social.title");
             _searchRow.SetActive(tab == Tab.Friends);
             _searchResults = Array.Empty<FriendInfo>();
             if (tab == Tab.Invite)
@@ -138,11 +139,11 @@ namespace Gameplay.UI
             string name = _searchInput.text?.Trim() ?? string.Empty;
             if (name.Length < 2)
             {
-                SetStatus("Nhập ít nhất 2 ký tự để tìm.");
+                SetStatus(Loc.Get("social.min_chars"));
                 return;
             }
 
-            SetStatus("Đang tìm...");
+            SetStatus(Loc.Get("social.searching"));
             _network?.SearchCharacters(name);
         }
 
@@ -157,7 +158,7 @@ namespace Gameplay.UI
         private void HandleSearch(SearchCharactersResult result)
         {
             _searchResults = result?.Results ?? Array.Empty<FriendInfo>();
-            SetStatus(_searchResults.Length == 0 ? "Không tìm thấy nhân vật nào." : string.Empty);
+            SetStatus(_searchResults.Length == 0 ? Loc.Get("social.no_results") : string.Empty);
             if (_tab == Tab.Friends)
                 Render();
         }
@@ -166,16 +167,16 @@ namespace Gameplay.UI
         {
             if (!result.Success)
             {
-                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Thao tác thất bại.");
+                SetStatus(result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("common.action_failed"));
                 return;
             }
 
             switch (tag)
             {
-                case MessageTag.SendFriendRequest: SetStatus("Đã gửi lời mời kết bạn."); break;
-                case MessageTag.AcceptFriend: SetStatus("Đã trở thành bạn bè."); break;
-                case MessageTag.DeclineFriend: SetStatus("Đã bỏ lời mời."); break;
-                case MessageTag.RemoveFriend: SetStatus("Đã hủy kết bạn."); break;
+                case MessageTag.SendFriendRequest: SetStatus(Loc.Get("social.request_sent")); break;
+                case MessageTag.AcceptFriend: SetStatus(Loc.Get("social.now_friends")); break;
+                case MessageTag.DeclineFriend: SetStatus(Loc.Get("social.request_removed")); break;
+                case MessageTag.RemoveFriend: SetStatus(Loc.Get("social.unfriended")); break;
             }
         }
 
@@ -185,8 +186,8 @@ namespace Gameplay.UI
                 return;
 
             SetStatus(result.Success
-                ? "Đã gửi lời mời vào phòng."
-                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không mời được.");
+                ? Loc.Get("social.invite_sent")
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("social.invite_failed"));
         }
 
         // ------------------------------------------------------------------ rendering
@@ -205,12 +206,12 @@ namespace Gameplay.UI
 
         private void RenderFriends()
         {
-            _footerText.text = $"Bạn bè: {_friends.Friends?.Length ?? 0}";
+            _footerText.text = Loc.Get("social.friend_count", _friends.Friends?.Length ?? 0);
             var known = new HashSet<int>();
 
             if (_searchResults.Length > 0)
             {
-                AddHeader("Kết quả tìm kiếm");
+                AddHeader(Loc.Get("social.search_results"));
                 foreach (FriendInfo info in _friends.Friends ?? Array.Empty<FriendInfo>()) known.Add(info.CharacterId);
                 foreach (FriendInfo info in _friends.Outgoing ?? Array.Empty<FriendInfo>()) known.Add(info.CharacterId);
                 foreach (FriendInfo info in _searchResults)
@@ -218,27 +219,27 @@ namespace Gameplay.UI
                     RectTransform row = PersonRow(info, false);
                     bool already = known.Contains(info.CharacterId);
                     int id = info.CharacterId;
-                    AddButton(row, already ? "Đã thêm" : "Kết bạn", 170, () => Act(_network.SendFriendRequest(id)), !already);
+                    AddButton(row, Loc.Get(already ? "social.added" : "social.add"), 170, () => Act(_network.SendFriendRequest(id)), !already);
                 }
             }
 
             FriendInfo[] incoming = _friends.Incoming ?? Array.Empty<FriendInfo>();
             if (incoming.Length > 0)
             {
-                AddHeader($"Lời mời kết bạn ({incoming.Length})");
+                AddHeader(Loc.Get("social.incoming", incoming.Length));
                 foreach (FriendInfo info in incoming)
                 {
                     RectTransform row = PersonRow(info, false);
                     int id = info.CharacterId;
-                    AddButton(row, "Đồng ý", 150, () => Act(_network.AcceptFriend(id)));
-                    AddButton(row, "Từ chối", 150, () => Act(_network.DeclineFriend(id)));
+                    AddButton(row, Loc.Get("social.accept"), 150, () => Act(_network.AcceptFriend(id)));
+                    AddButton(row, Loc.Get("social.decline"), 150, () => Act(_network.DeclineFriend(id)));
                 }
             }
 
             FriendInfo[] friends = _friends.Friends ?? Array.Empty<FriendInfo>();
-            AddHeader($"Bạn bè ({friends.Length})");
+            AddHeader(Loc.Get("social.friends_header", friends.Length));
             if (friends.Length == 0)
-                AddNote("Chưa có bạn bè. Tìm theo tên ở ô bên trên để kết bạn.");
+                AddNote(Loc.Get("social.no_friends"));
             foreach (FriendInfo info in friends)
             {
                 RectTransform row = PersonRow(info, true);
@@ -246,29 +247,29 @@ namespace Gameplay.UI
                 string code = info.RoomCode;
                 string name = info.Name;
                 if (!string.IsNullOrEmpty(code))
-                    AddButton(row, "Vào phòng", 170, () => JoinRoomRequested?.Invoke(code));
+                    AddButton(row, Loc.Get("lobby.join"), 170, () => JoinRoomRequested?.Invoke(code));
                 if (info.Online)
-                    AddButton(row, "Nhắn", 130, () => PrivateChatRequested?.Invoke(id, name));
-                AddButton(row, "Hủy bạn", 150, () => Act(_network.RemoveFriend(id)));
+                    AddButton(row, Loc.Get("social.message"), 130, () => PrivateChatRequested?.Invoke(id, name));
+                AddButton(row, Loc.Get("social.remove"), 150, () => Act(_network.RemoveFriend(id)));
             }
 
             FriendInfo[] outgoing = _friends.Outgoing ?? Array.Empty<FriendInfo>();
             if (outgoing.Length > 0)
             {
-                AddHeader($"Đã gửi lời mời ({outgoing.Length})");
+                AddHeader(Loc.Get("social.outgoing", outgoing.Length));
                 foreach (FriendInfo info in outgoing)
                 {
                     RectTransform row = PersonRow(info, false);
                     int id = info.CharacterId;
-                    AddButton(row, "Hủy lời mời", 190, () => Act(_network.DeclineFriend(id)));
+                    AddButton(row, Loc.Get("social.cancel_request"), 190, () => Act(_network.DeclineFriend(id)));
                 }
             }
         }
 
         private void RenderInvite()
         {
-            _footerText.text = "Mời bạn đang online vào phòng chờ của bạn";
-            AddHeader("Bạn bè đang online");
+            _footerText.text = Loc.Get("social.invite_footer");
+            AddHeader(Loc.Get("social.online_friends"));
             int shown = 0;
             foreach (FriendInfo info in _friends.Friends ?? Array.Empty<FriendInfo>())
             {
@@ -279,23 +280,23 @@ namespace Gameplay.UI
                 RectTransform row = PersonRow(info, true);
                 int id = info.CharacterId;
                 bool invited = _invited.Contains(id);
-                AddButton(row, invited ? "Đã mời" : "Mời", 150, () =>
+                AddButton(row, Loc.Get(invited ? "social.invited" : "social.invite"), 150, () =>
                 {
                     if (_network != null && _network.InviteToRoom(id))
                     {
                         _invited.Add(id);
-                        SetStatus("Đang gửi lời mời...");
+                        SetStatus(Loc.Get("social.sending_invite"));
                         Render();
                     }
                     else
                     {
-                        SetStatus("Chưa kết nối tới server.");
+                        SetStatus(Loc.Get("common.not_connected"));
                     }
                 }, !invited);
             }
 
             if (shown == 0)
-                AddNote("Không có bạn nào đang online.");
+                AddNote(Loc.Get("social.no_online"));
         }
 
         private RectTransform PersonRow(FriendInfo info, bool showOnline)
@@ -305,16 +306,16 @@ namespace Gameplay.UI
                 AddCell(row, "●", 40, 26, info.Online ? OnlineColor : new Color(0.5f, 0.5f, 0.5f), TextAnchor.MiddleCenter);
             AddCell(row, info.Name, 0, 26, TextColor, TextAnchor.MiddleLeft, flexible: true);
             AddCell(row, CharacterClassText.Get(info.Class), 190, 24, QuietColor, TextAnchor.MiddleLeft);
-            AddCell(row, $"Cấp {info.Level}", 110, 24, TextColor, TextAnchor.MiddleLeft);
+            AddCell(row, Loc.Get("common.level", info.Level), 110, 24, TextColor, TextAnchor.MiddleLeft);
             if (showOnline)
-                AddCell(row, info.Online ? (string.IsNullOrEmpty(info.RoomCode) ? "Online" : "Đang chờ trận") : "Offline", 160, 22,
+                AddCell(row, info.Online ? (string.IsNullOrEmpty(info.RoomCode) ? "Online" : Loc.Get("social.in_room")) : "Offline", 160, 22,
                     info.Online ? OnlineColor : QuietColor, TextAnchor.MiddleLeft);
             return row;
         }
 
         private void Act(bool sent)
         {
-            SetStatus(sent ? "Đang xử lý..." : "Chưa kết nối tới server.");
+            SetStatus(Loc.Get(sent ? "common.processing" : "common.not_connected"));
         }
 
         private void SetStatus(string message)
@@ -366,8 +367,8 @@ namespace Gameplay.UI
             // Friend search under the title.
             RectTransform search = Strip(_panel, "Search", -196f, 64f, 16f);
             _searchRow = search.gameObject;
-            _searchInput = AddInput(search, "Nhập tên nhân vật...", 620);
-            AddButton(search, "Tìm", 160, Search);
+            _searchInput = AddInput(search, Loc.Get("social.search_placeholder"), 620);
+            AddButton(search, Loc.Get("social.search"), 160, Search);
 
             // List.
             var scrollObject = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(ScrollRect));

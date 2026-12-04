@@ -2,6 +2,7 @@ using System;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay
 {
@@ -32,7 +33,7 @@ namespace Gameplay
             _code = room.Code;
             _join = join;
             if (label != null)
-                label.text = $"#{room.Code}   Chủ phòng: {room.LeaderName}   {room.Players}/{room.MaxPlayers}";
+                label.text = Loc.Get("room.list_item", room.Code, room.LeaderName, room.Players, room.MaxPlayers);
             if (joinButton != null)
                 joinButton.interactable = room.Players < room.MaxPlayers;
         }

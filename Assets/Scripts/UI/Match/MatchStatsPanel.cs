@@ -5,6 +5,7 @@ using Gameplay.Stats;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -111,22 +112,22 @@ namespace Gameplay.UI
 
             Text title = CreateText(_sheet, "Title", 32, FontStyle.Bold, TextAnchor.MiddleCenter, Accent);
             Row(title.rectTransform, 14f, 44f);
-            title.text = "Thuộc tính trong trận";
+            title.text = Loc.Get("stats.title");
 
             Text passivesHeader = CreateText(_sheet, "PassivesHeader", 24, FontStyle.Bold, TextAnchor.MiddleLeft, Color.white);
             Row(passivesHeader.rectTransform, 66f, 32f);
-            passivesHeader.text = "Nội tại đã chọn";
+            passivesHeader.text = Loc.Get("stats.passives");
 
             _passiveGrid = new GameObject("Passives", typeof(RectTransform)).GetComponent<RectTransform>();
             _passiveGrid.SetParent(_sheet, false);
             Row(_passiveGrid, 102f, 196f);
             _emptyPassives = CreateText(_passiveGrid, "Empty", 20, FontStyle.Italic, TextAnchor.MiddleCenter, new Color(0.7f, 0.7f, 0.7f));
             Stretch(_emptyPassives.rectTransform, 0f);
-            _emptyPassives.text = "Chưa có nội tại nào. Lên cấp để chọn.";
+            _emptyPassives.text = Loc.Get("stats.no_passives");
 
             Text statsHeader = CreateText(_sheet, "StatsHeader", 24, FontStyle.Bold, TextAnchor.MiddleLeft, Color.white);
             Row(statsHeader.rectTransform, 306f, 32f);
-            statsHeader.text = "Chỉ số";
+            statsHeader.text = Loc.Get("stats.header");
 
             _statNames = CreateText(_sheet, "StatNames", 20, FontStyle.Normal, TextAnchor.UpperLeft, new Color(0.85f, 0.85f, 0.85f));
             Row(_statNames.rectTransform, 342f, 324f);
@@ -290,20 +291,20 @@ namespace Gameplay.UI
             _values.Clear();
             if (stats != null)
             {
-                Line("Máu tối đa", $"{CharacterStatRules.GetMaxHealth(stats):0}");
-                Line("Mana tối đa", $"{CharacterStatRules.GetMaxMana(stats):0}");
-                Line("Tấn công", $"{CharacterStatRules.GetAttack(stats):0.#}");
-                Line("Phòng thủ", $"{CharacterStatRules.GetDefense(stats):0.#}");
-                Line("Tỉ lệ chí mạng", Percent(CharacterStatRules.GetCritRate(stats)));
-                Line("Sát thương chí mạng", Percent(CharacterStatRules.GetCritDamage(stats)));
-                Line("Tốc đánh", $"{CharacterStatRules.GetAttackSpeed(stats):0.##}");
-                Line("Tốc chạy", $"{CharacterStatRules.GetMoveSpeed(stats):0.##}");
-                Line("Giảm hồi chiêu", Percent(CharacterStatRules.GetCooldownReduction(stats)));
-                Line("Sát thương kỹ năng", Percent(CharacterStatRules.GetSkillDamageMultiplier(stats)));
-                Line("Hồi máu/giây", $"{CharacterStatRules.GetHealthRegen(stats):0.#}");
-                Line("Hồi mana/giây", $"{CharacterStatRules.GetManaRegen(stats):0.#}");
-                Line("Hút máu", Percent(CharacterStatRules.GetLifeSteal(stats)));
-                Line("Né tránh", Percent(CharacterStatRules.GetDodgeRate(stats)));
+                Line(Loc.Get("stat.max_health"), $"{CharacterStatRules.GetMaxHealth(stats):0}");
+                Line(Loc.Get("stat.max_mana"), $"{CharacterStatRules.GetMaxMana(stats):0}");
+                Line(Loc.Get("stat.attack"), $"{CharacterStatRules.GetAttack(stats):0.#}");
+                Line(Loc.Get("stat.defense"), $"{CharacterStatRules.GetDefense(stats):0.#}");
+                Line(Loc.Get("stat.crit_rate"), Percent(CharacterStatRules.GetCritRate(stats)));
+                Line(Loc.Get("stat.crit_damage"), Percent(CharacterStatRules.GetCritDamage(stats)));
+                Line(Loc.Get("stat.attack_speed"), $"{CharacterStatRules.GetAttackSpeed(stats):0.##}");
+                Line(Loc.Get("stat.move_speed"), $"{CharacterStatRules.GetMoveSpeed(stats):0.##}");
+                Line(Loc.Get("stat.cooldown"), Percent(CharacterStatRules.GetCooldownReduction(stats)));
+                Line(Loc.Get("stat.skill_damage"), Percent(CharacterStatRules.GetSkillDamageMultiplier(stats)));
+                Line(Loc.Get("stat.health_regen"), $"{CharacterStatRules.GetHealthRegen(stats):0.#}");
+                Line(Loc.Get("stat.mana_regen"), $"{CharacterStatRules.GetManaRegen(stats):0.#}");
+                Line(Loc.Get("stat.life_steal"), Percent(CharacterStatRules.GetLifeSteal(stats)));
+                Line(Loc.Get("stat.dodge"), Percent(CharacterStatRules.GetDodgeRate(stats)));
             }
 
             _statNames.text = _names.ToString();

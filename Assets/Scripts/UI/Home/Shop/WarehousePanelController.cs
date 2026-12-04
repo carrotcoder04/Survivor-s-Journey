@@ -9,6 +9,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.Shop
 {
@@ -85,9 +86,9 @@ namespace Gameplay.Shop
             SetStatus(string.Empty);
             EnsureViews(_bagViews, bagContent, bagSize);
             if (!NetworkManager.GetWarehouse())
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
             if (!await ItemDatabase.LoadAsync())
-                SetStatus("Không tải được dữ liệu vật phẩm.");
+                SetStatus(Loc.Get("common.item_data_failed"));
 
             Render();
         }
@@ -171,20 +172,20 @@ namespace Gameplay.Shop
 
             var definition = item != null ? ItemDatabase.Get(item.TemplateId) : null;
             selectedText.text = item == null
-                ? "Chọn một vật phẩm để chuyển"
+                ? Loc.Get("wh.pick_item")
                 : ItemDisplay.Name(definition, item) + (item.Quantity > 1 ? $" x{item.Quantity}" : string.Empty);
             selectedText.color = definition != null ? ItemDisplay.RarityColor(definition.Rarity) : Color.white;
 
-            transferButtonLabel.text = item != null && item.Container == ContainerType.Warehouse ? "Lấy về túi" : "Cất vào kho";
+            transferButtonLabel.text = item != null && item.Container == ContainerType.Warehouse ? Loc.Get("wh.take") : Loc.Get("wh.store");
             transferButton.interactable = !_busy && item != null;
 
             var cost = _info?.NextExpandCost ?? 0;
             var canExpand = _info != null && cost > 0 && _info.Slots < _info.MaxSlots;
             expandButtonLabel.text = _info == null
-                ? "Mở rộng"
+                ? Loc.Get("wh.expand")
                 : canExpand
-                    ? $"Mở rộng (+{_info.SlotsPerExpand} ô: {ItemDisplay.Price(cost, CurrencyType.Gem)})"
-                    : "Kho đã tối đa";
+                    ? Loc.Get("wh.expand_cost", _info.SlotsPerExpand, ItemDisplay.Price(cost, CurrencyType.Gem))
+                    : Loc.Get("wh.max");
             expandButton.interactable = !_busy && canExpand;
         }
 
@@ -199,7 +200,7 @@ namespace Gameplay.Shop
             var slot = TargetSlot(item, target, capacity);
             if (slot < 0)
             {
-                SetStatus(target == ContainerType.Bag ? "Túi đồ đã đầy." : "Kho đã đầy, hãy mở rộng kho.");
+                SetStatus(Loc.Get(target == ContainerType.Bag ? "wh.bag_full" : "wh.full"));
                 return;
             }
 
@@ -240,12 +241,12 @@ namespace Gameplay.Shop
         {
             if (!sent)
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
             _busy = true;
-            SetStatus("Đang xử lý...");
+            SetStatus(Loc.Get("common.processing"));
             RefreshActions(SelectedItem());
         }
 
@@ -258,14 +259,14 @@ namespace Gameplay.Shop
         private void HandleInventoryResult(MessageTag tag, InventoryResult result)
         {
             if (tag == MessageTag.MoveItem)
-                Finish(result, "Đã chuyển.");
+                Finish(result, Loc.Get("wh.moved"));
         }
 
         private void HandleExpandResult(ExpandWarehouseResult result)
         {
             if (result.Success && result.Warehouse != null)
                 _info = result.Warehouse;
-            Finish(result, "Đã mở rộng kho.");
+            Finish(result, Loc.Get("wh.expanded"));
         }
 
         private void Finish(InventoryResult result, string success)
@@ -278,7 +279,7 @@ namespace Gameplay.Shop
                 _selectedId = 0;
             SetStatus(result.Success
                 ? success
-                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Thao tác thất bại.");
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("common.action_failed"));
             Render();
         }
 

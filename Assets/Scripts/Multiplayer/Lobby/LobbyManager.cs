@@ -1,6 +1,7 @@
 using System;
 using Fusion;
 using UnityEngine;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -282,15 +283,15 @@ namespace Network.Photon
             switch (blocker)
             {
                 case LobbyStartBlocker.NotInLobby:
-                    return "Bạn không còn ở trong phòng.";
+                    return Loc.Get("room.blocker.not_in_lobby");
                 case LobbyStartBlocker.NotRoomLeader:
-                    return "Chỉ chủ phòng mới có thể bắt đầu trận.";
+                    return Loc.Get("room.blocker.not_leader");
                 case LobbyStartBlocker.NotEnoughPlayers:
-                    return "Chưa đủ người chơi để bắt đầu.";
+                    return Loc.Get("room.blocker.not_enough");
                 case LobbyStartBlocker.PlayersNotReady:
-                    return "Chưa phải tất cả người chơi đều sẵn sàng.";
+                    return Loc.Get("room.blocker.not_ready");
                 case LobbyStartBlocker.MatchAlreadyStarted:
-                    return "Trận đấu đã bắt đầu.";
+                    return Loc.Get("room.blocker.started");
                 default:
                     return string.Empty;
             }

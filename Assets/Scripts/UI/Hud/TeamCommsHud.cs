@@ -4,6 +4,7 @@ using Network.Photon;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -169,7 +170,7 @@ namespace Gameplay.UI
 
             float inner = MenuWidth - MenuPadding * 2f;
             float y = -MenuPadding;
-            AddHeader(y, "Đánh dấu tại chỗ mình");
+            AddHeader(y, Loc.Get("comms.ping_here"));
             y -= HeaderHeight;
             float third = (inner - RowGap * 2f) / 3f;
             TeamPingKind[] kinds = { TeamPingKind.Gather, TeamPingKind.Danger, TeamPingKind.Help };
@@ -180,7 +181,7 @@ namespace Gameplay.UI
             }
 
             y -= RowHeight + RowGap;
-            AddHeader(y, "Tin nhắn nhanh");
+            AddHeader(y, Loc.Get("comms.quick"));
             y -= HeaderHeight;
             float half = (inner - RowGap) / 2f;
             for (int index = 0; index < MatchDirector.QuickMessages.Length; index++)
@@ -188,7 +189,7 @@ namespace Gameplay.UI
                 int captured = index;
                 float x = MenuPadding + (index % 2) * (half + RowGap);
                 float rowY = y - (index / 2) * (RowHeight + RowGap);
-                AddCell(x, rowY, half, MatchDirector.QuickMessages[index], Color.white, () => SendQuickChat(captured));
+                AddCell(x, rowY, half, MatchDirector.QuickMessageText(index), Color.white, () => SendQuickChat(captured));
             }
 
             y -= quickRows * (RowHeight + RowGap);
@@ -243,7 +244,7 @@ namespace Gameplay.UI
             Stretch(placeholder.rectTransform);
             placeholder.rectTransform.offsetMin = new Vector2(12f, 0f);
             placeholder.rectTransform.offsetMax = new Vector2(-12f, 0f);
-            placeholder.text = "Nhập tin nhắn...";
+            placeholder.text = Loc.Get("common.type_message");
             Destroy(placeholder.GetComponent<Outline>());
 
             _chatInput = box.GetComponent<InputField>();
@@ -267,7 +268,7 @@ namespace Gameplay.UI
             send.GetComponent<Button>().onClick.AddListener(SendTypedChat);
             Text sendLabel = CreateText(send, "Label", 22, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
             Stretch(sendLabel.rectTransform);
-            sendLabel.text = "Gửi";
+            sendLabel.text = Loc.Get("common.send");
         }
 
         /// <summary>Top-left placement inside the menu (y is negative, from the top edge).</summary>
@@ -422,7 +423,7 @@ namespace Gameplay.UI
 
             if (_localSends.Count >= MatchDirector.CommsPerWindow)
             {
-                AddFeed("Gửi chậm lại một chút nhé.", SystemColor);
+                AddFeed(Loc.Get("comms.slow_down"), SystemColor);
                 return false;
             }
 
@@ -456,7 +457,7 @@ namespace Gameplay.UI
             marker.Color = kindColor;
             marker.Label.text = $"{name}: {PingLabel(ping.Kind)}";
             marker.Root.gameObject.SetActive(true);
-            AddFeed($"{Colored(name, color)} đánh dấu: {Colored(PingLabel(ping.Kind), kindColor)}", Color.white);
+            AddFeed(Loc.Get("comms.pinged", Colored(name, color), Colored(PingLabel(ping.Kind), kindColor)), Color.white);
         }
 
         private void HandleQuickChat(TeamQuickChat chat)
@@ -465,7 +466,7 @@ namespace Gameplay.UI
                 return;
 
             ResolveSender(chat.Sender, out string name, out Color color);
-            string line = MatchDirector.QuickMessages[chat.MessageIndex];
+            string line = MatchDirector.QuickMessageText(chat.MessageIndex);
             AddFeed($"{Colored(name, color)}: {line}", Color.white);
             ShowBubble(chat.Sender, line);
         }
@@ -616,7 +617,7 @@ namespace Gameplay.UI
                 if (_rosterPrimed && occupied && _knownOccupied[slot] && disconnected != _knownDisconnected[slot])
                 {
                     string who = Colored(name, SlotColors[slot % SlotColors.Length]);
-                    AddFeed(disconnected ? $"{who} mất kết nối." : $"{who} đã vào lại trận.", SystemColor);
+                    AddFeed(Loc.Get(disconnected ? "comms.disconnected" : "comms.rejoined", who), SystemColor);
                 }
 
                 _knownOccupied[slot] = occupied;
@@ -629,7 +630,7 @@ namespace Gameplay.UI
 
         private static void ResolveSender(PlayerRef sender, out string name, out Color color)
         {
-            name = "Đồng đội";
+            name = Loc.Get("comms.teammate");
             color = SystemColor;
             LobbyManager lobby = FusionLauncher.Active != null ? FusionLauncher.Active.LobbyManager : null;
             if (lobby == null || lobby.Object == null || !lobby.Object.IsValid)
@@ -641,7 +642,7 @@ namespace Gameplay.UI
 
             color = SlotColors[slot % SlotColors.Length];
             bool isLocal = lobby.Runner != null && lobby.Runner.LocalPlayer == sender;
-            name = isLocal ? "Bạn" : data.NickName.ToString();
+            name = isLocal ? Loc.Get("common.you") : data.NickName.ToString();
         }
 
         // ---------------------------------------------------------------- feed
@@ -868,9 +869,9 @@ namespace Gameplay.UI
         {
             switch (kind)
             {
-                case TeamPingKind.Danger: return "Nguy hiểm!";
-                case TeamPingKind.Help: return "Cần hỗ trợ!";
-                default: return "Đến đây!";
+                case TeamPingKind.Danger: return Loc.Get("comms.danger");
+                case TeamPingKind.Help: return Loc.Get("comms.help");
+                default: return Loc.Get("comms.come");
             }
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Fusion;
 using UnityEngine;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -192,7 +193,7 @@ namespace Network.Photon
 
             LobbyManager manager = _lobbyCoordinator.Manager;
             if (!IsRunning || _activeRunner == null || manager == null)
-                return FailStart("Sảnh chờ hiện không khả dụng.");
+                return FailStart(Loc.Get("net.lobby_unavailable"));
 
             LobbyStartBlocker blocker = manager.GetStartBlocker(_activeRunner.LocalPlayer);
             if (blocker != LobbyStartBlocker.None)

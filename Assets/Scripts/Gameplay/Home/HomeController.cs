@@ -10,6 +10,7 @@ using Network.Photon;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay
 {
@@ -62,6 +63,7 @@ namespace Gameplay
         private Text _roomChatBadge;
         private LeaderboardPanel _leaderboardPanel;
         private RoomInviteToast _inviteToast;
+        private LanguagePicker _languagePicker;
         private Text _friendBadge;
         private bool _isInitialized;
         // Waiting for the backend ticket or inside a Fusion room: no other room request.
@@ -150,7 +152,7 @@ namespace Gameplay
             {
                 FusionLauncher.PendingRejoin = false;
                 _rejoinFallbackMessage = string.IsNullOrWhiteSpace(FusionLauncher.PendingMenuMessage)
-                    ? "Mất kết nối với trận đấu."
+                    ? Loc.Get("home.match_lost")
                     : FusionLauncher.PendingMenuMessage;
                 FusionLauncher.PendingMenuMessage = null;
                 OpenLobby();
@@ -193,6 +195,8 @@ namespace Gameplay
                 world.FeatureRequested -= OpenFeature;
             if (NetworkManager != null)
                 NetworkManager.OnRoomInvite -= HandleRoomInvite;
+            if (GameServices != null && LanguageManager != null)
+                LanguageManager.OnLanguageChanged -= HandleLanguageChanged;
             if (fusionPanel != null)
                 fusionPanel.Closed -= ShowWorld;
             if (upgradePanel != null)
@@ -306,24 +310,24 @@ namespace Gameplay
 
             _leaderboardPanel = LeaderboardPanel.Create((RectTransform)canvas.rootCanvas.transform, font, NetworkManager);
             _leaderboardPanel.Closed += ShowWorld;
-            CreateCornerButton(hudRoot.transform, "Xếp hạng", new Vector2(-40f, -40f), font, () =>
+            CreateCornerButton(hudRoot.transform, Loc.Get("home.leaderboard"), new Vector2(-40f, -40f), font, () =>
             {
                 SetWorldActive(false);
                 _leaderboardPanel.Open();
             });
-            Button friends = CreateCornerButton(hudRoot.transform, "Bạn bè", new Vector2(-40f, -130f), font,
+            Button friends = CreateCornerButton(hudRoot.transform, Loc.Get("home.friends"), new Vector2(-40f, -130f), font,
                 () => OpenSocial(SocialPanel.Tab.Friends));
             _friendBadge = CreateBadge(friends.transform, font);
 
             // Lobby chat: world channel + private messages with friends, with an unread badge.
             _chatPanel = ChatPanel.Create((RectTransform)canvas.rootCanvas.transform, font, NetworkManager);
             _chatPanel.Closed += ShowWorld;
-            Button chat = CreateCornerButton(hudRoot.transform, "Trò chuyện", new Vector2(-40f, -220f), font, OpenChat);
+            Button chat = CreateCornerButton(hudRoot.transform, Loc.Get("home.chat"), new Vector2(-40f, -220f), font, OpenChat);
             _chatBadge = CreateBadge(chat.transform, font);
             // Also in the waiting room, left of "Mời bạn": chat while waiting for the match.
             if (roomPanel.LobbyRoot != null)
             {
-                Button roomChat = CreateCornerButton(roomPanel.LobbyRoot, "Trò chuyện", new Vector2(-280f, -40f), font, () => _chatPanel.Open(ChatTab.Room));
+                Button roomChat = CreateCornerButton(roomPanel.LobbyRoot, Loc.Get("home.chat"), new Vector2(-280f, -40f), font, () => _chatPanel.Open(ChatTab.Room));
                 _roomChatBadge = CreateBadge(roomChat.transform, font);
             }
 
@@ -347,12 +351,30 @@ namespace Gameplay
 
             // In the waiting room: invite online friends.
             if (roomPanel.LobbyRoot != null)
-                CreateCornerButton(roomPanel.LobbyRoot, "Mời bạn", new Vector2(-40f, -40f), font, () => _socialPanel.Open(SocialPanel.Tab.Invite));
+                CreateCornerButton(roomPanel.LobbyRoot, Loc.Get("home.invite"), new Vector2(-40f, -40f), font, () => _socialPanel.Open(SocialPanel.Tab.Invite));
 
             _inviteToast = RoomInviteToast.Create((RectTransform)canvas.rootCanvas.transform, font);
             _inviteToast.Accepted += JoinFriendRoom;
             _inviteToast.RejoinAccepted += RejoinFromOffer;
             NetworkManager.OnRoomInvite += HandleRoomInvite;
+
+            // Đổi ngôn ngữ: nút trên HUD (dưới "Trò chuyện") mở bảng chọn.
+            _languagePicker = LanguagePicker.Create((RectTransform)canvas.rootCanvas.transform, font);
+            _languagePicker.Closed += ShowWorld;
+            CreateCornerButton(hudRoot.transform, Loc.Get("settings.language"), new Vector2(-40f, -310f), font, () =>
+            {
+                SetWorldActive(false);
+                _languagePicker.Open();
+            });
+            LanguageManager.OnLanguageChanged += HandleLanguageChanged;
+
+            // Nhãn cố định của các panel vừa dựng bằng code cũng đổi theo ngôn ngữ.
+            SceneTextLocalizer.Localize(canvas.rootCanvas.gameObject);
+        }
+
+        private void HandleLanguageChanged(Language language)
+        {
+            RefreshCharacterText();
         }
 
         private void OpenChat()
@@ -518,12 +540,12 @@ namespace Gameplay
 
         private void QuickMatch()
         {
-            SendRoomRequest(NetworkManager.QuickMatch(), "Đang tìm phòng...");
+            SendRoomRequest(NetworkManager.QuickMatch(), Loc.Get("lobby.finding"));
         }
 
         private void CreateRoom()
         {
-            SendRoomRequest(NetworkManager.CreateRoom(), "Đang tạo phòng...");
+            SendRoomRequest(NetworkManager.CreateRoom(), Loc.Get("lobby.creating"));
         }
 
         private void JoinRoomFromInput()
@@ -536,11 +558,11 @@ namespace Gameplay
             roomCode = string.IsNullOrWhiteSpace(roomCode) ? string.Empty : roomCode.Trim();
             if (!IsValidRoomCode(roomCode))
             {
-                SetLobbyStatus("Mã phòng phải gồm đúng 6 chữ số.");
+                SetLobbyStatus(Loc.Get("lobby.invalid_code"));
                 return;
             }
 
-            SendRoomRequest(NetworkManager.JoinRoom(roomCode), $"Đang vào phòng {roomCode}...");
+            SendRoomRequest(NetworkManager.JoinRoom(roomCode), Loc.Get("lobby.joining_code", roomCode));
         }
 
         private void SendRoomRequest(bool sent, string busyStatus)
@@ -550,7 +572,7 @@ namespace Gameplay
 
             if (!sent)
             {
-                SetLobbyStatus(NetworkManager.IsReady ? "Đang xử lý yêu cầu trước, vui lòng chờ." : "Chưa kết nối tới server.");
+                SetLobbyStatus(Loc.Get(NetworkManager.IsReady ? "lobby.busy" : "common.not_connected"));
                 return;
             }
 
@@ -568,11 +590,11 @@ namespace Gameplay
             {
                 ResetToLobby(result.Messages != null && result.Messages.Length > 0
                     ? result.Messages[0]
-                    : "Không vào được phòng.");
+                    : Loc.Get("lobby.join_failed"));
                 return;
             }
 
-            JoinWithTicket(result, $"Đang vào phòng {result.Code}...");
+            JoinWithTicket(result, Loc.Get("lobby.joining_code", result.Code));
         }
 
         /// <summary>
@@ -586,14 +608,14 @@ namespace Gameplay
             roomPanel.Prepare(result.Code);
             roomPanel.SetWaitingStatus(status);
             if (clientLauncher.IsRunning || !clientLauncher.JoinDedicatedRoom(result.Code, result.Region, result.Ticket))
-                ResetToLobby(string.IsNullOrWhiteSpace(clientLauncher.LastError) ? "Không vào được phòng." : clientLauncher.LastError);
+                ResetToLobby(string.IsNullOrWhiteSpace(clientLauncher.LastError) ? Loc.Get("lobby.join_failed") : clientLauncher.LastError);
         }
 
         private void BeginAutoRejoin()
         {
             _isJoining = true;
             SetLobbyInteractable(false);
-            SetLobbyStatus("Mất kết nối với trận đấu, đang vào lại...");
+            SetLobbyStatus(Loc.Get("lobby.rejoining_auto"));
             _rejoinGiveUpAt = Time.unscaledTime + RejoinGiveUpSeconds;
             SendAutoRejoin();
         }
@@ -627,14 +649,14 @@ namespace Gameplay
             OpenLobby();
             if (!NetworkManager.RejoinMatch())
             {
-                SetLobbyStatus(NetworkManager.IsReady ? "Đang xử lý yêu cầu trước, vui lòng chờ." : "Chưa kết nối tới server.");
+                SetLobbyStatus(Loc.Get(NetworkManager.IsReady ? "lobby.busy" : "common.not_connected"));
                 return;
             }
 
             _rejoinIntent = RejoinIntent.Join;
             _isJoining = true;
             SetLobbyInteractable(false);
-            SetLobbyStatus("Đang vào lại trận...");
+            SetLobbyStatus(Loc.Get("lobby.rejoining"));
         }
 
         private void HandleRejoinTicket(RoomTicketResult result)
@@ -655,12 +677,12 @@ namespace Gameplay
             if (!result.Success)
             {
                 // The match is over (or its server is gone) while we were away.
-                string message = result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không vào lại được trận.";
+                string message = result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("lobby.rejoin_failed");
                 ResetToLobby(intent == RejoinIntent.Auto ? $"{_rejoinFallbackMessage} {message}." : message);
                 return;
             }
 
-            JoinWithTicket(result, $"Đang vào lại trận {result.Code}...");
+            JoinWithTicket(result, Loc.Get("lobby.rejoining_code", result.Code));
         }
 
         private void StartRoom()
@@ -678,22 +700,22 @@ namespace Gameplay
                 return;
             }
 
-            ResetToLobby("Đã rời phòng.");
+            ResetToLobby(Loc.Get("lobby.left"));
         }
 
         private void HandleSessionStarted(string roomCode)
         {
-            roomPanel.SetWaitingStatus($"Phòng {roomCode}: chờ chủ phòng bắt đầu...");
+            roomPanel.SetWaitingStatus(Loc.Get("lobby.waiting_host_start", roomCode));
         }
 
         private void HandleSessionFailed(string message)
         {
-            ResetToLobby(string.IsNullOrWhiteSpace(message) ? "Không thể kết nối tới phòng." : message);
+            ResetToLobby(string.IsNullOrWhiteSpace(message) ? Loc.Get("lobby.connect_room_failed") : message);
         }
 
         private void HandleSessionClosed(string message)
         {
-            ResetToLobby(string.IsNullOrWhiteSpace(message) ? "Phiên mạng đã kết thúc." : message);
+            ResetToLobby(string.IsNullOrWhiteSpace(message) ? Loc.Get("lobby.session_ended") : message);
         }
 
         private void HandleLobbyManagerAvailable(LobbyManager lobbyManager)
@@ -703,8 +725,8 @@ namespace Gameplay
 
         private void HandleReconnecting(int attempt)
         {
-            SetStatus($"Mất kết nối, đang thử lại (lần {attempt})...");
-            SetLobbyStatus($"Mất kết nối, đang thử lại (lần {attempt})...");
+            SetStatus(Loc.Get(TextKeys.ConnectReconnecting, attempt));
+            SetLobbyStatus(Loc.Get(TextKeys.ConnectReconnecting, attempt));
         }
 
         private void HandleReconnected(bool resumed)

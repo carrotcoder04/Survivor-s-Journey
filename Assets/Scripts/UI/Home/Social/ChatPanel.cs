@@ -4,6 +4,7 @@ using Network;
 using Network.Messages;
 using UnityEngine;
 using UnityEngine.UI;
+using Localizations;
 
 namespace Gameplay.UI
 {
@@ -202,7 +203,7 @@ namespace Gameplay.UI
         {
             SetStatus(result.Success
                 ? string.Empty
-                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : "Không gửi được tin nhắn.");
+                : result.Messages != null && result.Messages.Length > 0 ? result.Messages[0] : Loc.Get("chat.send_failed"));
         }
 
         /// <summary>Puts a message in its tab (once per id); <paramref name="live"/> messages from others count as unread.</summary>
@@ -261,7 +262,7 @@ namespace Gameplay.UI
         {
             bool mine = message.FromId == MyId;
             string time = DateTimeOffset.FromUnixTimeMilliseconds(message.SentAt).ToLocalTime().ToString("HH:mm");
-            string name = $"<color=#{(mine ? MyNameColor : OtherNameColor)}><b>{(mine ? "Bạn" : Plain(message.FromName))}</b></color>";
+            string name = $"<color=#{(mine ? MyNameColor : OtherNameColor)}><b>{(mine ? Loc.Get("common.you") : Plain(message.FromName))}</b></color>";
 
             var line = new GameObject("Line", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             line.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f);
@@ -382,16 +383,16 @@ namespace Gameplay.UI
             {
                 case ChatTab.Room:
                     _headerText.text = _roomCode != null
-                        ? $"Kênh phòng <b>{_roomCode}</b>: chỉ người trong phòng thấy"
-                        : "Bạn chưa ở trong phòng nào. Vào một phòng chờ để trò chuyện với cả phòng.";
+                        ? Loc.Get("chat.room_header", _roomCode)
+                        : Loc.Get("chat.no_room_header");
                     break;
                 case ChatTab.Private:
                     _headerText.text = _selected != null
-                        ? $"Đang nhắn riêng với <b>{Plain(_selected.Name)}</b>"
-                        : "Tin nhắn riêng với bạn bè";
+                        ? Loc.Get("chat.private_with", Plain(_selected.Name))
+                        : Loc.Get("chat.private_header");
                     break;
                 default:
-                    _headerText.text = "Kênh thế giới: mọi người đang online đều thấy. Chạm vào tin của ai đó để nhắn riêng.";
+                    _headerText.text = Loc.Get("chat.world_header");
                     break;
             }
         }
@@ -425,7 +426,7 @@ namespace Gameplay.UI
                 case ChatTab.Room:
                     if (_roomCode == null)
                     {
-                        SetStatus("Bạn chưa ở trong phòng nào.");
+                        SetStatus(Loc.Get("chat.no_room"));
                         return;
                     }
 
@@ -434,7 +435,7 @@ namespace Gameplay.UI
                 case ChatTab.Private:
                     if (_selected == null)
                     {
-                        SetStatus("Chọn một người bạn ở danh sách bên trái.");
+                        SetStatus(Loc.Get("chat.pick_friend"));
                         return;
                     }
 
@@ -447,7 +448,7 @@ namespace Gameplay.UI
 
             if (!sent)
             {
-                SetStatus("Chưa kết nối tới server.");
+                SetStatus(Loc.Get("common.not_connected"));
                 return;
             }
 
@@ -483,7 +484,7 @@ namespace Gameplay.UI
             Text title = CreateText(panel, "Title", 40, AccentColor, TextAnchor.MiddleCenter);
             title.fontStyle = FontStyle.Bold;
             Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(160f, -150f), new Vector2(-160f, -70f));
-            title.text = "Trò chuyện";
+            title.text = Loc.Get("home.chat");
 
             var close = new GameObject("Close", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
             close.SetParent(panel, false);
@@ -499,9 +500,9 @@ namespace Gameplay.UI
             ButtonFeedback.Attach(close.GetComponent<Button>());
 
             // Tabs under the title, each with its unread badge.
-            AddTab(panel, ChatTab.World, "Thế giới", 0);
-            AddTab(panel, ChatTab.Room, "Phòng", 1);
-            AddTab(panel, ChatTab.Private, "Riêng", 2);
+            AddTab(panel, ChatTab.World, Loc.Get("chat.world"), 0);
+            AddTab(panel, ChatTab.Room, Loc.Get("chat.room"), 1);
+            AddTab(panel, ChatTab.Private, Loc.Get("chat.private"), 2);
 
             _headerText = CreateText(panel, "Header", 24, QuietColor, TextAnchor.MiddleLeft);
             _headerText.supportRichText = true;
@@ -525,12 +526,12 @@ namespace Gameplay.UI
             _privateEmpty = CreateText(conversationBody, "Empty", 26, QuietColor, TextAnchor.MiddleCenter);
             Stretch(_privateEmpty.rectTransform);
             _privateEmpty.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _privateEmpty.text = "Chọn một người ở bên trái, hoặc bấm \"Nhắn\" cạnh một người bạn trong danh sách Bạn bè.";
+            _privateEmpty.text = Loc.Get("chat.private_empty");
 
             // Input + send, then the status line under them.
             _input = AddInput(panel);
             Place((RectTransform)_input.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(70f, 116f), new Vector2(-300f, 186f));
-            Button send = AddButton(panel, "Gửi", Send);
+            Button send = AddButton(panel, Loc.Get("common.send"), Send);
             Place((RectTransform)send.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-280f, 116f), new Vector2(-70f, 186f));
 
             _statusText = CreateText(panel, "Status", 24, new Color(1f, 0.6f, 0.5f), TextAnchor.MiddleCenter);
@@ -603,7 +604,7 @@ namespace Gameplay.UI
             Stretch(hint.rectTransform);
             hint.rectTransform.offsetMin = new Vector2(20f, 0f);
             hint.rectTransform.offsetMax = new Vector2(-20f, 0f);
-            hint.text = "Nhập tin nhắn...";
+            hint.text = Loc.Get("common.type_message");
             hint.fontStyle = FontStyle.Italic;
 
             var input = go.GetComponent<InputField>();

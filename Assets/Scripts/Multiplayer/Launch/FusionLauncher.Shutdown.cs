@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Fusion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Localizations;
 
 namespace Network.Photon
 {
@@ -39,7 +40,7 @@ namespace Network.Photon
                 _isDedicatedServerSession = false;
                 // Clients and the dedicated server both reload Home: the dedicated server waits there, idle,
                 // for the next room the backend assigns.
-                string fallback = _serverDisconnected ? "Máy chủ trận đã rời phòng." : "Đã rời phòng.";
+                string fallback = Loc.Get(_serverDisconnected ? "net.server_left" : "lobby.left");
                 ReturnToMainMenu(ResolveClientEndMessage(string.IsNullOrWhiteSpace(LastError) ? fallback : LastError, true));
                 return;
             }
@@ -120,8 +121,8 @@ namespace Network.Photon
                 return message;
 
             return observedResult.Value == MatchPhase.Victory
-                ? "Trận đấu kết thúc: CHIẾN THẮNG."
-                : "Trận đấu kết thúc: THẤT BẠI.";
+                ? Loc.Get("match.end_victory")
+                : Loc.Get("match.end_defeat");
         }
 
         private void PublishStatus(string message)
@@ -133,7 +134,7 @@ namespace Network.Photon
         {
             _isStarting = false;
             LastError = string.IsNullOrWhiteSpace(message)
-                ? "Phiên kết nối mạng bị lỗi."
+                ? Loc.Get("net.session_error")
                 : message;
 
             if (_sessionFailurePublished)
@@ -224,25 +225,25 @@ namespace Network.Photon
             bool serverDisconnected)
         {
             if (wasClientSession && serverDisconnected)
-                return "Máy chủ trận đã rời phòng.";
+                return Loc.Get("net.server_left");
 
             switch (reason)
             {
                 case ShutdownReason.GameNotFound:
-                    return "Không tìm thấy phòng.";
+                    return Loc.Get("net.room_not_found");
                 case ShutdownReason.GameIsFull:
-                    return "Phòng đã đầy.";
+                    return Loc.Get("net.room_full");
                 case ShutdownReason.GameClosed:
                 case ShutdownReason.DisconnectedByPluginLogic:
-                    return "Phòng đã đóng hoặc trận đấu đã bắt đầu.";
+                    return Loc.Get("net.room_closed");
                 case ShutdownReason.ConnectionTimeout:
                 case ShutdownReason.PhotonCloudTimeout:
                 case ShutdownReason.OperationTimeout:
-                    return "Kết nối tới máy chủ bị quá thời gian.";
+                    return Loc.Get("net.timeout");
                 case ShutdownReason.Ok:
-                    return "Đã rời phòng.";
+                    return Loc.Get("lobby.left");
                 default:
-                    return "Không kết nối được tới phòng.";
+                    return Loc.Get("net.room_connect_failed");
             }
         }
 

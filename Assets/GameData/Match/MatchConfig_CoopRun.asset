@@ -237,4 +237,4 @@ MonoBehaviour:
   resultScreenSeconds: 15
   freeSkillMana: 0
   disableEnemies: 0
-  unlockAllSkills: 1
+  unlockAllSkills: 0
