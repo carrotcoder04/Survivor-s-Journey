@@ -911,4 +911,8 @@ MonoBehaviour:
     <Value>k__BackingField: "Connection failed: {0}."
   - <Key>k__BackingField: net.lobby_unavailable
     <Value>k__BackingField: "The lobby is not available right now."
+  - <Key>k__BackingField: home.player_info
+    <Value>k__BackingField: "{0}\n{1} \u00B7 Lv {2}"
+  - <Key>k__BackingField: home.player_send_failed
+    <Value>k__BackingField: "Could not send. Try again later."
   <GId>k__BackingField: 0

@@ -101,5 +101,15 @@ namespace Network
         ChatMessage = 161,
         /// <summary>Request EmptyMessage, response ChatHistoryResult.</summary>
         ChatHistory = 162,
+
+        // Nhìn thấy nhau ở map sảnh (Home).
+        /// <summary>Request LobbyEnterRequest, response LobbySnapshot.</summary>
+        LobbyEnter = 170,
+        /// <summary>Request LobbyMoveRequest, không có trả lời.</summary>
+        LobbyMove = 171,
+        /// <summary>Request EmptyMessage, không có trả lời.</summary>
+        LobbyLeave = 172,
+        /// <summary>Backend đẩy xuống người trong kênh sảnh (LobbyUpdate).</summary>
+        LobbyUpdate = 173,
     }
 }

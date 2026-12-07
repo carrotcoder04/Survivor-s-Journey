@@ -33,6 +33,12 @@ namespace Gameplay.Home
 
         public Vector2 Position => transform.position;
 
+        /// <summary>Đang chạy (để báo cho người khác ở sảnh).</summary>
+        public bool IsRunning => _isRunning;
+
+        /// <summary>Hình đang quay sang trái.</summary>
+        public bool FacingLeft => _spriteRenderer != null && _spriteRenderer.flipX;
+
         /// <summary>Gắn hình nhân vật (bản sao Visuals của player prefab theo hệ).</summary>
         public void SetVisuals(GameObject visualsPrefab, string characterName)
         {

@@ -160,6 +160,19 @@ namespace Network.Session.States
                     manager.Invoke(() => manager.RaiseChatHistory(result.Messages ?? System.Array.Empty<ChatMessage>()));
                     break;
                 }
+                case MessageTag.LobbyEnter:
+                {
+                    var snapshot = message.Reader.MemRead<LobbySnapshot>() ?? new LobbySnapshot();
+                    manager.Invoke(() => manager.RaiseLobbySnapshot(snapshot));
+                    break;
+                }
+                case MessageTag.LobbyUpdate:
+                {
+                    var update = message.Reader.MemRead<LobbyUpdate>();
+                    if (update != null)
+                        manager.Invoke(() => manager.RaiseLobbyUpdate(update));
+                    break;
+                }
                 case MessageTag.GetLeaderboard:
                 {
                     var result = message.Reader.MemRead<LeaderboardResult>() ?? new LeaderboardResult();

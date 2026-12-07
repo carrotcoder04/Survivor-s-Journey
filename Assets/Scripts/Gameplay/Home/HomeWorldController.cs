@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Network.Messages;
 using Network.Photon;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -27,8 +29,15 @@ namespace Gameplay.Home
 
         private HomeNpc _nearest;
         private bool _inputEnabled = true;
+        private readonly Dictionary<int, HomeRemotePlayer> _remotes = new Dictionary<int, HomeRemotePlayer>();
 
         public event Action<HomeFeature> FeatureRequested;
+
+        /// <summary>Chạm/click trúng nhân vật của người chơi khác.</summary>
+        public event Action<LobbyPlayerInfo> RemotePlayerTapped;
+
+        /// <summary>Nhân vật của mình (vị trí, hướng, đang chạy) để báo cho người khác.</summary>
+        public HomePlayer LocalPlayer => player;
 
         /// <summary>Player prefabs by class (their "Visuals" are also used by UI previews).</summary>
         public PlayerPrefabCatalog PlayerPrefabs => playerPrefabs;
@@ -62,12 +71,11 @@ namespace Gameplay.Home
         /// <summary>Gắn hình nhân vật theo hệ (Visuals của player prefab trong trận) và đặt ở điểm xuất hiện.</summary>
         public void SpawnPlayer(byte characterClass, string characterName)
         {
-            var prefab = playerPrefabs != null ? playerPrefabs.Get(characterClass) : null;
-            var visuals = prefab != null ? prefab.transform.Find("Visuals") : null;
+            var visuals = GetVisuals(characterClass);
             if (visuals == null)
                 Debug.LogWarning("[HomeWorld] Player prefab has no 'Visuals' child; the home character has no sprite.", this);
 
-            player.SetVisuals(visuals != null ? visuals.gameObject : null, characterName);
+            player.SetVisuals(visuals, characterName);
             if (spawnPoint != null)
                 player.Teleport(spawnPoint.position);
             if (cameraFollow != null)
@@ -76,6 +84,47 @@ namespace Gameplay.Home
                 cameraFollow.SnapToTarget();
             }
         }
+
+        private GameObject GetVisuals(byte characterClass)
+        {
+            var prefab = playerPrefabs != null ? playerPrefabs.Get(characterClass) : null;
+            var visuals = prefab != null ? prefab.transform.Find("Visuals") : null;
+            return visuals != null ? visuals.gameObject : null;
+        }
+
+        /// <summary>Hiện (hoặc cập nhật) nhân vật của một người khác trong kênh sảnh.</summary>
+        public void ShowRemote(LobbyPlayerInfo info)
+        {
+            if (info == null || player == null)
+                return;
+
+            if (_remotes.TryGetValue(info.Id, out var existing) && existing != null)
+            {
+                existing.Apply(info);
+                return;
+            }
+
+            _remotes[info.Id] = HomeRemotePlayer.Create(player, GetVisuals(info.Class), info);
+        }
+
+        public void MoveRemote(LobbyPlayerMove move)
+        {
+            if (move != null && _remotes.TryGetValue(move.Id, out var remote) && remote != null)
+                remote.Apply(move);
+        }
+
+        public void RemoveRemote(int id)
+        {
+            if (!_remotes.TryGetValue(id, out var remote))
+                return;
+
+            _remotes.Remove(id);
+            if (remote != null)
+                Destroy(remote.gameObject);
+        }
+
+        /// <summary>Id những người khác đang hiện trên map (bản sao, sửa thoải mái).</summary>
+        public List<int> RemoteIds => new List<int>(_remotes.Keys);
 
         private void Update()
         {
@@ -92,6 +141,14 @@ namespace Gameplay.Home
 
         private void HandleTap(Vector2 worldPoint)
         {
+            HomeRemotePlayer other = FindRemoteAt(worldPoint);
+            if (other != null && other.Info != null)
+            {
+                player.Stop();
+                RemotePlayerTapped?.Invoke(other.Info);
+                return;
+            }
+
             HomeNpc tapped = FindNpcAt(worldPoint);
             if (tapped == null)
             {
@@ -116,6 +173,27 @@ namespace Gameplay.Home
                 if (_inputEnabled && tapped.IsInRange(player.Position))
                     Interact(tapped);
             });
+        }
+
+        /// <summary>Người gần điểm chạm nhất trong số những người bị chạm trúng.</summary>
+        private HomeRemotePlayer FindRemoteAt(Vector2 worldPoint)
+        {
+            HomeRemotePlayer best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var remote in _remotes.Values)
+            {
+                if (remote == null || !remote.HitTest(worldPoint))
+                    continue;
+
+                float distance = ((Vector2)remote.transform.position - worldPoint).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = remote;
+                }
+            }
+
+            return best;
         }
 
         private HomeNpc FindNpcAt(Vector2 worldPoint)

@@ -63,6 +63,7 @@ namespace Gameplay
         private Text _roomChatBadge;
         private LeaderboardPanel _leaderboardPanel;
         private RoomInviteToast _inviteToast;
+        private LobbyPlayerMenu _playerMenu;
         private LanguagePicker _languagePicker;
         private Text _friendBadge;
         private bool _isInitialized;
@@ -142,6 +143,9 @@ namespace Gameplay
             CharacterPreview.Catalog = world.PlayerPrefabs;
             var character = NetworkManager.MyCharacter;
             world.SpawnPlayer(character != null ? (byte)character.Class : (byte)0, character?.Name);
+            // Nhìn thấy những người chơi khác đang ở sảnh (cùng kênh trên server).
+            world.RemotePlayerTapped += OpenPlayerMenu;
+            gameObject.AddComponent<HomeLobbySync>().Init(NetworkManager, world, character != null ? character.Id : 0);
             RefreshCharacterText();
             // Nạp sẵn dữ liệu vật phẩm (Addressables) để mở shop/túi đồ không phải chờ.
             _ = ItemDatabase.LoadAsync();
@@ -192,9 +196,15 @@ namespace Gameplay
                 return;
 
             if (world != null)
+            {
                 world.FeatureRequested -= OpenFeature;
+                world.RemotePlayerTapped -= OpenPlayerMenu;
+            }
             if (NetworkManager != null)
+            {
                 NetworkManager.OnRoomInvite -= HandleRoomInvite;
+                NetworkManager.OnFriendAction -= HandlePlayerMenuFriendAction;
+            }
             if (GameServices != null && LanguageManager != null)
                 LanguageManager.OnLanguageChanged -= HandleLanguageChanged;
             if (fusionPanel != null)
@@ -358,6 +368,23 @@ namespace Gameplay
             _inviteToast.RejoinAccepted += RejoinFromOffer;
             NetworkManager.OnRoomInvite += HandleRoomInvite;
 
+            // Chạm vào người khác ở sảnh: thẻ Kết bạn / Nhắn.
+            _playerMenu = LobbyPlayerMenu.Create((RectTransform)canvas.rootCanvas.transform, font);
+            _playerMenu.Closed += ShowWorld;
+            _playerMenu.AddFriendRequested += info =>
+            {
+                if (info != null && !NetworkManager.SendFriendRequest(info.Id))
+                    _playerMenu.SetStatus(Loc.Get("home.player_send_failed"));
+            };
+            _playerMenu.MessageRequested += info =>
+            {
+                if (info == null)
+                    return;
+                _playerMenu.Hide();
+                _chatPanel.OpenPrivate(info.Id, info.Name);
+            };
+            NetworkManager.OnFriendAction += HandlePlayerMenuFriendAction;
+
             // Đổi ngôn ngữ: nút trên HUD (dưới "Trò chuyện") mở bảng chọn.
             _languagePicker = LanguagePicker.Create((RectTransform)canvas.rootCanvas.transform, font);
             _languagePicker.Closed += ShowWorld;
@@ -375,6 +402,26 @@ namespace Gameplay
         private void HandleLanguageChanged(Language language)
         {
             RefreshCharacterText();
+        }
+
+        private void OpenPlayerMenu(LobbyPlayerInfo info)
+        {
+            if (_playerMenu == null || info == null)
+                return;
+
+            SetWorldActive(false);
+            _playerMenu.Show(info);
+        }
+
+        /// <summary>Kết quả "Kết bạn" bấm trên thẻ người chơi ở sảnh.</summary>
+        private void HandlePlayerMenuFriendAction(Network.MessageTag tag, FriendActionResult result)
+        {
+            if (tag != Network.MessageTag.SendFriendRequest || _playerMenu == null || _playerMenu.CurrentId == 0)
+                return;
+
+            _playerMenu.SetStatus(result.Success
+                ? Loc.Get("social.request_sent")
+                : string.Join("\n", result.Messages ?? System.Array.Empty<string>()));
         }
 
         private void OpenChat()
