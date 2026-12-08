@@ -28,6 +28,10 @@ namespace Gameplay.UI
         private GameObject _visuals;
         private int _shownClass = -1;
 
+        /// <summary>Margin around the character (1 = touching the edges) and the smallest framed half-height.</summary>
+        public float FramePadding { get; set; } = 1.2f;
+        public float MinFrameSize { get; set; } = 0.5f;
+
         /// <summary>A square preview filling <paramref name="host"/> (kept square), ignored by its layout.</summary>
         public static CharacterPreview Create(RectTransform host)
         {
@@ -116,7 +120,7 @@ namespace Gameplay.UI
             _stage = new GameObject("CharacterPreviewStage").transform;
             _stage.position = StageOrigin + new Vector3(StageSpacing * _nextStage++, 0f, 0f);
 
-            _texture = new RenderTexture(TextureSize, TextureSize, 16, RenderTextureFormat.ARGB32) { name = "CharacterPreview" };
+            _texture = new RenderTexture(TextureSize, TextureSize, 16, RenderTextureFormat.ARGB32) { name = "CharacterPreview", filterMode = FilterMode.Point };
             var cameraObject = new GameObject("PreviewCamera");
             cameraObject.transform.SetParent(_stage, false);
             _camera = cameraObject.AddComponent<Camera>();
@@ -141,19 +145,71 @@ namespace Gameplay.UI
                 if (!(renderer is SpriteRenderer) && !(renderer is MeshRenderer))
                     continue;
 
+                Bounds part = renderer.bounds;
                 if (first)
                 {
-                    bounds = renderer.bounds;
+                    bounds = part;
                     first = false;
                 }
                 else
                 {
-                    bounds.Encapsulate(renderer.bounds);
+                    bounds.Encapsulate(part);
                 }
             }
 
+            // Frame the whole sprite first (it surely fits), then refit to the pixels actually drawn.
             _camera.transform.position = new Vector3(bounds.center.x, bounds.center.y, _stage.position.z - 10f);
-            _camera.orthographicSize = Mathf.Max(0.5f, Mathf.Max(bounds.extents.y, bounds.extents.x) * 1.2f);
+            _camera.orthographicSize = Mathf.Max(0.05f, Mathf.Max(bounds.extents.y, bounds.extents.x) * 1.2f);
+            FitToDrawnPixels(bounds);
+        }
+
+        /// <summary>
+        /// Hero frames carry empty space on one side, so centring on the sprite rect looks off-centre.
+        /// Renders once, finds the opaque pixels and re-centres / re-zooms the camera on them (one small readback).
+        /// </summary>
+        private void FitToDrawnPixels(Bounds fallback)
+        {
+            _camera.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = _texture;
+            var readback = new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, false);
+            readback.ReadPixels(new Rect(0, 0, TextureSize, TextureSize), 0, 0);
+            RenderTexture.active = previous;
+            Color32[] pixels = readback.GetPixels32();
+            Destroy(readback);
+
+            int minX = TextureSize, minY = TextureSize, maxX = -1, maxY = -1;
+            for (int y = 0; y < TextureSize; y++)
+            {
+                for (int x = 0; x < TextureSize; x++)
+                {
+                    if (pixels[y * TextureSize + x].a < 8)
+                        continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+
+            float halfSize;
+            Vector3 center;
+            if (maxX < 0)
+            {
+                center = fallback.center;
+                halfSize = Mathf.Max(fallback.extents.y, fallback.extents.x);
+            }
+            else
+            {
+                float worldPerPixel = 2f * _camera.orthographicSize / TextureSize;
+                Vector3 origin = _camera.transform.position;
+                center = origin + new Vector3(((minX + maxX + 1) * 0.5f - TextureSize * 0.5f) * worldPerPixel,
+                    ((minY + maxY + 1) * 0.5f - TextureSize * 0.5f) * worldPerPixel, 0f);
+                halfSize = Mathf.Max(maxX - minX + 1, maxY - minY + 1) * 0.5f * worldPerPixel;
+            }
+
+            _camera.transform.position = new Vector3(center.x, center.y, _camera.transform.position.z);
+            _camera.orthographicSize = Mathf.Max(MinFrameSize, halfSize * FramePadding);
         }
     }
 }

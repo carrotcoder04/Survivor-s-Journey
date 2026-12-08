@@ -239,7 +239,7 @@ namespace Gameplay.UI
         {
             var text = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             text.rectTransform.SetParent(parent, false);
-            text.font = _font != null ? _font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = _font != null ? _font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             text.fontSize = size;
             text.fontStyle = FontStyle.Bold;
             text.alignment = alignment;

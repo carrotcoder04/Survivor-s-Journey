@@ -28,7 +28,7 @@ namespace Gameplay.UI
 
         public static LanguagePicker Create(RectTransform canvasRoot, Font font)
         {
-            font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
 
             var overlay = new GameObject("LanguagePicker", typeof(RectTransform), typeof(Image), typeof(Button));
             var rect = (RectTransform)overlay.transform;
@@ -93,7 +93,7 @@ namespace Gameplay.UI
         /// <summary>Nút "Ngôn ngữ" ở góc trên bên phải của <paramref name="parent"/>, bấm thì mở <paramref name="picker"/>.</summary>
         public static Button CreateOpenButton(RectTransform parent, Font font, LanguagePicker picker, Vector2 position)
         {
-            font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             var go = new GameObject("LanguageButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             go.GetComponent<LayoutElement>().ignoreLayout = true;
             var rect = (RectTransform)go.transform;

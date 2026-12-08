@@ -51,7 +51,7 @@ namespace Gameplay.UI
             var indicators = canvasObject.AddComponent<ThreatIndicators>();
             // Arrows hug the edge of the safe area, not the notch.
             indicators._root = SafeArea.CreateContainer((RectTransform)canvasObject.transform);
-            indicators._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            indicators._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             return indicators;
         }
 

@@ -100,7 +100,7 @@ namespace Gameplay.UI
             label.rectTransform.SetParent(layer, false);
             label.rectTransform.sizeDelta = new Vector2(600f, 80f);
             label.rectTransform.anchoredPosition = Center(layer, target);
-            label.font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             label.fontSize = size;
             label.fontStyle = FontStyle.Bold;
             label.alignment = TextAnchor.MiddleCenter;

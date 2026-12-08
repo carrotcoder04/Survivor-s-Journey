@@ -9,9 +9,9 @@ using Localizations;
 namespace Gameplay.UI
 {
     /// <summary>
-    /// Home's leaderboard (by level, then exp), whole server or friends only. The top three stand on a podium with their
-    /// animated characters (<see cref="CharacterPreview"/>) in gold, silver and bronze light; everyone else is a row with a
-    /// rank badge, class, level and a bar of exp toward the next level; the player's own rank is pinned at the bottom.
+    /// Home's leaderboard (by level, then exp), whole server or friends only. The top three are portrait cards across the
+    /// top (second, first, third) with a rank medal; everyone else is a full-width row with a rank, head icon, class,
+    /// level and a bar of exp toward the next level; the player's own rank is pinned at the bottom.
     /// Data comes from SurvivalsJourneyServer (<see cref="NetworkManager.GetLeaderboard"/>). Built at runtime on the
     /// Home canvas, styled with the clone atlas like the other Home panels.
     /// </summary>
@@ -20,11 +20,23 @@ namespace Gameplay.UI
         private const string PanelSpritePath = "texture/largeui/UI_TXNewComer_BG";
         private const string ButtonSpritePath = "atlas/btn_retreat_270x89";
         private const string InsetSpritePath = "atlas/UI_PromptBG";
-        private const string BannerSpritePath = "atlas/UI_GShopTitle";
         private const string CloseSpritePath = "atlas/btn_menuClose_46x46";
+        // UI_Rank_N1..N3: gold, silver, bronze medals.
+        private const string MedalSpritePath = "atlas/UI_Rank_N";
+        private const string CrownSpritePath = "atlas/UI_MPTopCrown";
         // Same rule as the backend (MatchOptions.ExpPerLevelStep): level N needs N x 100 exp for the next one.
         private const int ExpPerLevelStep = 100;
-        private const float RowHeight = 78f;
+        private const float RowHeight = 60f;
+        private const float CardWidth = 400f;
+        private const float PortraitWidth = 300f;
+        // Panel layout (1560 x 960), measured from its top and bottom edges.
+        private const float CardsTop = 275f;
+        private const float ListTop = 575f;
+        private const float ListBottom = 160f;
+        private const float MineBottom = 80f;
+        private const float MineHeight = 65f;
+        // Inset from the frame's sides so the bottom bar stays clear of its corner pegs.
+        private const float SideInset = 130f;
 
         private static readonly Color TextColor = new Color(1f, 0.94f, 0.82f);
         private static readonly Color QuietColor = new Color(1f, 0.94f, 0.82f, 0.6f);
@@ -43,6 +55,7 @@ namespace Gameplay.UI
         private Text _myRank;
         private Text _myDetail;
         private Image _myBar;
+        private Image _myHead;
         private readonly Podium[] _podium = new Podium[3];
         private readonly List<GameObject> _rows = new List<GameObject>();
         private float _shownAt;
@@ -56,7 +69,7 @@ namespace Gameplay.UI
             Stretch(root);
             var panel = root.gameObject.AddComponent<LeaderboardPanel>();
             panel._network = network;
-            panel._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            panel._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             panel.Build(root);
             if (network != null)
                 network.OnLeaderboard += panel.HandleLeaderboard;
@@ -106,7 +119,7 @@ namespace Gameplay.UI
 
         private void Update()
         {
-            // The light behind the champion turns slowly; podium spots breathe.
+            // Second and third cards breathe a soft light; cards pop in one after another.
             float time = Time.unscaledTime;
             for (int index = 0; index < _podium.Length; index++)
             {
@@ -114,11 +127,13 @@ namespace Gameplay.UI
                 if (spot == null || !spot.Root.gameObject.activeSelf)
                     continue;
 
-                if (spot.Rays != null)
-                    spot.Rays.rectTransform.localRotation = Quaternion.Euler(0f, 0f, time * 20f);
-                Color glow = spot.Glow.color;
-                glow.a = 0.45f + 0.15f * Mathf.Sin(time * 2.2f + index);
-                spot.Glow.color = glow;
+                if (spot.Glow != null)
+                {
+                    Color glow = spot.Glow.color;
+                    glow.a = 0.45f + 0.15f * Mathf.Sin(time * 2.2f + index);
+                    spot.Glow.color = glow;
+                }
+
                 float pop = Mathf.Clamp01((time - _shownAt - index * 0.12f) / 0.35f);
                 spot.Root.localScale = Vector3.one * (pop < 1f ? EaseOutBack(pop) : 1f);
             }
@@ -155,12 +170,14 @@ namespace Gameplay.UI
         {
             spot.Root.gameObject.SetActive(entry != null);
             if (entry == null)
-            {
-                spot.Preview.Clear();
                 return;
-            }
 
-            spot.Preview.Show((byte)entry.Class);
+            // Fixed width, height from the art; the mask above the name strip shows head and shoulders.
+            Sprite portrait = CharacterIcons.Portrait((int)entry.Class);
+            spot.Portrait.sprite = portrait;
+            spot.Portrait.enabled = portrait != null;
+            if (portrait != null)
+                spot.Portrait.rectTransform.sizeDelta = new Vector2(PortraitWidth, PortraitWidth * portrait.rect.height / portrait.rect.width);
             spot.Name.text = entry.Name;
             spot.Name.color = entry.CharacterId == me ? Gold : TextColor;
             spot.Detail.text = $"{CharacterClassText.Get(entry.Class)} · {Loc.Get("common.level", entry.Level)}";
@@ -183,21 +200,22 @@ namespace Gameplay.UI
                 outline.effectDistance = new Vector2(2f, -2f);
             }
 
-            // Rank badge.
-            Image badge = AddImage(row, UiFx.Glow, new Color(1f, 0.94f, 0.82f, 0.18f));
-            Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, -30f), new Vector2(78f, 30f));
-            Text rank = AddText(badge.rectTransform, entry.Rank.ToString(), 28, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(rank.rectTransform);
+            // Rank, head icon, then name over class.
+            Text rank = AddText(row, entry.Rank.ToString(), 28, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Place(rank.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(10f, 0f), new Vector2(70f, 0f));
+            float head = RowHeight - 12f;
+            AddHead(row, (int)entry.Class, 80f, head);
 
-            Text name = AddText(row, entry.Name, 28, mine ? Gold : TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
-            Place(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.55f, 1f), new Vector2(100f, 0f), new Vector2(0f, -6f));
-            Text cls = AddText(row, CharacterClassText.Get(entry.Class), 22, QuietColor, TextAnchor.UpperLeft, FontStyle.Normal);
-            Place(cls.rectTransform, new Vector2(0f, 0f), new Vector2(0.55f, 0.5f), new Vector2(100f, 6f), new Vector2(0f, 0f));
+            float textLeft = 80f + head + 14f;
+            Text name = AddText(row, entry.Name, 24, mine ? Gold : TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
+            Place(name.rectTransform, new Vector2(0f, 0.45f), new Vector2(0.6f, 1f), new Vector2(textLeft, 0f), new Vector2(0f, -2f));
+            Text cls = AddText(row, CharacterClassText.Get(entry.Class), 18, QuietColor, TextAnchor.UpperLeft, FontStyle.Normal);
+            Place(cls.rectTransform, new Vector2(0f, 0f), new Vector2(0.6f, 0.45f), new Vector2(textLeft, 4f), new Vector2(0f, 0f));
 
             // Level and the exp bar toward the next level.
-            Text level = AddText(row, Loc.Get("common.level", entry.Level), 26, TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
-            Place(level.rectTransform, new Vector2(0.55f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(-24f, -8f));
-            AddExpBar(row, entry, new Vector2(0.55f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 18f), new Vector2(-24f, -8f));
+            Text level = AddText(row, Loc.Get("common.level", entry.Level), 24, TextColor, TextAnchor.LowerLeft, FontStyle.Bold);
+            Place(level.rectTransform, new Vector2(0.6f, 0.5f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(-24f, -4f));
+            AddExpBar(row, entry, new Vector2(0.6f, 0f), new Vector2(1f, 0.5f), new Vector2(0f, 12f), new Vector2(-24f, -6f));
 
             row.GetComponent<CanvasGroup>().alpha = 0f;
             row.gameObject.AddComponent<RowSlideIn>().Delay = order * 0.04f;
@@ -211,9 +229,12 @@ namespace Gameplay.UI
                 _myRank.text = "-";
                 _myDetail.text = _board == null ? string.Empty : Loc.Get("lb.unranked");
                 _myBar.fillAmount = 0f;
+                _myHead.enabled = false;
                 return;
             }
 
+            _myHead.sprite = CharacterIcons.Head((int)mine.Class);
+            _myHead.enabled = _myHead.sprite != null;
             _myRank.text = $"#{mine.Rank}";
             _myRank.color = mine.Rank == 1 ? Gold : mine.Rank == 2 ? Silver : mine.Rank == 3 ? Bronze : TextColor;
             _myDetail.text = $"{mine.Name}  ·  {CharacterClassText.Get(mine.Class)}  ·  {Loc.Get("common.level", mine.Level)}  ·  {mine.Exp:N0}/{NextLevelExp(mine):N0} exp";
@@ -239,12 +260,9 @@ namespace Gameplay.UI
             Sliced(panel.GetComponent<Image>(), PanelSpritePath, new Color(0.25f, 0.18f, 0.12f, 0.98f), 0.5f);
             PanelPopIn.Attach(panel.gameObject);
 
-            // Title banner under the frame's rope.
-            Image banner = AddImage(panel, UnityEngine.Resources.Load<Sprite>(BannerSpritePath), Color.white);
-            banner.preserveAspect = true;
-            Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-300f, -172f), new Vector2(300f, -82f));
-            Text title = AddText(banner.rectTransform, Loc.Get("lb.title"), 40, new Color(1f, 0.9f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(title.rectTransform);
+            // Title straight on the frame's plate under the rope (no ornament behind the words).
+            Text title = AddText(panel, Loc.Get("lb.title"), 40, new Color(1f, 0.9f, 0.55f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-300f, -172f), new Vector2(300f, -82f));
 
             var close = new GameObject("Close", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
             close.SetParent(panel, false);
@@ -266,73 +284,88 @@ namespace Gameplay.UI
             BuildMine(panel);
         }
 
-        /// <summary>Left side: second, first, third from left to right, the first one higher.</summary>
+        /// <summary>Top: second, first, third from left to right; the first card is taller and wears the crown.</summary>
         private void BuildPodium(RectTransform panel)
         {
-            var area = new GameObject("Podium", typeof(RectTransform)).GetComponent<RectTransform>();
-            area.SetParent(panel, false);
-            Place(area, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(80f, 150f), new Vector2(720f, -270f));
-
-            _podium[1] = CreateSpot(area, 1, Silver, 0.17f, 130f, false);
-            _podium[0] = CreateSpot(area, 0, Gold, 0.5f, 190f, true);
-            _podium[2] = CreateSpot(area, 2, Bronze, 0.83f, 90f, false);
+            const float gap = 30f;
+            _podium[1] = CreateSpot(panel, 1, Silver, -(CardWidth + gap), 15f, 255f);
+            _podium[0] = CreateSpot(panel, 0, Gold, 0f, 0f, 275f);
+            _podium[2] = CreateSpot(panel, 2, Bronze, CardWidth + gap, 15f, 255f);
         }
 
-        private Podium CreateSpot(RectTransform area, int place, Color color, float x, float pedestalHeight, bool champion)
+        private Podium CreateSpot(RectTransform panel, int place, Color color, float x, float drop, float height)
         {
+            const float pad = 14f;
+            const float strip = 82f;
+            bool champion = place == 0;
             var spot = new Podium();
             spot.Root = new GameObject($"Place{place + 1}", typeof(RectTransform)).GetComponent<RectTransform>();
-            spot.Root.SetParent(area, false);
-            spot.Root.anchorMin = spot.Root.anchorMax = new Vector2(x, 0f);
-            spot.Root.pivot = new Vector2(0.5f, 0f);
-            spot.Root.sizeDelta = new Vector2(200f, 520f);
+            spot.Root.SetParent(panel, false);
+            // Centre pivot so the pop-in grows from the middle of the card.
+            spot.Root.anchorMin = spot.Root.anchorMax = new Vector2(0.5f, 1f);
+            spot.Root.sizeDelta = new Vector2(CardWidth, height);
+            spot.Root.anchoredPosition = new Vector2(x, -(CardsTop + drop + height / 2f));
 
-            // Pedestal with the place number.
-            Image pedestal = AddImage(spot.Root, UnityEngine.Resources.Load<Sprite>(InsetSpritePath), Color.Lerp(color, Color.black, 0.35f));
-            Sliced(pedestal, InsetSpritePath, Color.Lerp(color, Color.black, 0.35f), 1f);
-            Place(pedestal.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(0f, pedestalHeight));
-            Text number = AddText(pedestal.rectTransform, (place + 1).ToString(), champion ? 72 : 60, color, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Stretch(number.rectTransform);
+            Image card = AddImage(spot.Root, null, Color.white);
+            Sliced(card, InsetSpritePath, Color.Lerp(color, Color.black, 0.45f), 1f);
+            card.color = Color.Lerp(color, Color.black, 0.45f);
+            Stretch(card.rectTransform);
 
-            float top = pedestalHeight;
-            if (champion)
+            // Soft light behind second and third only; the champion card stays clean.
+            if (!champion)
             {
-                spot.Rays = AddImage(spot.Root, UiFx.Rays, new Color(color.r, color.g, color.b, 0.55f));
-                Place(spot.Rays.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(-170f, top + 60f - 170f + 70f), new Vector2(170f, top + 60f + 170f + 70f));
+                spot.Glow = AddImage(spot.Root, UiFx.Glow, new Color(color.r, color.g, color.b, 0.5f));
+                Place(spot.Glow.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-120f, -220f), new Vector2(120f, 20f));
             }
 
-            spot.Glow = AddImage(spot.Root, UiFx.Glow, new Color(color.r, color.g, color.b, 0.5f));
-            Place(spot.Glow.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-120f, top - 20f), new Vector2(120f, top + 220f));
+            // Portrait from the top of the card down to the name strip.
+            var mask = new GameObject("Portrait", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            mask.SetParent(spot.Root, false);
+            Place(mask, Vector2.zero, Vector2.one, new Vector2(pad, pad + strip), new Vector2(-pad, -pad));
+            spot.Portrait = AddImage(mask, null, Color.white);
+            spot.Portrait.rectTransform.anchorMin = spot.Portrait.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            spot.Portrait.rectTransform.pivot = new Vector2(0.5f, 1f);
+            spot.Portrait.rectTransform.anchoredPosition = Vector2.zero;
 
-            float size = champion ? 210f : 180f;
-            var previewHost = new GameObject("Character", typeof(RectTransform)).GetComponent<RectTransform>();
-            previewHost.SetParent(spot.Root, false);
-            Place(previewHost, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-size / 2f, top), new Vector2(size / 2f, top + size));
-            spot.Preview = CharacterPreview.Create(previewHost);
+            Image nameStrip = AddImage(spot.Root, null, new Color(0f, 0f, 0f, 0.67f));
+            Place(nameStrip.rectTransform, Vector2.zero, new Vector2(1f, 0f), new Vector2(pad, pad), new Vector2(-pad, pad + strip));
+            spot.Name = AddText(nameStrip.rectTransform, string.Empty, champion ? 30 : 26, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Place(spot.Name.rectTransform, new Vector2(0f, 0.45f), Vector2.one, Vector2.zero, Vector2.zero);
+            spot.Detail = AddText(nameStrip.rectTransform, string.Empty, 20, QuietColor, TextAnchor.MiddleCenter, FontStyle.Normal);
+            Place(spot.Detail.rectTransform, Vector2.zero, new Vector2(1f, 0.45f), Vector2.zero, Vector2.zero);
 
-            spot.Name = AddText(spot.Root, string.Empty, champion ? 30 : 26, TextColor, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Place(spot.Name.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(-30f, top + size + 6f), new Vector2(30f, top + size + 44f));
-            spot.Detail = AddText(spot.Root, string.Empty, 20, QuietColor, TextAnchor.MiddleCenter, FontStyle.Normal);
-            Place(spot.Detail.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(-30f, top + size + 44f), new Vector2(30f, top + size + 74f));
+            // Medal in the top-left corner (10x14 pixel art, scaled 5x).
+            Image medal = AddImage(spot.Root, UnityEngine.Resources.Load<Sprite>(MedalSpritePath + (place + 1)), color);
+            if (medal.sprite != null)
+                medal.color = Color.white;
+            Place(medal.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -10f - 70f), new Vector2(pad + 50f, -10f));
+
+            if (champion)
+            {
+                // Crown sitting on the card's top edge (34x20 pixel art).
+                Image crown = AddImage(spot.Root, UnityEngine.Resources.Load<Sprite>(CrownSpritePath), Color.white);
+                crown.enabled = crown.sprite != null;
+                Place(crown.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-27f, -16f), new Vector2(27f, 16f));
+            }
+
             spot.Root.gameObject.SetActive(false);
             return spot;
         }
 
-        /// <summary>Right side: rank 4 and below.</summary>
+        /// <summary>Under the cards, full width: rank 4 and below.</summary>
         private void BuildList(RectTransform panel)
         {
             var scrollObject = new GameObject("List", typeof(RectTransform), typeof(Image), typeof(ScrollRect));
             var scrollRect = (RectTransform)scrollObject.transform;
             scrollRect.SetParent(panel, false);
-            Place(scrollRect, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(760f, 150f), new Vector2(-80f, -270f));
+            Place(scrollRect, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(SideInset, ListBottom), new Vector2(-SideInset, -ListTop));
             Sliced(scrollObject.GetComponent<Image>(), InsetSpritePath, new Color(0f, 0f, 0f, 0.35f), 1f);
 
             var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
             viewport.SetParent(scrollRect, false);
             Stretch(viewport);
-            viewport.offsetMin = new Vector2(14f, 14f);
-            viewport.offsetMax = new Vector2(-14f, -14f);
+            viewport.offsetMin = new Vector2(12f, 10f);
+            viewport.offsetMax = new Vector2(-12f, -10f);
 
             _list = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter))
                 .GetComponent<RectTransform>();
@@ -365,18 +398,19 @@ namespace Gameplay.UI
         private void BuildMine(RectTransform panel)
         {
             Image bar = AddImage(panel, null, new Color(1f, 0.78f, 0.25f, 0.22f));
-            Place(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(80f, 50f), new Vector2(-80f, 130f));
+            Place(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(SideInset, MineBottom), new Vector2(-SideInset, MineBottom + MineHeight));
             var outline = bar.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(1f, 0.8f, 0.3f, 0.8f);
             outline.effectDistance = new Vector2(2f, -2f);
 
             Text label = AddText(bar.rectTransform, Loc.Get("lb.your_rank"), 22, QuietColor, TextAnchor.MiddleLeft, FontStyle.Normal);
             Place(label.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(24f, 0f), new Vector2(190f, 0f));
-            _myRank = AddText(bar.rectTransform, "-", 40, TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Place(_myRank.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(190f, 0f), new Vector2(330f, 0f));
+            _myRank = AddText(bar.rectTransform, "-", 36, TextColor, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Place(_myRank.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(190f, 0f), new Vector2(280f, 0f));
+            _myHead = AddHead(bar.rectTransform, -1, 285f, MineHeight - 14f);
             _myDetail = AddText(bar.rectTransform, string.Empty, 24, TextColor, TextAnchor.MiddleLeft, FontStyle.Normal);
-            Place(_myDetail.rectTransform, new Vector2(0f, 0.35f), new Vector2(1f, 1f), new Vector2(340f, 0f), new Vector2(-24f, 0f));
-            _myBar = AddBar(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.35f), new Vector2(340f, 12f), new Vector2(-24f, -2f));
+            Place(_myDetail.rectTransform, new Vector2(0f, 0.35f), new Vector2(1f, 1f), new Vector2(355f, 0f), new Vector2(-24f, 0f));
+            _myBar = AddBar(bar.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.35f), new Vector2(355f, 10f), new Vector2(-24f, -2f));
         }
 
         // ------------------------------------------------------------------ helpers
@@ -387,6 +421,18 @@ namespace Gameplay.UI
             fill.fillAmount = ExpProgress(entry);
             Text exp = AddText(row, $"{entry.Exp:N0} exp", 20, QuietColor, TextAnchor.MiddleRight, FontStyle.Normal);
             Place(exp.rectTransform, anchorMin, anchorMax, new Vector2(0f, offsetMin.y), offsetMax);
+        }
+
+        /// <summary>Square class head icon, left edge at <paramref name="left"/>, vertically centred; hidden without art.</summary>
+        private static Image AddHead(RectTransform parent, int characterClass, float left, float size)
+        {
+            Image head = AddImage(parent, CharacterIcons.Head(characterClass), Color.white);
+            head.rectTransform.anchorMin = head.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+            head.rectTransform.pivot = new Vector2(0f, 0.5f);
+            head.rectTransform.anchoredPosition = new Vector2(left, 0f);
+            head.rectTransform.sizeDelta = new Vector2(size, size);
+            head.enabled = head.sprite != null;
+            return head;
         }
 
         /// <summary>A thin bar (dark track + gold fill); returns the fill (set its fillAmount).</summary>
@@ -503,8 +549,7 @@ namespace Gameplay.UI
         {
             public RectTransform Root;
             public Image Glow;
-            public Image Rays;
-            public CharacterPreview Preview;
+            public Image Portrait;
             public Text Name;
             public Text Detail;
         }

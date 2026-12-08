@@ -90,7 +90,7 @@ namespace Gameplay.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 1f;
             var hud = canvasObject.AddComponent<TeamCommsHud>();
-            hud._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            hud._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             hud.Build(SafeArea.CreateContainer((RectTransform)canvasObject.transform));
             return hud;
         }

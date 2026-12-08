@@ -7,8 +7,13 @@ namespace Gameplay.Home
     [RequireComponent(typeof(SortingGroup))]
     public sealed class HomeYSort : MonoBehaviour
     {
+        // Just above the map (Camp_01 is at -1000) and below every y-sorted character.
+        private const int FloorOrder = -990;
+
         [SerializeField] private bool isStatic = true;
         [SerializeField] private int baseOrder;
+        [Tooltip("Flat on the ground (a portal pad): always drawn under characters, whatever its y.")]
+        [SerializeField] private bool onFloor;
 
         private SortingGroup _group;
 
@@ -26,7 +31,7 @@ namespace Gameplay.Home
 
         private void Apply()
         {
-            _group.sortingOrder = baseOrder - Mathf.RoundToInt(transform.position.y * 100f);
+            _group.sortingOrder = onFloor ? FloorOrder : baseOrder - Mathf.RoundToInt(transform.position.y * 100f);
         }
     }
 }

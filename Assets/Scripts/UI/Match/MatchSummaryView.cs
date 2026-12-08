@@ -40,7 +40,7 @@ namespace Gameplay.UI
             root.sizeDelta = size;
             root.GetComponent<Image>().color = PanelColor;
             var view = root.gameObject.AddComponent<MatchSummaryView>();
-            view._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            view._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             view.Build(root);
             root.gameObject.SetActive(false);
             return view;

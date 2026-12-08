@@ -76,6 +76,7 @@ namespace Gameplay.Home
                 Debug.LogWarning("[HomeWorld] Player prefab has no 'Visuals' child; the home character has no sprite.", this);
 
             player.SetVisuals(visuals, characterName);
+            AttachHeadBar(characterClass);
             if (spawnPoint != null)
                 player.Teleport(spawnPoint.position);
             if (cameraFollow != null)
@@ -83,6 +84,22 @@ namespace Gameplay.Home
                 cameraFollow.SetTarget(player.transform);
                 cameraFollow.SnapToTarget();
             }
+        }
+
+        /// <summary>Same level badge + HP/MP bar as in the match (copied from the class prefab), full, split by base stats.</summary>
+        private void AttachHeadBar(byte characterClass)
+        {
+            var prefab = playerPrefabs != null ? playerPrefabs.Get(characterClass) : null;
+            var source = prefab != null ? prefab.transform.Find("HeadBar") : null;
+            if (source == null || player.transform.Find("HeadBar") != null)
+                return;
+
+            var headBar = Instantiate(source.gameObject, player.transform, false);
+            headBar.name = "HeadBar";
+            var view = headBar.GetComponentInChildren<Gameplay.UI.PlayerHeadBarView>(true);
+            var stats = prefab.GetComponentInChildren<Gameplay.Stats.CharacterStats>(true);
+            if (view != null && stats != null)
+                view.ShowFull(Gameplay.Stats.CharacterStatRules.GetMaxHealth(stats), Gameplay.Stats.CharacterStatRules.GetMaxMana(stats));
         }
 
         private GameObject GetVisuals(byte characterClass)

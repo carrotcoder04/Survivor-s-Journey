@@ -47,10 +47,15 @@ namespace Gameplay.Shop
             {
                 nameText.text = itemName ?? string.Empty;
                 nameText.color = item != null ? ItemDisplay.RarityColor(item.Rarity) : Color.white;
+                // Empty rows leave the layout so the icon sits in the middle of the slot.
+                nameText.gameObject.SetActive(nameText.text.Length > 0);
             }
 
             if (infoText != null)
+            {
                 infoText.text = info ?? string.Empty;
+                infoText.gameObject.SetActive(infoText.text.Length > 0);
+            }
 
             SetLevel(0);
         }

@@ -326,6 +326,8 @@ MonoBehaviour:
   combatSlot: 0
   button: {fileID: 7810599707187581786}
   icon: {fileID: 7084702034209485825}
+  skillIcon: {fileID: 0}
+  skillIconInset: 0.1
   cooldownText: {fileID: 0}
   cooldownOverlay: {fileID: 0}
   label: {fileID: 1741587587313258966}
@@ -401,7 +403,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 12800000, guid: dd1a0d7679e323e41a50365d7916828c, type: 3}
     m_FontSize: 27
     m_FontStyle: 0
     m_BestFit: 0
@@ -413,7 +415,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "ĐÁNH"
+  m_Text: "\u0110\xC1NH"
 --- !u!1 &8958762364005819153
 GameObject:
   m_ObjectHideFlags: 0

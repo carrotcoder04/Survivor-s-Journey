@@ -504,6 +504,7 @@ namespace Network.Editor
             go.name = name;
             go.transform.SetParent(parent, false);
             var text = go.GetComponent<Text>();
+            text.font = Resources.Load<Font>("Fonts/Bitter-Medium"); // the game's one UI font
             text.text = value;
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;

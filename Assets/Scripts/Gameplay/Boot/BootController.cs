@@ -16,8 +16,10 @@ namespace Gameplay
     /// </summary>
     public class BootController : BaseBehaviour
     {
-        // Phần thanh tiến trình dành cho bước kết nối; phần còn lại là load scene Auth.
-        private const float ConnectProgress = 0.8f;
+        // 0 → FakeProgress chạy đều trong FakeDuration giây (giả lập); phần còn lại theo tiến trình thật
+        // (nửa đầu: kết nối xong, nửa sau: load scene Auth). Scene mới chỉ được bật khi thanh đã đầy.
+        private const float FakeProgress = 0.85f;
+        private const float FakeDuration = 4f;
 
         [SerializeField] private RectTransform progressFill;
         [SerializeField] private Text statusText;
@@ -29,7 +31,8 @@ namespace Gameplay
         [SerializeField, Min(0.1f)] private float progressSpeed = 1.5f;
 
         private float displayedProgress;
-        private float targetProgress;
+        private float fakeElapsed;
+        private bool failed;
         private AsyncOperation sceneLoad;
         private bool subscribed;
 
@@ -80,20 +83,27 @@ namespace Gameplay
 
         private void Update()
         {
-            if (sceneLoad != null)
+            float targetProgress = 0f;
+            if (!failed)
             {
-                // allowSceneActivation mặc định true nên progress dừng ở 0.9 rồi chuyển scene.
-                targetProgress = Mathf.Lerp(ConnectProgress, 1f, Mathf.Clamp01(sceneLoad.progress / 0.9f));
+                fakeElapsed += Time.unscaledDeltaTime;
+                float fake = FakeProgress * Mathf.Clamp01(fakeElapsed / FakeDuration);
+                // allowSceneActivation = false nên progress dừng ở 0.9 cho tới khi cho phép chuyển scene.
+                float real = sceneLoad != null ? 0.5f + 0.5f * Mathf.Clamp01(sceneLoad.progress / 0.9f) : 0f;
+                targetProgress = fakeElapsed < FakeDuration ? fake : Mathf.Lerp(FakeProgress, 1f, real);
             }
 
             displayedProgress = Mathf.MoveTowards(displayedProgress, targetProgress, progressSpeed * Time.unscaledDeltaTime);
             SetProgress(displayedProgress);
+
+            if (sceneLoad != null && !sceneLoad.allowSceneActivation && displayedProgress >= 0.999f)
+                sceneLoad.allowSceneActivation = true;
         }
 
         private void BeginConnect(bool force)
         {
             retryButton.gameObject.SetActive(false);
-            targetProgress = ConnectProgress * 0.9f;
+            failed = false;
             SetStatus(GetText(TextKeys.ConnectConnecting));
 
             var network = NetworkManager;
@@ -130,7 +140,9 @@ namespace Gameplay
 
         private void ShowError(string message)
         {
-            targetProgress = 0f;
+            // Thanh về 0; Thử lại thì chạy lại từ đầu.
+            failed = true;
+            fakeElapsed = 0f;
             SetStatus(message);
             retryButton.gameObject.SetActive(true);
         }
@@ -145,6 +157,8 @@ namespace Gameplay
             sceneLoad = SceneManager.LoadSceneAsync(DedicatedServerLaunchOptions.IsDedicatedServerProcess
                 ? dedicatedServerSceneName
                 : authSceneName);
+            // Dedicated server has no one watching the bar: switch as soon as it is loaded.
+            sceneLoad.allowSceneActivation = DedicatedServerLaunchOptions.IsDedicatedServerProcess;
         }
 
         private void SetProgress(float value)

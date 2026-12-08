@@ -72,7 +72,7 @@ namespace Gameplay.UI
             Stretch(root);
             var panel = root.gameObject.AddComponent<SocialPanel>();
             panel._network = network;
-            panel._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            panel._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             panel.Build(root);
             panel.Subscribe();
             root.gameObject.SetActive(false);

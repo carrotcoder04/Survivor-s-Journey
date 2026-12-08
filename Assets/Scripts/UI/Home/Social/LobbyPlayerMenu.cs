@@ -26,7 +26,7 @@ namespace Gameplay.UI
 
         public static LobbyPlayerMenu Create(RectTransform canvasRoot, Font font)
         {
-            font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             RectTransform safe = SafeArea.CreateContainer(canvasRoot);
             safe.name = "LobbyPlayerMenu";
             var menu = safe.gameObject.AddComponent<LobbyPlayerMenu>();

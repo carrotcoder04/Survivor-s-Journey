@@ -29,7 +29,7 @@ namespace Gameplay.UI
 
         public static RoomInviteToast Create(RectTransform canvasRoot, Font font)
         {
-            font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             RectTransform safe = SafeArea.CreateContainer(canvasRoot);
             safe.name = "RoomInviteToast";
             var toast = safe.gameObject.AddComponent<RoomInviteToast>();

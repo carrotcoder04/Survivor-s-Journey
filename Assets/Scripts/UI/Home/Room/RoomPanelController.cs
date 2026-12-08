@@ -129,8 +129,8 @@ namespace Gameplay
                 {
                     string leaderPrefix = player.PlayerRef == _lobbyManager.RoomLeader ? "★ " : string.Empty;
                     string state = Loc.Get(player.IsReady ? "room.ready" : "room.not_ready");
-                    string className = CharacterClassText.Get((CharacterClass)player.CharacterClass);
-                    slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), $"{className}\n{state}", false, player.CharacterClass);
+                    // The card shows the character itself, so no class name; only the ready state.
+                    slot.ShowPlayer(leaderPrefix + player.NickName.ToString(), state, false, player.CharacterClass);
                 }
                 else
                 {

@@ -45,6 +45,10 @@ namespace Gameplay.Home
                 DestroyImmediate(body);
             foreach (var listener in go.GetComponentsInChildren<AudioListener>(true))
                 DestroyImmediate(listener);
+            // Only my own character shows the HP/MP bar in the lobby; others show just their name.
+            Transform headBar = go.transform.Find("HeadBar");
+            if (headBar != null)
+                DestroyImmediate(headBar.gameObject);
 
             Transform visualsRoot = go.transform;
             foreach (var child in go.GetComponentsInChildren<Transform>(true))

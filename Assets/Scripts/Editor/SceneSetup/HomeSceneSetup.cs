@@ -329,7 +329,8 @@ namespace Network.Editor
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 500;
 
-            var text = NetworkServicesSetup.CreateText("Text", canvasObject.transform, value, 32);
+            // 17 * 0.004 = 0.068 world units, same as the match head-bar name (23 * 0.003)
+            var text = NetworkServicesSetup.CreateText("Text", canvasObject.transform, value, 17);
             Object.DestroyImmediate(text.GetComponent<LayoutElement>());
             NetworkServicesSetup.Stretch(text.rectTransform);
             text.raycastTarget = false;
@@ -353,7 +354,7 @@ namespace Network.Editor
             var player = go.AddComponent<HomePlayer>();
             Set(player, "walkArea", walkArea);
             Set(player, "visualsRoot", go.transform);
-            Set(player, "nameLabel", CreateWorldLabel(go.transform, 0.42f, string.Empty));
+            Set(player, "nameLabel", CreateWorldLabel(go.transform, 0.355f, string.Empty));
             return player;
         }
 
@@ -368,7 +369,7 @@ namespace Network.Editor
             }
 
             camera.orthographic = true;
-            camera.orthographicSize = 2.6f;
+            camera.orthographicSize = 1.1f; // same zoom as the match camera (~11 tiles tall)
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = new Color(0.07f, 0.09f, 0.09f, 1f);
             camera.transform.position = new Vector3(0f, 0f, -10f);
@@ -839,7 +840,7 @@ namespace Network.Editor
             var layout = go.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(6, 6, 8, 6);
             layout.spacing = 2;
-            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childAlignment = TextAnchor.MiddleCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
             layout.childForceExpandWidth = true;

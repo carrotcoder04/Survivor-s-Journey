@@ -43,7 +43,7 @@ namespace Gameplay.UI
 
         private static RewardPopup Create(RectTransform parent, Font font)
         {
-            font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
 
             var root = new GameObject("RewardPopup", typeof(RectTransform)).GetComponent<RectTransform>();
             root.SetParent(parent, false);

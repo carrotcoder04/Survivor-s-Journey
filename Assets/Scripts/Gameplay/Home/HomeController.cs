@@ -464,7 +464,7 @@ namespace Gameplay
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
-            text.font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             text.fontSize = 28;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = new Color(1f, 0.94f, 0.82f);
@@ -491,7 +491,7 @@ namespace Gameplay
             text.rectTransform.anchorMin = Vector2.zero;
             text.rectTransform.anchorMax = Vector2.one;
             text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
-            text.font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             text.fontSize = 22;
             text.fontStyle = FontStyle.Bold;
             text.alignment = TextAnchor.MiddleCenter;
@@ -530,10 +530,10 @@ namespace Gameplay
         private void RefreshCharacterText()
         {
             var character = NetworkManager.MyCharacter;
-            characterText.text = character != null
-                ? $"{character.Name} - {CharacterClassText.Get(character.Class)}"
-                : string.Empty;
-            // Coin and diamond icons on the line under the name.
+            // Portrait + name + HP/MP bars in the top-left box; the character Text itself stays empty.
+            characterText.text = string.Empty;
+            HomePlayerCard.For(characterText).Show(character?.Name, character != null ? (byte)character.Class : (byte)0);
+            // Coin and diamond icons on the line under the card.
             var currencyRow = CurrencyRow.Below(characterText);
             if (character != null)
                 currencyRow.SetBalance(character.Gold, character.Gem);

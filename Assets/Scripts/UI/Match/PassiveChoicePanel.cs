@@ -53,7 +53,7 @@ namespace Gameplay.UI
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 1f; // Landscape: the height stays 1080 units on every aspect ratio, wider screens get more width.
             var panel = canvasObject.AddComponent<PassiveChoicePanel>();
-            panel._font = font != null ? font : UnityEngine.Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            panel._font = font != null ? font : UnityEngine.Resources.Load<Font>("Fonts/Bitter-Medium");
             panel.Build(SafeArea.CreateContainer((RectTransform)canvasObject.transform));
             return panel;
         }
