@@ -23,13 +23,15 @@ namespace Gameplay.Environment
         }
 
         /// <summary>Kéo điểm vào trong vùng đi được của map hiện tại; không có map thì giữ nguyên.</summary>
-        public static Vector2 Clamp(Vector2 position)
+        public static Vector2 Clamp(Vector2 position, float inset = 0f)
         {
             if (Current == null)
                 return position;
 
             Rect area = Current.walkableArea;
-            return new Vector2(Mathf.Clamp(position.x, area.xMin, area.xMax), Mathf.Clamp(position.y, area.yMin, area.yMax));
+            float ix = Mathf.Min(inset, area.width * 0.5f);
+            float iy = Mathf.Min(inset, area.height * 0.5f);
+            return new Vector2(Mathf.Clamp(position.x, area.xMin + ix, area.xMax - ix), Mathf.Clamp(position.y, area.yMin + iy, area.yMax - iy));
         }
 
         private void OnDrawGizmosSelected()

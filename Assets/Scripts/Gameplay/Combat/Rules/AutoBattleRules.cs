@@ -29,5 +29,11 @@ namespace Gameplay.Combat
 
             return groundRange > 0f ? Vector2.ClampMagnitude(toTarget / groundRange, 1f) : toTarget.normalized;
         }
+
+        /// <summary>Unit move toward the target while it is farther than <paramref name="reach"/>; zero once in reach.</summary>
+        public static Vector2 ChaseMove(Vector2 toTarget, float reach)
+        {
+            return toTarget.sqrMagnitude > reach * reach ? toTarget.normalized : Vector2.zero;
+        }
     }
 }

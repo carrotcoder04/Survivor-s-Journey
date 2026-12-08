@@ -413,8 +413,17 @@ namespace Network.Photon
             double angle = _random.NextDouble() * Math.PI * 2d;
             float spread = config.GateSpread * (float)Math.Sqrt(_random.NextDouble());
             Vector2 jitter = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * spread;
-            return BattleMapBounds.Clamp(SpawnGateRules.GetGatePosition(gate, coreCenter, config.GateDistance) + jitter);
+            return BattleMapBounds.Clamp(GatePosition(gate, coreCenter) + jitter);
         }
+
+        /// <summary>Cổng quái ở rìa map theo hướng của nó (Gate Distance lớn hơn map thì bị kéo về mép, lùi vào GateEdgeInset).</summary>
+        public static Vector2 GatePosition(SpawnGate gate, Vector2 coreCenter)
+        {
+            float distance = Config != null ? Config.GateDistance : 3f;
+            return BattleMapBounds.Clamp(SpawnGateRules.GetGatePosition(gate, coreCenter, distance), GateEdgeInset);
+        }
+
+        private const float GateEdgeInset = 0.6f;
 
         private void CompleteWave()
         {

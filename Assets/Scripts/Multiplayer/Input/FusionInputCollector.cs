@@ -148,13 +148,14 @@ namespace Network.Photon
             buttons.Set((int)PlayerInputButton.CancelAim, cancel);
             _cancelPressedSinceLastCollect = false;
 
-            // Auto battle (HUD toggle) adds its presses on top; a hand aim always wins.
+            // Auto battle (HUD toggle) adds its presses and walk on top; a hand aim / move always wins.
             Vector2 aim = ResolveAim();
-            AutoBattle.Sample(ref buttons, ref aim, aim != Vector2.zero);
+            Vector2 move = ResolveMove();
+            AutoBattle.Sample(ref buttons, ref aim, ref move, aim != Vector2.zero);
 
             return new NetworkPlayerInput
             {
-                Move = ResolveMove(),
+                Move = move,
                 Aim = aim,
                 Buttons = buttons,
                 Target = TargetSelection.SelectedId

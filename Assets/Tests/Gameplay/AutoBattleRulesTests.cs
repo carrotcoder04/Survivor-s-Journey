@@ -37,5 +37,14 @@ namespace SurvivorJourney.Tests.Gameplay
             Assert.That(near.x, Is.EqualTo(0.5f).Within(1e-5f));
             Assert.That(far.magnitude, Is.EqualTo(1f).Within(1e-5f));
         }
+
+        [Test]
+        public void ChaseMove_OutOfReach_MovesToward_InReach_Stops()
+        {
+            Vector2 chase = AutoBattleRules.ChaseMove(new Vector2(5f, 0f), 2f);
+
+            Assert.That(chase.x, Is.EqualTo(1f).Within(1e-5f));
+            Assert.That(AutoBattleRules.ChaseMove(new Vector2(1.5f, 0f), 2f), Is.EqualTo(Vector2.zero));
+        }
     }
 }

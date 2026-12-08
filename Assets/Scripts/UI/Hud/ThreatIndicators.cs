@@ -87,7 +87,7 @@ namespace Gameplay.UI
             SpawnGateRules.GetGates(director.ActiveGates, _gates);
             foreach (SpawnGate gate in _gates)
             {
-                Vector2 position = SpawnGateRules.GetGatePosition(gate, core.Position, config.GateDistance);
+                Vector2 position = MatchDirector.GatePosition(gate, core.Position);
                 Place(view, position, GateColor, label, 1.25f * pulse, true);
             }
         }

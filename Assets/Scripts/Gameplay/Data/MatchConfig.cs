@@ -57,8 +57,8 @@ namespace Gameplay.Data
 
         [Header("Defend core (temporary balancing values)")]
         [SerializeField, Min(0f)] private float respawnSeconds = 5f;
-        [Tooltip("Distance from the core to each of the four enemy gates.")]
-        [SerializeField, Min(0.5f)] private float gateDistance = 3f;
+        [Tooltip("Distance from the core to each of the four enemy gates. Bigger than the map = gate sits at the map edge.")]
+        [SerializeField, Min(0.5f)] private float gateDistance = 20f;
         [Tooltip("Random spread around a gate point where enemies appear.")]
         [SerializeField, Min(0f)] private float gateSpread = 0.3f;
         [Tooltip("After respawning next to the core, enemies ignore the player for this long.")]

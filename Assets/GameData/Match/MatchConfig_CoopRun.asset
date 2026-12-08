@@ -223,7 +223,7 @@ MonoBehaviour:
   reviveDeadPlayersBetweenWaves: 1
   reviveHealthFraction: 0.5
   respawnSeconds: 5
-  gateDistance: 3
+  gateDistance: 20
   gateSpread: 0.3
   respawnProtectionSeconds: 3
   goldDropPrefab: {fileID: 356878026115900027, guid: cb3db94cee66de443947efccba38eef2, type: 3}
