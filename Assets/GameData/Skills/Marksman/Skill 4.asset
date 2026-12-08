@@ -36,7 +36,7 @@ MonoBehaviour:
   chainRotatesWithAim: 0
   manaCost: 30
   cooldown: 20
-  baseDamage: 90
+  baseDamage: 100
   castDuration: 0.67
   hitRadius: 0.225
   targetLayers:
@@ -85,6 +85,9 @@ MonoBehaviour:
   - type: 3
     magnitude: 0.3
     duration: 0
+  - type: 9
+    magnitude: 0.15
+    duration: 3
   selfEffects: []
   castAnimationStand: HeroShootAttackStand
   castAnimationMove: HeroShootAttackMove

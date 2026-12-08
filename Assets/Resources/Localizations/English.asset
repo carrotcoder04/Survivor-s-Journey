@@ -425,6 +425,8 @@ MonoBehaviour:
     <Value>k__BackingField: "Friends"
   - <Key>k__BackingField: home.chat
     <Value>k__BackingField: "Chat"
+  - <Key>k__BackingField: home.logout
+    <Value>k__BackingField: "Log out"
   - <Key>k__BackingField: home.invite
     <Value>k__BackingField: "Invite"
   - <Key>k__BackingField: home.match_lost

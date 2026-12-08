@@ -395,6 +395,14 @@ namespace Gameplay
             });
             LanguageManager.OnLanguageChanged += HandleLanguageChanged;
 
+            // Đăng xuất: ngắt hẳn phiên (không tự kết nối lại) rồi về Boot -> màn đăng nhập.
+            CreateCornerButton(hudRoot.transform, Loc.Get("home.logout"), new Vector2(-40f, -400f), font, () =>
+            {
+                NetworkManager.OnDisconnected -= HandleDisconnected;
+                NetworkManager.Disconnect();
+                HandleDisconnected();
+            });
+
             // Nhãn cố định của các panel vừa dựng bằng code cũng đổi theo ngôn ngữ.
             SceneTextLocalizer.Localize(canvas.rootCanvas.gameObject);
         }

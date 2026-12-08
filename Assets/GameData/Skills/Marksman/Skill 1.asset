@@ -36,7 +36,7 @@ MonoBehaviour:
   chainRotatesWithAim: 0
   manaCost: 10
   cooldown: 4
-  baseDamage: 30
+  baseDamage: 25
   castDuration: 0.67
   hitRadius: 0.95
   targetLayers:
@@ -81,7 +81,10 @@ MonoBehaviour:
   turretShotHitRadius: 0.12
   turretShotPrefab: {fileID: 0}
   turretShotEulerAngles: {x: 0, y: 0, z: 0}
-  targetEffects: []
+  targetEffects:
+  - type: 1
+    magnitude: 0.25
+    duration: 1.5
   selfEffects: []
   castAnimationStand: HeroShootAttackStand
   castAnimationMove: HeroShootAttackMove

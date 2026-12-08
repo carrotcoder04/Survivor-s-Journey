@@ -30,10 +30,10 @@ MonoBehaviour:
   chainSpacing: 0.18
   chainInterval: 0.08
   manaCost: 0
-  cooldown: 2
-  baseDamage: 30
+  cooldown: 1.5
+  baseDamage: 20
   castDuration: 1
-  hitRadius: 1.25
+  hitRadius: 1.15
   targetLayers:
     serializedVersion: 2
     m_Bits: 55
@@ -43,7 +43,7 @@ MonoBehaviour:
   damageSource: 0
   attackPowerMultiplier: 1
   useAttackSpeedAsCooldown: 0
-  requiresTarget: 0
+  requiresTarget: 1
   channeled: 0
   channelTickInterval: 0.25
   maxChannelDuration: 0
@@ -56,8 +56,8 @@ MonoBehaviour:
   targetRange: 0
   rangeIndicatorPrefab: {fileID: 0}
   visualDuration: 0
-  hitShape: 0
-  coneAngle: 90
+  hitShape: 1
+  coneAngle: 50
   lineLength: 3
   lineWidth: 0.3
   dashDistance: 1.5
@@ -68,8 +68,11 @@ MonoBehaviour:
   bounceRadius: 1.5
   hitDelay: 0
   warningPrefab: {fileID: 0}
-  autoAimRange: 0
-  targetEffects: []
+  autoAimRange: 1.15
+  targetEffects:
+  - type: 9
+    magnitude: 0.15
+    duration: 2
   selfEffects: []
   castAnimationStand: 
   castAnimationMove: 

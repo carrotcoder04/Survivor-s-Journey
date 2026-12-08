@@ -39,7 +39,7 @@ MonoBehaviour:
   chainRotatesWithAim: 0
   manaCost: 12
   cooldown: 7
-  baseDamage: 10
+  baseDamage: 15
   castDuration: 0.5
   hitRadius: 0.9
   targetLayers:
@@ -87,7 +87,10 @@ MonoBehaviour:
   targetEffects:
   - type: 1
     magnitude: 0.4
-    duration: 0.6
+    duration: 1
+  - type: 5
+    magnitude: 1
+    duration: 2
   selfEffects: []
   allyRadius: 0
   castAnimationStand: 

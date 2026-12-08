@@ -22,6 +22,10 @@ namespace Network.Photon
         private const float SettleSeconds = 0.35f;
         // After the player's own move input, auto walking waits this long so the player keeps the distance they chose.
         private const float ManualMoveGraceSeconds = 4f;
+        // Auto aim turns at this speed (a half turn in 0.2s) and casts once within the tolerance.
+        private const float TurnDegreesPerSecond = 900f;
+        private const float AimToleranceDegrees = 4f;
+        private const float MaxTurnSeconds = 0.3f;
 
         private enum Phase
         {
@@ -37,6 +41,9 @@ namespace Network.Photon
         private static int _slot = -1;
         private static float _phaseUntil;
         private static float _manualMoveUntil;
+        private static float _holdLimit;
+        private static float _lastSampleTime;
+        private static Vector2 _aim;
 
         public static bool Enabled
         {
@@ -85,6 +92,10 @@ namespace Network.Photon
             if (AutoBattleRules.ChaseMove(toTarget, Reach(combat.GetSkill(PlayerCombat.BasicAttackSlot))) == Vector2.zero)
                 buttons.Set((int)PlayerInputButton.BasicAttack, true);
 
+            float now = Time.unscaledTime;
+            float deltaTime = Mathf.Clamp(now - _lastSampleTime, 0f, 0.1f);
+            _lastSampleTime = now;
+
             switch (_phase)
             {
                 case Phase.Idle:
@@ -106,21 +117,34 @@ namespace Network.Photon
 
                     SkillDefinition chosen = combat.GetSkill(_slot);
                     _phase = Phase.Holding;
-                    _phaseUntil = Time.unscaledTime + (chosen != null && chosen.Channeled ? ChannelSeconds : PressSeconds);
+                    _phaseUntil = now + (chosen != null && chosen.Channeled ? ChannelSeconds : PressSeconds);
+                    _holdLimit = _phaseUntil + MaxTurnSeconds;
+                    // The aim sweeps from where the player faces now, so the aim indicator turns instead of jumping.
+                    _aim = combat.AimDirection;
                     goto case Phase.Holding;
 
                 case Phase.Holding:
                     buttons.Set(_slot, true);
-                    if (!manualAim)
-                        aim = AimFor(combat, toTarget);
-                    if (Time.unscaledTime >= _phaseUntil)
+                    if (manualAim)
+                    {
+                        if (now >= _phaseUntil)
+                            _phase = Phase.Release;
+                        return;
+                    }
+
+                    // The same turned aim goes to the server, so the skill lands exactly where the indicator points.
+                    Vector2 wanted = AimFor(combat, toTarget);
+                    _aim = AutoBattleRules.TurnToward(_aim, wanted, TurnDegreesPerSecond * deltaTime);
+                    aim = _aim;
+                    // Release only once the aim reached the target (or it took too long, e.g. a target circling fast).
+                    if (now >= _holdLimit || (now >= _phaseUntil && Vector2.Angle(_aim, wanted) <= AimToleranceDegrees))
                         _phase = Phase.Release;
                     return;
 
                 case Phase.Release:
                     // One sample with the button up (and the aim still set) casts release-to-cast skills.
                     if (!manualAim)
-                        aim = AimFor(combat, toTarget);
+                        aim = _aim;
                     _phase = Phase.Settle;
                     _phaseUntil = Time.unscaledTime + SettleSeconds;
                     return;

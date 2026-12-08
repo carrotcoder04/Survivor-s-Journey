@@ -18,7 +18,7 @@ MonoBehaviour:
   - statId: 1
     baseValue: 0
   - statId: 2
-    baseValue: 6
+    baseValue: 8
   - statId: 3
     baseValue: 0
   - statId: 4

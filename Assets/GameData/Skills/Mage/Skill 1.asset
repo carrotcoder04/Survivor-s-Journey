@@ -30,8 +30,8 @@ MonoBehaviour:
   chainSpacing: 0.18
   chainInterval: 0.08
   manaCost: 3
-  cooldown: 2
-  baseDamage: 10
+  cooldown: 4
+  baseDamage: 7
   castDuration: 1
   hitRadius: 1.15
   targetLayers:
@@ -46,7 +46,7 @@ MonoBehaviour:
   requiresTarget: 0
   channeled: 1
   channelTickInterval: 0.25
-  maxChannelDuration: 0
+  maxChannelDuration: 3
   aimable: 1
   aimHitDistance: 1
   releaseToCast: 0
@@ -69,7 +69,10 @@ MonoBehaviour:
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects: []
+  targetEffects:
+  - type: 9
+    magnitude: 0.2
+    duration: 2
   selfEffects: []
   castAnimationStand: 
   castAnimationMove: 

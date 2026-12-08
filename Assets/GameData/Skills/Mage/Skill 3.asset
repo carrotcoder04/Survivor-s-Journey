@@ -30,8 +30,8 @@ MonoBehaviour:
   chainSpacing: 0.23
   chainInterval: 0.08
   manaCost: 16
-  cooldown: 2
-  baseDamage: 30
+  cooldown: 8
+  baseDamage: 25
   castDuration: 0.8
   hitRadius: 0.104
   targetLayers:
@@ -69,7 +69,10 @@ MonoBehaviour:
   hitDelay: 0
   warningPrefab: {fileID: 0}
   autoAimRange: 0
-  targetEffects: []
+  targetEffects:
+  - type: 9
+    magnitude: 0.1
+    duration: 3
   selfEffects: []
   castAnimationStand: 
   castAnimationMove: 

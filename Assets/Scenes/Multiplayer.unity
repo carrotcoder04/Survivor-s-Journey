@@ -5610,8 +5610,8 @@ MonoBehaviour:
   pulseKnockback: 0.5
   pulseStunSeconds: 1
   pulseEffect: {fileID: 1709254077376921, guid: 9f70c57fa9403f54bac65f6d58149529, type: 3}
-  regenDelay: 4
-  regenPerSecond: 0.02
+  regenDelay: 6
+  regenPerSecond: 0.01
   animator: {fileID: 1673306532}
   attackState: Normal_Attack1
 --- !u!114 &2003212227

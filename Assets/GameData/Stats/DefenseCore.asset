@@ -14,13 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   entries:
   - statId: 0
-    baseValue: 3000
+    baseValue: 1800
   - statId: 1
     baseValue: 0
   - statId: 2
     baseValue: 0
   - statId: 3
-    baseValue: 5
+    baseValue: 3
   - statId: 4
     baseValue: 0
   - statId: 5

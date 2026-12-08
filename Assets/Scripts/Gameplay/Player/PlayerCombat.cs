@@ -385,13 +385,15 @@ namespace Network.Photon
         /// <summary>
         /// Explicit aim wins; otherwise the horizontal move direction becomes the default aim
         /// (not while casting, so moving during a channel does not turn the flames).
+        /// A held skill button also blocks it: the client learns about the cast / aim one round trip late, so
+        /// _castActive / IsAiming alone would let its aim follow the move while the server's stays put.
         /// </summary>
         private void TrackAim(NetworkPlayerInput input)
         {
             Vector2 aim;
             if (input.Aim.sqrMagnitude > 0.0001f)
                 aim = Vector2.ClampMagnitude(input.Aim, 1f);
-            else if (!_castActive && !IsAiming && Mathf.Abs(input.Move.x) > 0.01f)
+            else if (!_castActive && !IsAiming && !IsAnySkillHeld(input) && Mathf.Abs(input.Move.x) > 0.01f)
                 aim = new Vector2(Mathf.Sign(input.Move.x), 0f);
             else
                 return;
@@ -400,6 +402,17 @@ namespace Network.Photon
                 _aimDirection = aim;
             else if (Object.HasInputAuthority && Runner.IsForward)
                 _localAim = aim;
+        }
+
+        private static bool IsAnySkillHeld(NetworkPlayerInput input)
+        {
+            for (int slot = BasicAttackSlot + 1; slot < SlotCount; slot++)
+            {
+                if (input.Buttons.IsSet(slot))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Skills take priority over the basic attack when several buttons are held.</summary>
@@ -488,6 +501,18 @@ namespace Network.Photon
             }
 
             return !skill.RequiresTarget;
+        }
+
+        /// <summary>
+        /// The direction the server's auto-aim will pick for <paramref name="skill"/> (see <see cref="TryResolveCastAim"/>),
+        /// so a predicted cast faces the same enemy. False when the skill has no auto-aim, the player aims by hand
+        /// or nobody is in range.
+        /// </summary>
+        public bool TryPredictAutoAim(SkillDefinition skill, out Vector2 direction)
+        {
+            direction = Vector2.zero;
+            return skill != null && skill.AutoAimRange > 0f && !_hasExplicitAim && skillCaster != null
+                && skillCaster.TryFindAutoAim(skill, skill.AutoAimRange, out direction);
         }
 
         /// <summary>

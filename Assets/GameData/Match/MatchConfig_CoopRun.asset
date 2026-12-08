@@ -27,7 +27,7 @@ MonoBehaviour:
       count: 6
     spawnInterval: 0.6
     healthMultiplier: 1.1
-    damageMultiplier: 1.05
+    damageMultiplier: 1.025
     completionExperience: 30
   - kind: 0
     spawns:
@@ -35,7 +35,7 @@ MonoBehaviour:
       count: 7
     spawnInterval: 0.6
     healthMultiplier: 1.2
-    damageMultiplier: 1.1
+    damageMultiplier: 1.05
     completionExperience: 35
   - kind: 0
     spawns:
@@ -43,7 +43,7 @@ MonoBehaviour:
       count: 8
     spawnInterval: 0.6
     healthMultiplier: 1.3
-    damageMultiplier: 1.15
+    damageMultiplier: 1.075
     completionExperience: 40
   - kind: 1
     spawns:
@@ -53,7 +53,7 @@ MonoBehaviour:
       count: 1
     spawnInterval: 0.6
     healthMultiplier: 1.4
-    damageMultiplier: 1.2
+    damageMultiplier: 1.1
     completionExperience: 45
   - kind: 0
     spawns:
@@ -61,7 +61,7 @@ MonoBehaviour:
       count: 10
     spawnInterval: 0.6
     healthMultiplier: 1.5
-    damageMultiplier: 1.25
+    damageMultiplier: 1.125
     completionExperience: 50
   - kind: 0
     spawns:
@@ -69,7 +69,7 @@ MonoBehaviour:
       count: 11
     spawnInterval: 0.6
     healthMultiplier: 1.6
-    damageMultiplier: 1.3
+    damageMultiplier: 1.15
     completionExperience: 55
   - kind: 0
     spawns:
@@ -77,7 +77,7 @@ MonoBehaviour:
       count: 12
     spawnInterval: 0.6
     healthMultiplier: 1.7
-    damageMultiplier: 1.35
+    damageMultiplier: 1.175
     completionExperience: 60
   - kind: 0
     spawns:
@@ -85,7 +85,7 @@ MonoBehaviour:
       count: 13
     spawnInterval: 0.6
     healthMultiplier: 1.8
-    damageMultiplier: 1.4
+    damageMultiplier: 1.2
     completionExperience: 65
   - kind: 2
     spawns:
@@ -95,7 +95,7 @@ MonoBehaviour:
       count: 1
     spawnInterval: 0.6
     healthMultiplier: 1.9
-    damageMultiplier: 1.45
+    damageMultiplier: 1.225
     completionExperience: 70
   - kind: 0
     spawns:
@@ -103,7 +103,7 @@ MonoBehaviour:
       count: 15
     spawnInterval: 0.6
     healthMultiplier: 2
-    damageMultiplier: 1.5
+    damageMultiplier: 1.25
     completionExperience: 75
   - kind: 0
     spawns:
@@ -111,7 +111,7 @@ MonoBehaviour:
       count: 16
     spawnInterval: 0.6
     healthMultiplier: 2.1
-    damageMultiplier: 1.55
+    damageMultiplier: 1.275
     completionExperience: 80
   - kind: 0
     spawns:
@@ -119,7 +119,7 @@ MonoBehaviour:
       count: 17
     spawnInterval: 0.6
     healthMultiplier: 2.2
-    damageMultiplier: 1.6
+    damageMultiplier: 1.3
     completionExperience: 85
   - kind: 0
     spawns:
@@ -127,7 +127,7 @@ MonoBehaviour:
       count: 18
     spawnInterval: 0.6
     healthMultiplier: 2.3
-    damageMultiplier: 1.65
+    damageMultiplier: 1.325
     completionExperience: 90
   - kind: 1
     spawns:
@@ -137,7 +137,7 @@ MonoBehaviour:
       count: 1
     spawnInterval: 0.6
     healthMultiplier: 2.4
-    damageMultiplier: 1.7
+    damageMultiplier: 1.35
     completionExperience: 95
   - kind: 0
     spawns:
@@ -145,7 +145,7 @@ MonoBehaviour:
       count: 20
     spawnInterval: 0.45
     healthMultiplier: 2.5
-    damageMultiplier: 1.75
+    damageMultiplier: 1.375
     completionExperience: 100
   - kind: 0
     spawns:
@@ -153,7 +153,7 @@ MonoBehaviour:
       count: 21
     spawnInterval: 0.45
     healthMultiplier: 2.6
-    damageMultiplier: 1.8
+    damageMultiplier: 1.4
     completionExperience: 105
   - kind: 0
     spawns:
@@ -161,7 +161,7 @@ MonoBehaviour:
       count: 22
     spawnInterval: 0.45
     healthMultiplier: 2.7
-    damageMultiplier: 1.85
+    damageMultiplier: 1.425
     completionExperience: 110
   - kind: 0
     spawns:
@@ -169,7 +169,7 @@ MonoBehaviour:
       count: 23
     spawnInterval: 0.45
     healthMultiplier: 2.8
-    damageMultiplier: 1.9
+    damageMultiplier: 1.45
     completionExperience: 115
   - kind: 2
     spawns:
@@ -179,7 +179,7 @@ MonoBehaviour:
       count: 1
     spawnInterval: 0.45
     healthMultiplier: 2.9
-    damageMultiplier: 1.95
+    damageMultiplier: 1.475
     completionExperience: 120
   enemyCatalog:
   - {fileID: 11400000, guid: cd390cee52134ca4fb08baa77678a5d0, type: 2}

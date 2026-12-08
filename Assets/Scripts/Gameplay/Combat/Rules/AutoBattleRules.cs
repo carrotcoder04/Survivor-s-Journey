@@ -30,6 +30,24 @@ namespace Gameplay.Combat
             return groundRange > 0f ? Vector2.ClampMagnitude(toTarget / groundRange, 1f) : toTarget.normalized;
         }
 
+        /// <summary>
+        /// <paramref name="current"/> turned toward <paramref name="target"/> by at most <paramref name="maxDegrees"/>, its
+        /// length moving to the target's in step (ground skills use the length as distance). A zero current snaps.
+        /// </summary>
+        public static Vector2 TurnToward(Vector2 current, Vector2 target, float maxDegrees)
+        {
+            if (current.sqrMagnitude < 0.000001f || target.sqrMagnitude < 0.000001f)
+                return target;
+
+            float angle = Vector2.SignedAngle(current, target);
+            if (Mathf.Abs(angle) <= maxDegrees)
+                return target;
+
+            float step = Mathf.Sign(angle) * maxDegrees;
+            float length = Mathf.Lerp(current.magnitude, target.magnitude, maxDegrees / Mathf.Abs(angle));
+            return (Vector2)(Quaternion.Euler(0f, 0f, step) * current.normalized) * length;
+        }
+
         /// <summary>Unit move toward the target while it is farther than <paramref name="reach"/>; zero once in reach.</summary>
         public static Vector2 ChaseMove(Vector2 toTarget, float reach)
         {

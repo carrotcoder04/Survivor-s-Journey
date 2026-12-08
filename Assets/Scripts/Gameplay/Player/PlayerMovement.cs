@@ -15,6 +15,8 @@ namespace Network.Photon
         private const float MovingSqrThreshold = 0.01f;
         private const float CollisionSkin = 0.01f;
         private const int MaxSlideIterations = 2;
+        // About 40 ms to catch up with the networked aim.
+        private const float AimEaseSharpness = 25f;
 
         [SerializeField] private float moveSpeed = 5f;
         [SerializeField, Range(0f, 1f)] private float skillMoveSpeedMultiplier = 0.5f;
@@ -50,6 +52,10 @@ namespace Network.Photon
         private bool _isServerProcess;
         private CharacterStatus _status;
         private PlayerPotions _potions;
+        private Vector2 _shownAim;
+        private bool _showingAim;
+        private Vector2 _sweepAim;
+        private bool _sweeping;
 
         private void Awake()
         {
@@ -281,7 +287,18 @@ namespace Network.Photon
             bool aimsBody = isAiming || autoAimed || (shouldPresentSkill && presentedSkill != null && presentedSkill.Aimable);
             // A confirmed cast faces the aim the server used; a channel keeps following the live aim.
             bool useCastAim = isCastActive && presentedSkill != null && !presentedSkill.Channeled;
-            animationController.SetSkillAim(aimsBody ? (useCastAim ? combat.LastCastAim : combat.AimDirection) : Vector2.zero);
+            Vector2 skillAim = useCastAim ? combat.LastCastAim : combat.AimDirection;
+            // A predicted auto-aim cast turns toward the enemy the server will pick, not the last hand aim.
+            if (autoAimed && !isCastActive && combat.TryPredictAutoAim(presentedSkill, out Vector2 predictedAim))
+                skillAim = predictedAim;
+            // A channel (flamethrower) sweeps its emitter smoothly every frame; its world-space particles then trail
+            // naturally. One-shot casts keep the exact cast aim so the shot leaves where the server fired it.
+            bool sweeping = shouldPresentSkill && aimsBody && presentedSkill != null && presentedSkill.Channeled;
+            if (sweeping)
+                skillAim = EaseAim(ref _sweepAim, ref _sweeping, skillAim);
+            else
+                _sweeping = false;
+            animationController.SetSkillAim(aimsBody ? skillAim : Vector2.zero);
             if (shouldPresentSkill && !_renderedSkillActive)
             {
                 if (isCastActive)
@@ -338,9 +355,29 @@ namespace Network.Photon
             // Everyone sees the aim zone: the owner at once (predicted), teammates from the networked aiming slot and direction.
             SkillDefinition aimingSkill = combat.AimingSkill;
             if (aimingSkill != null)
-                visuals.ShowAimIndicator(aimingSkill, combat.AimDirection, Mathf.Max(1, combat.GetSkillLevel(combat.AimingSlot)));
+            {
+                Vector2 aim = EaseAim(ref _shownAim, ref _showingAim, combat.AimDirection);
+                visuals.ShowAimIndicator(aimingSkill, aim, Mathf.Max(1, combat.GetSkillLevel(combat.AimingSlot)));
+            }
             else
+            {
+                _showingAim = false;
                 visuals.HideAimIndicator();
+            }
+        }
+
+        /// <summary>
+        /// The aim arrives once per network tick; this eases <paramref name="shown"/> toward <paramref name="target"/>
+        /// every frame (snapping on the first frame) so turning looks continuous.
+        /// </summary>
+        private static Vector2 EaseAim(ref Vector2 shown, ref bool active, Vector2 target)
+        {
+            float follow = 1f - Mathf.Exp(-AimEaseSharpness * Time.deltaTime);
+            shown = active
+                ? Gameplay.Combat.AutoBattleRules.TurnToward(shown, target, Vector2.Angle(shown, target) * follow)
+                : target;
+            active = true;
+            return shown;
         }
 
         private bool IsBodyMoving()

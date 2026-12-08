@@ -39,6 +39,25 @@ namespace SurvivorJourney.Tests.Gameplay
         }
 
         [Test]
+        public void TurnToward_StepsByMaxDegrees_ThenReachesTarget()
+        {
+            Vector2 step = AutoBattleRules.TurnToward(Vector2.right, Vector2.up, 30f);
+            Vector2 done = AutoBattleRules.TurnToward(Vector2.right, Vector2.up, 120f);
+
+            Assert.That(Vector2.SignedAngle(Vector2.right, step), Is.EqualTo(30f).Within(0.01f));
+            Assert.That(step.magnitude, Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(done, Is.EqualTo(Vector2.up));
+        }
+
+        [Test]
+        public void TurnToward_TurnsTheShortWay()
+        {
+            Vector2 step = AutoBattleRules.TurnToward(Vector2.right, new Vector2(0f, -1f), 10f);
+
+            Assert.That(Vector2.SignedAngle(Vector2.right, step), Is.EqualTo(-10f).Within(0.01f));
+        }
+
+        [Test]
         public void ChaseMove_OutOfReach_MovesToward_InReach_Stops()
         {
             Vector2 chase = AutoBattleRules.ChaseMove(new Vector2(5f, 0f), 2f);

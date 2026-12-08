@@ -39,7 +39,7 @@ MonoBehaviour:
   chainRotatesWithAim: 0
   manaCost: 28
   cooldown: 20
-  baseDamage: 90
+  baseDamage: 70
   castDuration: 0.5
   hitRadius: 0.8
   targetLayers:

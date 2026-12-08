@@ -29,7 +29,7 @@ MonoBehaviour:
     prefab: {fileID: 1709254077376921, guid: 94a263ed39a2e964182f45ac07601d8c, type: 3}
     localPosition: {x: 0, y: 0, z: 0}
   - type: 9
-    prefab: {fileID: 1709254077376921, guid: d19f634da25dda943b2ea23620f84cea, type: 3}
+    prefab: {fileID: 1709254077376921, guid: 2cd918567eeff184bb9c6db60d22f73d, type: 3}
     localPosition: {x: 0, y: 0, z: 0}
   - type: 10
     prefab: {fileID: 1709254077376921, guid: 824f59a559eae604a84fe99ebedff6b7, type: 3}

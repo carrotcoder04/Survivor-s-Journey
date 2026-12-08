@@ -410,12 +410,6 @@ namespace Network.Editor
             Object.DestroyImmediate(status.GetComponent<LayoutElement>());
             Anchor(status.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(900f, 60f));
 
-            var hint = NetworkServicesSetup.CreateText("Hint", hud.transform, "WASD hoặc chạm để di chuyển · E/Space để tương tác", 24);
-            Object.DestroyImmediate(hint.GetComponent<LayoutElement>());
-            Anchor(hint.rectTransform, new Vector2(0f, 0f), new Vector2(30f, 30f), new Vector2(900f, 40f));
-            hint.alignment = TextAnchor.LowerLeft;
-            hint.color = UiSkin.PlaceholderColor;
-
             EnsureSprite(InteractIconPath);
             var interact = NetworkServicesSetup.CreateButton(hud.transform, resources, "InteractButton", string.Empty);
             Object.DestroyImmediate(interact.GetComponent<LayoutElement>());
