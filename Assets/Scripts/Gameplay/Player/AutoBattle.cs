@@ -120,7 +120,7 @@ namespace Network.Photon
                     _phaseUntil = now + (chosen != null && chosen.Channeled ? ChannelSeconds : PressSeconds);
                     _holdLimit = _phaseUntil + MaxTurnSeconds;
                     // The aim sweeps from where the player faces now, so the aim indicator turns instead of jumping.
-                    _aim = combat.AimDirection;
+                    _aim = SweepStart(combat);
                     goto case Phase.Holding;
 
                 case Phase.Holding:
@@ -154,6 +154,21 @@ namespace Network.Photon
                         _phase = Phase.Idle;
                     return;
             }
+        }
+
+        /// <summary>
+        /// The tracked aim follows the move direction, but right after a cast the body still faces the enemy while
+        /// backing off. Sweeping from the move direction would turn the body away and back again, so start from the
+        /// side the body faces.
+        /// </summary>
+        private static Vector2 SweepStart(PlayerCombat combat)
+        {
+            Vector2 aim = combat.AimDirection;
+            PlayerAnimationController body = combat.GetComponentInParent<PlayerController>()?.Animation;
+            if (body == null || Mathf.Abs(aim.x) <= 0.01f || aim.x < 0f == body.IsFacingLeft)
+                return aim;
+
+            return new Vector2(body.IsFacingLeft ? -1f : 1f, 0f);
         }
 
         private static Vector2 AimFor(PlayerCombat combat, Vector2 toTarget)

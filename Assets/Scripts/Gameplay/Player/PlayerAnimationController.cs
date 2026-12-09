@@ -30,6 +30,10 @@ namespace Gameplay
         [Header("Presentation")]
         [SerializeField, Min(0f)] private float movementThreshold = 0.05f;
         [SerializeField] private bool flipXWhenMovingLeft = true;
+        [Tooltip("After an aimed cast or attack the body keeps facing its aim this long, so kiting (attack, back off, attack) walks backward instead of flipping on every shot.")]
+        [SerializeField, Min(0f)] private float combatFacingHoldSeconds = 0.6f;
+        [Tooltip("Movement turns the body only when its horizontal part is at least this share of the speed; walking almost straight up/down keeps the facing.")]
+        [SerializeField, Range(0f, 1f)] private float turnMinHorizontalShare = 0.3f;
 
         [Header("State Bindings")]
         [SerializeField] private AnimationBinding[] stateBindings;
@@ -50,6 +54,10 @@ namespace Gameplay
         private float _bodyOverrideUntil = -1f;
         // A visual-only cast keeps the body turned toward its aim until then.
         private float _visualOnlyFacingUntil = -1f;
+        // Movement may turn the body again from then (see combatFacingHoldSeconds).
+        private float _combatFacingUntil = -1f;
+        // The current facing lock turned the body toward an aim (not just froze it).
+        private bool _lockFacesAim;
 
         public PlayerAnimationStateId CurrentState => _stateMachine != null
             ? _stateMachine.CurrentStateId
@@ -344,21 +352,42 @@ namespace Gameplay
 
             if (_isSkillFacingLocked)
             {
-                spriteRenderer.flipX = _skillFacingFlipX;
+                SetFlipX(_skillFacingFlipX);
+                // Also bridges the frames between a predicted cast and the server's confirmation.
+                if (_lockFacesAim)
+                    _combatFacingUntil = Time.time + combatFacingHoldSeconds;
                 return;
             }
 
-            if (Mathf.Abs(velocity.x) <= movementThreshold)
+            // A body on the ground does not turn with the joystick; a revive starts with no hold.
+            if (IsDead)
+            {
+                _combatFacingUntil = -1f;
+                return;
+            }
+
+            if (Time.time < _combatFacingUntil
+                || Mathf.Abs(velocity.x) <= movementThreshold
+                || Mathf.Abs(velocity.x) < velocity.magnitude * turnMinHorizontalShare)
                 return;
 
             bool movingLeft = velocity.x < 0f;
-            spriteRenderer.flipX = movingLeft ? flipXWhenMovingLeft : !flipXWhenMovingLeft;
+            SetFlipX(movingLeft ? flipXWhenMovingLeft : !flipXWhenMovingLeft);
+        }
+
+        private void SetFlipX(bool flipX)
+        {
+            if (spriteRenderer.flipX == flipX)
+                return;
+
+            spriteRenderer.flipX = flipX;
         }
 
         private void LockFacingForSkill()
         {
             _skillFacingFlipX = spriteRenderer != null && spriteRenderer.flipX;
             _isSkillFacingLocked = true;
+            _lockFacesAim = false;
             ApplyAimFacing();
         }
 
@@ -366,6 +395,11 @@ namespace Gameplay
         private void ApplyAimFacing()
         {
             if (!_isSkillFacingLocked || Mathf.Abs(_skillAim.x) <= 0.01f)
+                return;
+
+            _lockFacesAim = true;
+            // An aim close to straight up/down keeps the side, so a sweep or a shaky drag there does not flip the body.
+            if (Mathf.Abs(_skillAim.x) < _skillAim.magnitude * turnMinHorizontalShare)
                 return;
 
             bool aimLeft = _skillAim.x < 0f;

@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: ServerEnvironment_Release
   m_EditorClassIdentifier: 
   <IsDev>k__BackingField: 0
-  <Host>k__BackingField: 127.0.0.1
+  <Host>k__BackingField: 13.250.59.207
   <Port>k__BackingField: 6787

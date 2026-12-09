@@ -39,6 +39,10 @@ namespace Services
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Bootstrap()
         {
+            // Mobile defaults to 30 FPS: run at the screen's full refresh rate (90/120 Hz phones too), never below 60. Headless servers keep their own pace.
+            if (!Application.isBatchMode)
+                Application.targetFrameRate = Mathf.Max(60, Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value));
+
             instance = null;
             var services = Instance;
             if (services == null)
